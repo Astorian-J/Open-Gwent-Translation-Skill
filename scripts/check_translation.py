@@ -362,7 +362,8 @@ URL_IN_TEXT = rf"https?://[^{_URL_END}]+"
 # - 行内代码：一个反引号串，到下一个等长的反引号串为止，中间可以夹着别的长度的反引号串，
 #   但不跨空行（行内代码不跨段落，所以一个游离的反引号藏不掉后面的大段正文）
 # - 链接、不带协议头的链接、邮箱、话题标签与 @ 提及、Markdown 链接目标
-LINK_TARGET = r"\]\([^\n)]*\)"
+#   （链接目标不跨反引号：行内代码里游离的 `](` 不是链接目标）
+LINK_TARGET = r"\]\([^\n)`]*\)"
 _LINK_TARGET_RE = re.compile(LINK_TARGET)
 PROTECTED_SPANS = re.compile(
     r"(?ms)^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n?.*?(?:^[ \t]*(?P=fence)[`~]*[ \t]*$|\Z)"
@@ -447,14 +448,17 @@ def _unprotected_text(text: str, source_text: str | None, same_length: bool = Fa
 def _style_surface(text: str, source_text: str | None) -> str:
     """Return the text as the bracket and colon rules read it.
 
-    Every link target is removed, kept or added: `](url)` is Markdown syntax,
-    so its parentheses are never a bracket of the translation, and "use
-    Chinese brackets" is a fix that cannot be made there. The other preserved
-    spans are removed as in _unprotected_text. Whatever is removed becomes as
-    many spaces as it had characters, so every index still points into `text`.
+    First the preserved spans the source contains are removed, exactly as in
+    _unprotected_text; then every link target that is left. `](url)` is
+    Markdown syntax, kept or added: its parentheses are never a bracket of
+    the translation, and "use Chinese brackets" is a fix that cannot be made
+    there. The order matters: a source code span may itself hold a link
+    target, and it must still be recognised as the source's. Whatever is
+    removed becomes as many spaces as it had characters, so every index
+    still points into `text`.
     """
-    text = _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), text)
-    return _unprotected_text(text, source_text, same_length=True)
+    surface = _unprotected_text(text, source_text, same_length=True)
+    return _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), surface)
 
 
 def check_untranslated(text: str, direction: str, source_text: str | None = None) -> list[str]:
@@ -742,11 +746,9 @@ def check_translation(
     # are not the translation's (see _style_surface).
     surface = _style_surface(text, source_text)
     for m in list(ENGLISH_PARENS.finditer(surface))[:3]:
-        match = m.group(0)
-        if not match.strip("() "):
-            # Parentheses the translator wrote around a kept link or address:
-            # the address is blanked here, so quote it from the text.
-            match = text[m.start():m.end()]
+        # The surface is the text at full length with spans blanked: quote
+        # what the translator wrote.
+        match = text[m.start():m.end()]
         issues.append(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )

@@ -243,15 +243,13 @@ def run_phase_c_check(
         if check_type == "regex_forbidden":
             matches = check_regex_forbidden(surface, pattern)
             if rid == "encn-08":
-                # Parentheses the translator wrote around a kept link or address
-                # show up blank, because the span is blanked above: quote what
-                # they wrap, from the text.
+                # The surface is the text at full length with spans blanked:
+                # quote what the translator wrote.
                 pos, quoted = 0, []
                 for match in matches:
                     start = surface.find(match, pos)
                     pos = start + len(match)
-                    quoted.append(text[start:start + len(match)]
-                                  if start >= 0 and not match.strip("() ") else match)
+                    quoted.append(text[start:start + len(match)] if start >= 0 else match)
                 matches = quoted
             for match in matches:
                 issue = message.replace("{match}", match)

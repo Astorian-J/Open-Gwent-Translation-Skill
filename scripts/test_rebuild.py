@@ -1223,17 +1223,20 @@ def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     The same run covers two keyword words inside ordinary English phrases
     (in order to — across a line break too —, a gold mine): they are not locked
     there, while the keyword itself still is (金卡, 指令). And it covers the
-    four official card names that contain 费 (希拉德·费兹奥耶斯泰兰, 邓戈·费特,
-    费边·黑尔, 费卡特): Phase C reads the translation without the official card
-    names it uses, because their characters belong to the name — while the same
-    characters outside a card name, or in a mis-written name, still trip the rule.
+    five official card names that contain 费 (希拉德·费兹奥耶斯泰兰, 邓戈·费特,
+    费边·黑尔, 费卡特, 费恩·瓦·盖内尔): Phase C reads the translation without the
+    official card names it uses, because their characters belong to the name —
+    while the same characters outside a card name, or in a mis-written name,
+    still trip the rule.
 
     The same run draws the line for code and links. A Markdown link is syntax
     in every case, kept from the source, built around a source address or
     added by the translator: its target `](url)` is never read as an English
     bracket. Code is only the source's: `4费` in a code span the translator
     wrote is still a forbidden provision term, where the source's own code
-    span is left alone."""
+    span is left alone — also when that code holds a link target, or the
+    translator's does. A stray `](` inside the translator's inline code is
+    not a link target and does not hide the bracket that follows it."""
     pass_cases = [
         ("这张卡有一点强，差一点就赢了。", "这张卡有一点强，差一点就赢了。", "numeral"),
         ("It is a 4 for 4 unit.", "它是4人口4战力的单位。", "identical"),
@@ -1241,11 +1244,13 @@ def _t_style_rules_spare_correct_text() -> tuple[str, str]:
         ("看[这份攻略](https://example.com/x)就懂了。", "看[这份攻略](https://example.com/x)就懂了。", "parentheses"),
         ("See https://example.com/x for more.", "更多见[这里](https://example.com/x)。", "parentheses"),
         ("This deck is strong.", "这套卡组很强，见[攻略](https://example.com/y)。", "parentheses"),
+        ("The snippet `f(x) [a](b)` is literal.", "这段代码`f(x) [a](b)`是原样。", "parentheses"),
+        ("Example:\n\n```\n[a](b) 4费\n```\n\nDone.", "示例：\n\n```\n[a](b) 4费\n```\n\n完。", "forbidden provision"),
         ("I built the deck this way in order to win round one.", "我这样组牌是为了赢下第一局。", "ordinary phrase: in order to"),
         ("I built the deck this way in order\nto win round one.", "我这样组牌是为了赢下第一局。", "ordinary phrase: in order to, line break"),
         ("a gold mine of Gwent content", "昆特内容的一座金矿", "ordinary phrase: gold mine"),
-        ("Shilard Fitz-Oesterlen, Djenge Frett, Fabian Hale and Fercart see play.",
-         "希拉德·费兹奥耶斯泰兰、邓戈·费特、费边·黑尔和费卡特都能上场。", "official card names containing 费"),
+        ("Shilard Fitz-Oesterlen, Djenge Frett, Fabian Hale, Fercart and Ffion var Gaernel see play.",
+         "希拉德·费兹奥耶斯泰兰、邓戈·费特、费边·黑尔、费卡特和费恩·瓦·盖内尔都能上场。", "official card names containing 费"),
         ("A bit more boost never hurts.", "多一点增益总没错。", "adverb 多一点"),
         ("I was short of a bit of damage.", "差一点伤害就够了。", "adverb 差一点"),
     ]
@@ -1258,6 +1263,9 @@ def _t_style_rules_spare_correct_text() -> tuple[str, str]:
         ("This deck is strong.", "这套卡组很强([攻略](https://example.com/y))。", "parentheses"),
         ("This card costs 4 provisions.", "这张卡4费。", "forbidden provision"),
         ("This card costs 4 provisions.", "这张卡`4费`。", "forbidden provision"),
+        ("This deck is strong.", "这套卡组很强，`f(x) [a](b)`。", "parentheses"),
+        ("This deck is strong.", "这套卡组很强：\n\n```\n[a](b) 4费\n```", "forbidden provision"),
+        ("This deck is strong.", "这套卡组`a](b` (SK) 很强。", "parentheses"),
         ("It is a 5 for 4 unit.", "它是4人口4战力的单位。", "identical"),
         ("Renfri is 4 for 4. Draug is 5 for 4.", "伦弗里是4人口4战力。德劳格是4人口4战力。", "identical"),
         ("It is a gold card.", "它是一张金色卡。", "gold」 -> 金卡"),
@@ -1285,6 +1293,11 @@ def _t_style_rules_spare_correct_text() -> tuple[str, str]:
         for source, translation, label in block_cases:
             if label not in finish(source, translation):
                 return ("FAIL", f"{label}: a wrong translation is no longer blocked")
+        # The hint quotes what the translator wrote, link and all: the rule
+        # reads the text with the link target blanked.
+        hint = finish("This deck is strong.", "这套卡组很强([攻略](https://example.com/y))。")
+        if "「([攻略](https://example.com/y))」" not in hint:
+            return ("FAIL", "the parentheses hint no longer quotes the link the translator wrote")
     return ("PASS", "style rules: 一点 (adverb) / links kept, built or added / 免费 / source N-for-N / "
                      "in order to / gold mine pass; numerals, written parentheses, 费 (in the "
                      "translator's code span too), reversed pairs, wrong keyword renderings still block")
