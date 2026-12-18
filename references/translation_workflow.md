@@ -8,7 +8,9 @@
 
 ## Step 0: Context Setup
 
-Before translating, determine the article context:
+The pack carries the article's date and type and the style rules for the
+direction. What helps beyond it is reading the whole source before translating
+(the pack's Context & Expression section), not loading more files.
 
 1. **Article date/version**: Check the article's publication date or expansion reference
    - Pre-2020: Base game cards only (11xxxx-16xxxx prefixes)
@@ -21,36 +23,16 @@ Before translating, determine the article context:
    - BC proposals: Semi-formal, precise terminology
    - Card analysis: Technical, detailed mechanics
 
-3. **Load style fingerprint** (`references/style_fingerprint.md`):
-   - Check user's term preferences (nerf → 削弱/来一刀)
-   - Apply user's preferred oral verbs
-   - Use user's consistent formatting choices
+## Step 1: References
 
-## Step 1: Load References
+Open nothing. `translate.py prepare` has already read every reference file for
+this article and put what the translation needs into the pack: the term lock
+table, ambiguous names, official effect text and slang hints. The pack is your
+only reference — the files under `references/` add nothing for one article, and
+`card_names_4lang.json` alone is about 200 KB.
 
-Read direction-specific references first:
-
-**For EN → CN**: Load these references
-1. `references/correction_guide.md` — Mandatory rules (must-fix items)
-2. `references/style_reference.md` — Style examples and proven patterns
-3. `references/terminology_map.md` — Term lookup table (EN → CN)
-4. `references/keywords_map.md` — Game keyword translations
-5. `references/card_names_4lang.json` — Card name mappings (EN↔CN; build-time generated, not in git)
-6. `references/ambiguous_names.md` — Cards with multiple versions
-7. `references/competitive_terms.md` — Competitive/community slang
-8. `references/common_pitfalls.md` — Systematic error patterns
-9. `references/category_map.md` — Card category translations
-10. `references/version_map.md` — Expansion timeline for date-aware translation
-11. `references/style_fingerprint.md` — User's personal preferences
-
-**For CN → EN**: Load these references
-1. `references/reverse_terminology_map.md` — Reverse term lookup (CN → EN)
-2. `references/cn_fuzzy_fixes.md` — Chinese fuzzy word fixes (typos, homophones, deck abbreviations)
-3. `references/card_names_4lang.json` — Card name mappings (Chinese name → English; build-time generated)
-4. `references/keywords_map.md` — Game keyword translations (CN → EN)
-5. `references/competitive_terms.md` — Community slang (CN → EN)
-6. `references/version_map.md` — Expansion timeline
-7. `references/ambiguous_names.md` — For card name verification
+A name the pack does not cover: `python scripts/lookup.py "<name>" --plain`
+(what the pack's term rule says). Nothing else to load.
 
 ## Step 2: Build Context Lock (for long articles)
 
@@ -138,21 +120,11 @@ skill installation.
 
 ## Step 7: Learn (Self-Evolution)
 
-After delivering the translation, analyze the source text for terms not in
-our reference database:
+Learning is automatic: `translate.py finish` runs `learn.py --auto` after a PASS,
+which scans the source for terms missing from the reference database. Do not
+scan the source or search the reference files for them yourself.
 
-1. **Scan for unknown terms** in the English source:
-   - Card names with colons (e.g., "New Card: Subtitle")
-   - Capitalized multi-word phrases
-   - All-caps abbreviations not in competitive_terms.md
-   - Game keywords not in keywords_map.md
-
-2. **Check against existing references**:
-   - Search terminology_map.md, card_names_4lang.json, keywords_map.md, competitive_terms.md
-   - If the term is already covered, skip
-   - If the term is new, note it
-
-3. **Record to pending buffer**:
+1. **Record to pending buffer**:
    - `learn.py --auto` writes discoveries to the gitignored auto buffer
      `references/pending_terms.auto.md` (never the review inbox directly)
    - `python scripts/learn.py --commit` merges the buffer into the local
@@ -161,7 +133,7 @@ our reference database:
    - Format: the entry template in that file's header
    - Mark confidence as `low` until verified
 
-4. **Suggest to user** (brief, at end of response):
+2. **Suggest to user** (brief, at end of response):
    - "本次翻译中发现 X 个新术语已记录到 auto buffer，用 learn.py --commit 并入 pending_terms.md 后请审核移入正式库"
 
 **Important**: Never write directly to the confirmed reference files.
@@ -169,7 +141,6 @@ our reference database:
 moves entries into `pending_terms.md`; only human verification moves them
 into the confirmed reference files.
 
-**Learning is done automatically by `translate.py finish` (runs `learn.py --auto` after a PASS — writes the auto buffer).**
 Only run the learning script manually if the pipeline was skipped:
 ```bash
 python scripts/learn.py source.txt --auto   # discover → auto buffer

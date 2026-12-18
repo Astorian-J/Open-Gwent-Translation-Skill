@@ -60,8 +60,7 @@ lite 没有自己的脚本，复用主 skill。主 skill 在**本文件所在目
 
 ```bash
 printf '%s\n' "要翻译的内容" > /tmp/gwent-lite-src.md && \
-python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite && \
-cat /tmp/gwent-lite-src.pack.md
+python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
 内容含引号或多行时用 heredoc 存文件，其余不变：
@@ -70,13 +69,13 @@ cat /tmp/gwent-lite-src.pack.md
 cat > /tmp/gwent-lite-src.md <<'EOF'
 要翻译的内容（可多行）
 EOF
-python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite && cat /tmp/gwent-lite-src.pack.md
+python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
-命令输出里就有翻译要用的全部内容，不用再单独打开 pack 文件：
+命令输出里就有翻译要用的全部内容（`prepare` 直接打印翻译包），不用再单独打开 pack 文件：
 
-- **[COPY] MANDATORY Term Lock Table** — 锁定术语，必须照抄这些译名
-- **[COPY] Ambiguous Names** — 歧义卡名：按语境线索选版本，用全名
+- **[COPY] MANDATORY Term Lock Table** — 锁定术语，必须照抄这些译名；表里有的词不用再查库
+- **[COPY] Ambiguous Names** — 英→中：按语境线索选版本，用全名；中→英：一个中文名对应几个英文名，任选其一，不用再查库
 - **专有名词铁律**（pack 顶部）— 锁表没锁但疑似卡名的词，先查再翻：
   `python3 "$SK/scripts/lookup.py" "<词>" --plain`
 
@@ -84,6 +83,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 
 按方向翻译（EN→CN 或 CN→EN），照锁表 [COPY] 节译名 + 下方快速参考表：
 
+- **先读完再翻**：整段消息读完，弄清谁对谁说、每句承接什么；按目标语言的习惯写，不贴原文的语序和句式（翻译包的 Context & Expression 一节）
 - **EN → CN**：B 站玩家口语。短句、主动语态、阿拉伯数字（5点 / 12人口 / R3）、中文括号「（）」
 - **CN → EN**：native player 口气。casual 不书面，英文括号 ( )，输出里不留中文（中文 ID 转写成拉丁字母）
 - **禁用破折号**：别用「——」引出或补充文字（AI 味重），改用逗号 / 句号 / 括号，原文有 em-dash 也改写；英文方向同理不用 —
@@ -100,13 +100,13 @@ python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
 ```
 
 - **PASS** → 把译文发给用户，完成。
-- **BLOCKED** → 每条违规都带官方译法（`「term」 -> 官方译名`），照着改译文文件，重跑同一条命令。
+- **BLOCKED** → 术语类违规都带官方译法（`「term」 -> 官方译名`），照着改译文文件，重跑同一条命令。
   `untranslated:` 开头的违规表示译文根本没翻成目标语言：中文原文留在了英文译文里（中→英时连中文 ID 也要转写）、
   整段仍是英文，或与原文一字不差——把全文重新译成目标语言，不是改哪个词。
   finish 会对比上一轮违规：修复不得引入新违规（出现 `[REGRESS]` 先修新引入的）。
   最多改 3 轮；仍 BLOCKED 就把违规清单和你的译文一起给用户看，说明哪些词查不到官方译名。
 
-`--lite` 只跑术语 / 残留 / 译名权威核对（聊天内容够用），跳过文章级的风格检查和新词学习。
+`--lite` 只跑术语 / 残留 / 没翻的译文 / 译名权威核对（聊天内容够用），跳过文章级的风格检查和新词学习。
 
 ## 快车道（源文明显没有专有名词时，1 条命令搞定）
 

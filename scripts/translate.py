@@ -158,6 +158,19 @@ PACK_FORMAT_GUIDE = [
     "",
 ]
 
+# Context & expression guidance — injected into both packs, the full and the
+# lite one. Every other rule is about terms and surface style; this is the one
+# that tells the agent to read the whole text before writing, to keep what the
+# text refers to, and to write for the target-language reader.
+PACK_CONTEXT_GUIDE = [
+    "## [JUDGE] Context & Expression（上下文与表达 — 先读懂全文，再按目标语言的习惯写）",
+    "",
+    "- **先通读，再动笔**：把全文（或整段对话）读完，弄清主题、作者的态度和行文线索，再逐段翻。",
+    "- **上下文相连**：代词、被省略的主语、「这张牌」「这套」这类指代，按前文还原清楚；同一事物全文用同一个说法；句与句、段与段的承接（因果、转折、递进、追问）要译出来，不要逐句孤立地翻。",
+    "- **表达以目标语言的读者为准**：先弄懂意思，再按目标语言的习惯重新组织，不贴着原文的语序和句式，读起来要像目标语言的玩家自己写的。锁表术语照抄，其余措辞按语境选。",
+    "",
+]
+
 def _parse_json_envelope(stdout: str) -> dict | None:
     """Parse a JSON envelope from a script's stdout.
 
@@ -477,6 +490,7 @@ def build_pack(source_path: Path, direction: str, date: str | None,
     for dim, rule in style_rules:
         L.append(f"| {dim} | {rule} |")
     L.append("")
+    L.extend(PACK_CONTEXT_GUIDE)
 
     if not lite:
         L.extend(PACK_BALANCE_GUIDE)
@@ -505,16 +519,33 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         L.append("_(no enforced terms — the lock held only ambiguous/pending entries; see the sections below)_")
     L.append("")
 
-    # Ambiguous names
+    # Ambiguous names. EN->CN: one base name, several Chinese cards — the
+    # context clue picks the version. CN->EN: one Chinese name, several
+    # official English names — any of them passes the gate. The EN->CN wording
+    # never said so, and the agent looked names up that were already listed.
     if ambiguous:
-        L.append("## [COPY] Ambiguous Names (歧义名 — 按原文语境选一个版本，照抄其全名)")
-        L.append("")
-        L.append("原文只出现基础名时，按语境线索（括号内）判断是哪个版本，译文用全名：")
+        if is_encn:
+            L.append("## [COPY] Ambiguous Names (歧义名 — 按原文语境选一个版本，照抄其全名)")
+            L.append("")
+            L.append("原文只出现基础名时，按语境线索（括号内）判断是哪个版本，译文用全名：")
+        else:
+            L.append("## [COPY] Ambiguous Names (一名多译 — 任选其一，照抄英文全名)")
+            L.append("")
+            L.append("下面的中文名对应几个官方英文名，任选其一照抄即可，不用再查库：")
         L.append("")
         for a in ambiguous:
             en = a.get("canonical_en") or a.get("extracted", "")
             variants = a.get("variants", []) or []
-            if variants:
+            if not is_encn:
+                # What the gate accepts, each once: every candidate, and each
+                # side of a slashed one ("provision / cost").
+                ens: list[str] = []
+                for v in variants:
+                    for part in str(v.get("en", "")).split("/"):
+                        if part.strip() and part.strip() not in ens:
+                            ens.append(part.strip())
+                vstr = " / ".join(ens) if ens else a.get("type", "")
+            elif variants:
                 vstr = "; ".join(
                     f'{v.get("en", "")}->{v.get("cn", "")}'
                     + (f'（{v["clue"]}）' if v.get("clue") else "")
@@ -588,7 +619,8 @@ def build_pack(source_path: Path, direction: str, date: str | None,
     L.append("## NEXT STEP (铁律)")
     L.append("")
     if lite:
-        L.append("1. Translate the source now, following the locked terms above.")
+        L.append("1. Translate the source now, following the locked terms above and the")
+        L.append("   Context & Expression rules.")
         L.append("2. Save the translation, then gate it in ONE command (NOT final until PASS):")
         L.append("")
         L.append("   ```bash")
@@ -602,7 +634,8 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         L.append("> rendering) and re-run. Max 3 rounds.")
         L.append("")
     else:
-        L.append("1. Translate the **full source** following the style rules + locked terms above.")
+        L.append("1. Read the **full source** once before you write, then translate it following")
+        L.append("   the style rules + locked terms above and the Context & Expression rules.")
         L.append("2. Save the translation to a file (e.g. `translated.txt`).")
         L.append("3. Run the hard gate — the translation is NOT final until it PASSes:")
         L.append("")
@@ -734,10 +767,8 @@ def cmd_prepare(args: argparse.Namespace) -> None:
           f"{data['term_counts']['pending']} pending")
     print("")
     if ready:
-        print("[PASS] Pack ready. Read it, translate the source, then run:")
-        print(f"  python {(SCRIPTS_DIR / 'translate.py').resolve()} finish <translated> "
-              f"--source {source_path.resolve()} --direction {direction}"
-              + (" --lite" if args.lite else ""))
+        print("[PASS] Pack ready. The pack is printed below: read it, translate the source,")
+        print("         then run `finish` as its last section says.")
     else:
         if not cards_ready:
             print(f"[WARN] Card database NOT ready ({card_db_count} cards). Lock table is INCOMPLETE")
@@ -746,6 +777,10 @@ def cmd_prepare(args: argparse.Namespace) -> None:
         else:
             print("[WARN] Pack written but incomplete (see above). Translate cautiously,")
             print("       and investigate the failed pre-step before finalizing.")
+    # The pack follows the summary, so the agent reads one command's output
+    # instead of opening the file in a second step. `--json` stays machine-only.
+    print("")
+    print(pack_content, end="")
     sys.exit(0 if ready else 1)
 
 

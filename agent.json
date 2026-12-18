@@ -30,7 +30,7 @@
       },
       {
         "name": "translate",
-        "note": "Performed by the agent or human translator using the pack written by prepare. No script invocation."
+        "note": "Performed by the agent or human translator using the pack prepare prints (also written to source.pack.md). No script invocation."
       },
       {
         "name": "finish",

@@ -26,10 +26,10 @@ schemas. No Claude Code-specific knowledge is required.
 ## Quick Start
 
 ```bash
-# 1. Prepare — build the translation pack (locked terms, official effects, style rules)
+# 1. Prepare — build and print the translation pack (locked terms, official effects, style rules)
 python scripts/translate.py prepare source.md --date 2026-05 --type general --direction encn
 
-# 2. Translate using the generated source.pack.md (the only LLM step, performed by the agent)
+# 2. Translate using the printed pack (also saved as source.pack.md) — the only LLM step, performed by the agent
 
 # 3. Finish — hard gate; the translation is NOT final until this PASSes
 python scripts/translate.py finish translated.txt --source source.md --direction encn
@@ -68,7 +68,7 @@ or `completeness_guard` manually — they are internal steps of `translate.py` n
 | Step | Command | Who runs it |
 |------|---------|-------------|
 | 1. Prepare | `translate.py prepare source.md --date YYYY-MM --type general --direction encn` | `translate.py` (deterministic; internally calls `auto_pipeline pre`) |
-| 2. Translate | Agent reads `source.pack.md`, translates the full source, saves to `translated.txt` | Agent (the only LLM step) |
+| 2. Translate | Agent reads the pack `prepare` printed, translates the full source, saves to `translated.txt` | Agent (the only LLM step) |
 | 3. Finish | `translate.py finish translated.txt --source source.md --direction encn` | `translate.py` (deterministic gate; internally runs `completeness_guard` + `learn`; add `--lite` for chat-length content) |
 | 0. (optional) Run | `translate.py run source.md --direction encn [--translated out.txt]` | `translate.py` (prepare + exact finish command; with `--translated`, prepare + finish in one shot) |
 
@@ -132,7 +132,8 @@ re-translate loop on BLOCKED.
 
 ## Global Conventions
 
-- All scripts accept an optional `--json` flag.
+- All scripts but the three card-data build scripts accept an optional `--json`
+  flag (`translate.py run` takes none).
 - Without `--json`, output is human-readable text for terminals and logs.
 - With `--json`, output is a single JSON object to stdout.
 - Exit codes: `0` = success, `1` = failure or blocked — both emit the JSON

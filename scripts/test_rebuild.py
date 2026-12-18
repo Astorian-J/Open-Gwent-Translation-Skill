@@ -312,7 +312,7 @@ def _t_pipeline() -> tuple[str, str]:
         repo = Path(td) / "skill"
         shutil.copytree(
             SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".scratch", "__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
         )
         offline_db = Path(td) / "empty-card-db"
         offline_db.mkdir()
@@ -513,7 +513,7 @@ def _t_lite_pack() -> tuple[str, str]:
         repo = Path(td) / "skill"
         shutil.copytree(
             SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".scratch", "__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
         )
         offline_db = Path(td) / "empty-card-db"
         offline_db.mkdir()
@@ -575,6 +575,123 @@ def _t_lite_pack() -> tuple[str, str]:
             if term not in lite_pack:
                 return ("FAIL", f"lite pack lost locked term: {term}")
     return ("PASS", "lite pack: article sections dropped, lock intact; plain pack unchanged")
+
+
+def _t_pack_context_and_ambiguity() -> tuple[str, str]:
+    """Both packs, both directions: the context & expression rules are there, and
+    the ambiguous-names section says, per direction, what the gate accepts.
+
+    CN->EN a collision passes on ANY listed English name; the EN->CN wording
+    ("pick the version the context indicates") never said so, and the agent
+    looked up names the pack had already listed.
+    """
+    collision = {
+        "term_authority": {
+            "locked_terms": [], "pending_terms": [],
+            "ambiguous_terms": [{
+                "extracted": "孽鬼跳松", "canonical_en": "孽鬼跳松",
+                "variants": [{"en": "GN Movement", "cn": "孽鬼跳松", "clue": ""},
+                              {"en": "Golden Nekker Movement", "cn": "孽鬼跳松", "clue": ""}],
+            }],
+        },
+        "lock_path": None,
+    }
+    ambiguous_base = {
+        "term_authority": {
+            "locked_terms": [], "pending_terms": [],
+            "ambiguous_terms": [{
+                "extracted": "Geralt", "canonical_en": "Geralt",
+                "variants": [{"en": "Geralt: Igni", "cn": "杰洛特：伊格尼法印", "clue": "Fire/damage"},
+                              {"en": "Geralt: Quen", "cn": "杰洛特：昆恩法印", "clue": "Shield"}],
+            }],
+        },
+        "lock_path": None,
+    }
+    for lite in (False, True):
+        # (direction, pre output, the direction's intro sentence, the rendered entry)
+        for direction, pre, intro, entry in (
+            ("cnen", collision, "任选其一照抄即可，不用再查库",
+             "- **孽鬼跳松** — GN Movement / Golden Nekker Movement"),
+            ("encn", ambiguous_base, "按语境线索（括号内）判断是哪个版本",
+             "Geralt: Igni->杰洛特：伊格尼法印（Fire/damage）"),
+        ):
+            pack = translate.build_pack(Path("source.md"), direction, "2026-12", "general", pre,
+                                        True, lite=lite)
+            for need in ("## [JUDGE] Context & Expression", "先通读，再动笔",
+                         "表达以目标语言的读者为准", intro, entry):
+                if need not in pack:
+                    return ("FAIL", f"pack ({direction}, lite={lite}) missing: {need}")
+    cnen_pack = translate.build_pack(Path("source.md"), "cnen", "2026-12", "general", collision, True)
+    # The EN->CN intro and its "en->cn" arrow rendering must not leak into a cnen pack.
+    for stranger in ("按原文语境选一个版本", "孽鬼跳松->"):
+        if stranger in cnen_pack:
+            return ("FAIL", f"cnen pack carries EN->CN-only wording: {stranger}")
+    # One Chinese name with several near-identical English candidates (what the
+    # lock built for 人口 in a real run): list each option once, slashed ones split.
+    slashed = {
+        "term_authority": {
+            "locked_terms": [], "pending_terms": [],
+            "ambiguous_terms": [{
+                "extracted": "人口", "canonical_en": "人口",
+                "variants": [{"en": "provision", "cn": "人口"}, {"en": "deck-building cost", "cn": "人口"},
+                             {"en": "provision / cost", "cn": "人口"}, {"en": "provision", "cn": "人口"}],
+            }],
+        },
+        "lock_path": None,
+    }
+    pack = translate.build_pack(Path("source.md"), "cnen", "2026-12", "general", slashed, True)
+    if "- **人口** — provision / deck-building cost / cost" not in pack:
+        return ("FAIL", "cnen ambiguous candidates not deduplicated / slashed ones not split")
+    return ("PASS", "packs: context & expression rules in all four packs; ambiguous "
+                     "names worded per direction (cnen: any listed name passes, listed once)")
+
+
+def _t_prepare_prints_pack() -> tuple[str, str]:
+    """prepare (plain output) ends with the pack itself, byte for byte.
+
+    The agent used to get only the pack's path and spent a second step opening
+    the file. --json stays machine-only: nothing but the envelope on stdout.
+    """
+    import os
+    with tempfile.TemporaryDirectory() as td:
+        repo = Path(td) / "skill"
+        shutil.copytree(
+            SCRIPT_DIR.parent, repo,
+            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
+        )
+        if not (repo / "references" / "card_names_4lang.json").exists():
+            return ("FAIL", "card DB missing in this checkout — build first "
+                             "(or run install.sh)")
+        offline_db = Path(td) / "empty-card-db"
+        offline_db.mkdir()
+        env = {**os.environ, "GWENT_CARD_DB": str(offline_db)}
+        src = repo / "chat_source.md"
+        src.write_text("gg wp, that GN deck is nuts\n", encoding="utf-8")
+        for extra in ([], ["--lite"]):
+            r = run_utf8(
+                [sys.executable, str(repo / "scripts" / "translate.py"), "prepare", str(src),
+                 "--direction", "encn", *extra],
+                timeout=300, env=env, cwd=str(repo),
+            )
+            if r.returncode != 0:
+                return ("FAIL", f"prepare {' '.join(extra)} exit {r.returncode}: {r.stdout[-200:]}")
+            pack = (repo / "chat_source.pack.md").read_text(encoding="utf-8")
+            if not r.stdout.endswith(pack):
+                return ("FAIL", f"prepare {' '.join(extra)} output does not end with the pack")
+            if r.stdout.count("# Gwent Translation Pack") != 1:
+                return ("FAIL", f"prepare {' '.join(extra)} prints the pack more than once")
+        r = run_utf8(
+            [sys.executable, str(repo / "scripts" / "translate.py"), "prepare", str(src),
+             "--direction", "encn", "--json"],
+            timeout=300, env=env, cwd=str(repo),
+        )
+        try:
+            envelope = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            return ("FAIL", "prepare --json stdout is not a bare JSON envelope")
+        if "term_counts" not in envelope.get("data", {}):
+            return ("FAIL", "prepare --json envelope changed")
+    return ("PASS", "prepare: plain output ends with the pack (full and --lite); --json unchanged")
 
 
 def _t_lookup_card_db() -> tuple[str, str]:
@@ -701,7 +818,7 @@ def _t_repair_tracking() -> tuple[str, str]:
         repo = Path(td) / "skill"
         shutil.copytree(
             SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".scratch", "__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
         )
         env = {**os.environ, "GWENT_CARD_DB": str(Path(td) / "unused")}
         src = repo / "repair_source.md"
@@ -785,6 +902,30 @@ def _t_block_cnen() -> tuple[str, str]:
     if flagged_right:
         return ("FAIL", f"cnen: correct EN falsely blocked: {flagged_right}")
     return ("PASS", "cnen block: missing->BLOCKED, correct->PASS")
+
+
+def _t_cnen_inflection() -> tuple[str, str]:
+    """CN->EN: a regular inflection of the locked official English is that term.
+
+    The lock holds the dictionary form (brick, tutor). Natural English writes
+    "it bricks"; a whole-word match on the base form blocked it, which cost a
+    repair round and pushed the agent toward stilted English.
+    """
+    source = "没检索就会卡手。"
+    natural = _enforce(source, "It bricks without a tutor.", "cnen")
+    stuck = [v["term"] for v in natural["violations"] if v["term"] in ("卡手", "检索")]
+    if stuck:
+        return ("FAIL", f"cnen: regular inflection blocked as a missing term: {stuck}")
+    wrong = _enforce(source, "It gets stuck without a tutor.", "cnen")
+    if not [v for v in wrong["violations"] if v["term"] == "卡手"]:
+        return ("FAIL", "cnen: a wrong rendering of 卡手 is no longer blocked")
+    # Everywhere else the whole-word match stays: the flag is opt-in per call.
+    plain = count_occurrences("it bricks", ["brick"])
+    inflected = count_occurrences("it bricks", ["brick"], inflect=True)
+    if (plain, inflected) != (0, 1):
+        return ("FAIL", f"count_occurrences: plain={plain} inflected={inflected}, want 0 and 1")
+    return ("PASS", "cnen lock: inflected official English passes (bricks); a wrong "
+                     "rendering still blocks; whole-word match unchanged elsewhere")
 
 
 def _t_cjk_absorb() -> tuple[str, str]:
@@ -1736,6 +1877,9 @@ _TESTS = [
     _t_true_unknown,
     _t_lookup_card_db,
     _t_lookup_shows_what_it_finds,
+    _t_pack_context_and_ambiguity,
+    _t_prepare_prints_pack,
+    _t_cnen_inflection,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

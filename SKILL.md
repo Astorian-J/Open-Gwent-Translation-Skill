@@ -60,9 +60,9 @@ and reads like a native Gwent player wrote it. Casual but not stiff.
 > # 0. Optional one-shot wrapper: runs prepare, then prints the exact finish
 > #    command with paths pre-resolved (or, with --translated, gates in one go)
 > python scripts/translate.py run source.md --direction encn
-> # 1. Prepare — build the translation pack (locked terms, official effects, style rules)
+> # 1. Prepare — build and print the translation pack (locked terms, official effects, style rules)
 > python scripts/translate.py prepare source.md --date YYYY-MM --type general --direction encn
-> # 2. Translate using the generated source.pack.md  (the only LLM step)
+> # 2. Translate using the printed pack (also saved as source.pack.md)  (the only LLM step)
 > # 3. Finish — hard gate; the translation is NOT final until this PASSes
 > python scripts/translate.py finish translated.txt --source source.md --direction encn
 > ```
@@ -82,26 +82,31 @@ or the final gate.
 python scripts/translate.py prepare source.md --date YYYY-MM --type general --direction encn
 ```
 
-This runs all preprocessing and writes **`source.pack.md`** — READ IT before translating.
-It is your single source of truth for this article and contains:
+This runs all preprocessing and **prints the translation pack** (also saved as
+`source.pack.md`). The command's output is your single source of truth for this
+article — read it before translating; you do not need to open the file. It contains:
 
 - **Section tags** — every pack section is tagged **[COPY 照抄]** (use verbatim, zero
   creativity: lock table, official effects, card quick reference, ambiguous candidates)
-  or **[JUDGE 判断]** (apply with judgment: style, balance direction, format, slang).
+  or **[JUDGE 判断]** (apply with judgment: style, context and expression, balance direction, format, slang).
 - **MANDATORY Term Lock Table [COPY]** — card names, terminology, resolved abbreviations/aliases
   (e.g. "OTB" → "Off the Books" → "黑市买卖"). Use these exact Chinese translations.
-  **DO NOT translate locked terms literally.**
+  **DO NOT translate locked terms literally.** A term that is in this table is settled: do not look it up again.
 - **Term rule (pack top)** — any proper noun that could be a Gwent term uses the official
   rendering from [COPY] sections or `lookup.py`; **never coin one from memory**. Words you
   suspect are card names but that the lock missed: verify with
   `python scripts/lookup.py "<word>" --plain` before translating.
-- **Ambiguous names [COPY]** — each candidate carries a context clue (e.g. "Shield/protection
+- **Ambiguous names [COPY]** — EN → CN: each candidate carries a context clue (e.g. "Shield/protection
   context" → "Geralt: Quen"). Pick the version the source context indicates and use its
-  full subtitle form (not just "Geralt").
-- **Pending terms [JUDGE]** — not in the reference database; translate by judgment, record if recurring.
+  full subtitle form (not just "Geralt"). CN → EN: one Chinese name has several official
+  English names — take any of the listed ones; no lookup needed.
+- **Pending terms [JUDGE]** — not in the reference database (it was searched); translate by judgment, record if recurring.
 - **Official card effect text [COPY]** — copy verbatim; do not paraphrase.
 - **Slang hints [JUDGE]** — translate by intended register (e.g. "on steroids" → 加强版), not literally.
   These are advisory; `finish` will warn if a detected slang was translated literally.
+- **Context & Expression [JUDGE]** — read the whole source before you write; keep what each
+  pronoun or short name refers to; write for the target-language reader, not along the
+  source's word order.
 - **Style rules + Phase C acceptance checklist** for your direction.
 
 If `prepare` reports the context lock failed (empty lock table), translate cautiously and
@@ -111,8 +116,9 @@ re-run `prepare` — the lock is what lets `finish` verify terminology.
 
 ### Step 2: Translate (翻译)
 
-Open `source.pack.md` from Step 1. Translate the **full source** following the pack's
-locked terms and style rules, then save to a file (e.g. `translated.txt`).
+Read the **full source** once before you write (the pack's Context & Expression
+rules), then translate it following the pack's locked terms and style rules, and
+save to a file (e.g. `translated.txt`).
 
 Direction-specific style reference (also embedded in the pack):
 
@@ -148,7 +154,8 @@ Direction-specific style reference (also embedded in the pack):
 | Rhetoric | Preserve figurative intent & sarcasm; don't flatten irony or drain hyperbole. See style_reference.md |
 | Style | Match the source's register (casual guide vs. formal analysis) |
 
-For detailed step-by-step guidance, see `references/translation_workflow.md`.
+Optional background only — you need nothing from it to translate:
+`references/translation_workflow.md`.
 
 ---
 
@@ -230,74 +237,8 @@ rewrite rather than a spot fix, re-run with `--fresh` to start a new baseline.
 
 ## Quick Reference
 
-### Community Slang (Most Common)
+The pack's **Term Lock Table** lists every term this article uses, and
+`python scripts/lookup.py "<word>" --plain` answers anything else. The reference
+tables under `references/` are what `prepare` reads; you do not need to open them.
 
-| English | Chinese |
-|---------|---------|
-| no unit archetype | 气宗 |
-| GN Shupe | 孽鬼店店 |
-| GN Deathwish | 孽鬼吞怪 |
-| Armor abuse (SK) | 互口岛 |
-| Rain deck | 下雨岛 |
-| Fruits / Fruits midrange | 蛆妈 / 破烂怪 |
-| Arachas Swarm | 蟹蜘蛛 |
-| enemy boost (NG) | 毒奶 |
-| point slam | 打出大点数单位 |
-| nerf sponge | 凑数的削弱 |
-| abusive combo | 赖皮的组合技 |
-| revert | 改回去 |
-
-### Coin & Turn Order
-
-昆特先后手用「硬币」术语表达，中文里「硬币」与「先手/后手」两套说法互通：
-
-| English | Chinese | Note |
-|---------|---------|------|
-| blue coin | 蓝币 | = 先手 |
-| red coin | 红币 | = 后手 |
-| coin flip | 先后手 / 硬币 | 开局先后手归属 |
-
-> blue coin / red coin 在 TermAuthority 已锁定为「蓝币 / 红币」（译错会被 term_enforcer 拦）。此处补充语义：**蓝币 = 先手、红币 = 后手**。原文 "going first" 或 "on blue coin" 这类表达，中文可据语境选用「先手」（叙述更自然）或「蓝币」（机制讨论）。
-
-### Faction Names
-
-| Abbr | Full (EN) | Full (CN) |
-|------|-----------|-----------|
-| MO | Monsters | 怪兽 |
-| NR | Northern Realms | 北方领域 |
-| NG | Nilfgaard | 尼弗迦德 |
-| SK | Skellige | 史凯利格 |
-| ST | Scoia'tael | 松鼠党 |
-| SY | Syndicate | 辛迪加 |
-| NE | Neutral | 中立 |
-
-### Key Keyword Translations
-
-| English | Chinese | Notes |
-|---------|---------|-------|
-| deploy | 部署 | Most common keyword |
-| order | 指令 | Second most common |
-| zeal | 狂热 | |
-| doomed | 佚亡 | |
-| resilience | 坚韧 | |
-| veil | 遮蔽 | |
-| devotion | 赤诚 | |
-| formation | 列阵 | |
-| disloyal | 不忠 | |
-| echo | 回响 | |
-| immune | 免疫 | |
-| harmony | 和谐 | ST mechanic |
-| thrive | 成长 | MO mechanic |
-| shield | 护盾 | |
-| armor | 破甲 | |
-| dominance | 统御 | |
-| inspire | 激励 | |
-| seize | 操控 | |
-| ambush | 伏击 | |
-| initiative | 先机 | |
-| conspiracy | 共谋 | SY mechanic |
-| sabbath | 夜宴 | Yaga's token |
-| deathwish | 遗愿 | MO keyword |
-| defender | 卫士 | |
-| purify | 净化 | |
-| bloodthirst | 战狂效果 | |
+昆特先后手用「硬币」术语表达，中文里「硬币」与「先手/后手」两套说法互通：**蓝币 = 先手、红币 = 后手**。原文写 blue coin / red coin 时照锁表译「蓝币 / 红币」；写 "going first" / "going second" 这类不带硬币的说法时，中文按语境用「先手 / 后手」（叙述更自然）。
