@@ -21,17 +21,23 @@
     verbatim」那句（它数的是源文提到而译文没逐字引用效果的卡，只要提到卡就大于 0）；
     `effect_check` 仍在 `--json` 里
   - `prepare` 调 pre 时带 `--verbose-terms`：翻译包的歧义名 / 待定词 / 卡名快查此前只渲染前 5 条，
-    而 finish 按完整锁表判
-  - pro `SKILL.md` 310 → 244 行：Quick Reference 的四张速查表换成一句指向（锁表 + 查库工具）。
+    而 finish 按完整锁表判。卡名快查只留锁表和歧义名里没有的卡（否则它成了锁表的复制品：
+    150 张卡的样本上，Pro 包 25.2 KB → 20.7 KB，这一节 6.1 KB → 1.4 KB）
+  - pro `SKILL.md` 303 → 254 行：Quick Reference 的四张速查表换成一句指向（锁表 + 查库工具），
+    另留一张四行的小表（Armor abuse、Rain deck、disloyal、inspire，词表里没有、门禁也不查）。
   速查表是词表的近拷贝且已漂移，照表翻会被拦：seize「操控」（词表与裁决是「抓捕」）、硬币说明
   允许 on blue coin 译「先手」（门禁要「蓝币」）、Arachas Swarm「蟹蜘蛛」（门禁要「不息虫群」）。
   Step 1/2 按「prepare 打印翻译包」改写；锁表里有的词不用再查
-  - `references/translation_workflow.md` 216 → 186 行：Step 1 原本叫模型读 11 个参考文件（约 288 KB），
-  改为「翻译包是唯一依据」；Step 0 去掉「读 style_fingerprint」；Step 7 去掉手动扫新词两步
+  - `references/translation_workflow.md` 215 → 191 行：Step 1 原本叫模型读 11 个参考文件（约 288 KB），
+  改为「翻译包是这一篇的依据」；没有脚本读的三份（common_pitfalls / style_reference /
+  style_fingerprint）标为「可选背景，要例子时再看」；Step 0 去掉「读 style_fingerprint」；
+  Step 7 去掉手动扫新词两步
   - lite/SKILL.md、AGENTS.md、lite/AGENTS.md、agent.json、四份 README 按上述同步；
-    「所有脚本都有 --json」改准
-- **测试**：test_rebuild 36 → 42。新增 6 个用例在改动前的代码（805ec13）上逐个跑过，全部报 FAIL
-- **回归**：health_check 98 PASS FAIL=0 WARN=0
+    「所有脚本都有 --json」改准；「--lite 跳过风格检查」改准（数字写法、被动语态、括号、
+    缩写展开仍然会拦——要不要跳过待裁决，这次没有改行为）
+- **测试**：test_rebuild 36 → 44。新增 8 个用例在修正前的代码上逐个跑过，全部报 FAIL。
+  复制仓库的 5 处重复代码合成 `_fresh_repo` 一个
+- **回归**：health_check 100 PASS FAIL=0 WARN=0
 - **实测**（每个配置各 1 次，本机模型，只能看方向，不能当统计）：
   - lite 英→中：87 秒 / 4 次工具调用 → 130 秒 / 7 次（多查了 4 次库，都是锁表里已有的词）
   - lite 中→英：237 秒 / 11 次（查库 4 次）→ 145 秒 / 6 次（查库 2 次）
@@ -49,6 +55,18 @@
   `rain → 雨`（检查器跳过单字中文目标，永远匹配不上）、`armor → 破甲`、`gold → 金卡`
   （原文只有 gold mine）、`inspired → 激励`（原文只有领袖名 Inspired Zeal）。对 Pro 来说，
   少误拦比少一个回合重要得多
+- **本 PR 的独立审查**（review-report-speed-pr1-1218.md，1M/6S/3N）：10 条全部处理——
+  - 中→英歧义名：包里把带斜杠的候选拆开写「任选其一」，门禁的歧义分支却整串匹配，也不认复数，
+    照包选 `cost` 会被拦（人口正好走这个分支）。包和门禁现在读同一个 `candidate_english`，
+    门禁的歧义分支也接受规则变形
+  - 变形匹配器会误放行：`stat` 匹配 stated、`unit` 匹配 united、`rat` 匹配 rating（用系统词典扫了
+    554 个会变形的目标，只有这三个）。`es` 只在 s / x / z / ch / sh 之后才加；这三个名词不接受
+    动词词尾
+  - 被拦输出改为「全列，但超过 60 条时截断并提示去 `--json` 看」：整篇没翻时不再有几百行
+  - 补回删速查表时丢掉的四个译法；包顶部「prepare 已查过全篇」在锁表没建起来时不再打印；
+    两句说过头的话改准；lite 包末尾「每条违规都带官方译法」改准
+  - 部署顺序必须 pro 在前：新 lite 文档叫模型不要打开包，旧 pro 的 prepare 只打印摘要，
+    窗口期内 lite 等于盲翻
 
 ## 2026-12-18 — README 四语种同步：方向参数、没翻的译文门禁、Flash 的方向规则、更新方法
 

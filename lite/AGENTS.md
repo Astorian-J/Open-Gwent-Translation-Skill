@@ -131,9 +131,9 @@ python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   BLOCKED, hand the violation list + translation to the user and say which
   terms have no official rendering.
 
-`--lite` runs the terminology / residue / untranslated-output / term-authority
-gates only (right-sized for chat) and skips the article-grade Phase C style
-check, learn, and the effect audit.
+`--lite` skips the Phase C checklist, learn and the effect audit. Terminology,
+residue, untranslated output and term authority gate, and so do the numeral,
+parenthesis and abbreviation rules inside the terminology check.
 
 ## Fast path (only when the source clearly has NO proper nouns)
 

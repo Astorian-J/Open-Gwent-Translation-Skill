@@ -38,8 +38,10 @@ python scripts/translate.py finish translated.txt --source source.md --direction
 #   run = prepare + prints the exact finish command (paths pre-resolved);
 #   with --translated it gates the file right after prepare
 python scripts/translate.py run source.md --direction encn
-#   finish --lite = chat-length content gate (skips Phase C style check,
-#   learn, effect audit; terminology/residue/term-authority still gate)
+#   finish --lite = chat-length content gate (skips the Phase C checklist, learn,
+#   effect audit; terminology / residue / untranslated output / term-authority gate,
+#   and so do check_translation's numeral, passive-voice, parenthesis and
+#   abbreviation rules)
 python scripts/translate.py finish translated.txt --source source.md --direction encn --lite
 ```
 

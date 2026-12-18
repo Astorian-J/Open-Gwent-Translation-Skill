@@ -37,7 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _shared import TermAuthority, build_lock_from_source, format_issue, parse_ta_envelope, run_utf8  # noqa: E402
+from _shared import (TermAuthority, build_lock_from_source, candidate_english, format_issue,  # noqa: E402
+                     parse_ta_envelope, run_utf8)
 from check_translation import check_term_authority_violations  # noqa: E402
 import translate  # noqa: E402
 from translate import _aggregate_violations, _card_db_status, _load_lock_terms  # noqa: E402
@@ -304,36 +305,17 @@ def _t_pipeline() -> tuple[str, str]:
     tree stays pristine. GWENT_CARD_DB points at an empty dir so a missing
     card DB fails closed OFFLINE (never the ~3-min online fetch).
     """
-    import os
     import re as _re
     source_md = "Avallac'h: Sage sees play. Geralt: Igni costs 12 provisions for 8 points.\n"
     good_cn = "阿瓦拉克：贤者能上场。杰洛特：伊格尼法印是12人口8战力。\n"
     bad_cn = "Avallac'h: Sage sees play. 杰洛特：伊格尼法印是8战力12人口。\n"
     with tempfile.TemporaryDirectory() as td:
-        repo = Path(td) / "skill"
-        shutil.copytree(
-            SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
-        )
-        offline_db = Path(td) / "empty-card-db"
-        offline_db.mkdir()
-        env = {**os.environ, "GWENT_CARD_DB": str(offline_db)}
+        repo, env = _fresh_repo(td)
         src = repo / "pipeline_source.md"
         src.write_text(source_md, encoding="utf-8")
 
         def run(args_: list[str]) -> subprocess.CompletedProcess:
-            return run_utf8(
-                [sys.executable, str(repo / "scripts" / "translate.py"), *args_],
-                timeout=300, env=env, cwd=str(repo),
-            )
-
-        # The copy carries this machine's gitignored card DB; a bare clone
-        # would have none — fail with a pointer instead of a confusing
-        # "prepare not ready: 0 cards".
-        if not (repo / "references" / "card_names_4lang.json").exists():
-            return ("FAIL", "card DB missing in this checkout — build first: "
-                    "python scripts/build_card_names_reference.py --src ~/gwent-card-db "
-                    "(or run install.sh)")
+            return _run(repo, args_, env)
 
         # 1) prepare: ready + pack lock-table shape (full names locked, no
         #    standalone substring row — the _drop_subsumed regression)
@@ -495,7 +477,6 @@ def _t_lite_pack() -> tuple[str, str]:
     reads (and the Phase C checklist would ask the agent to self-check gates
     that never fire). The term lock content must be identical in both packs.
     """
-    import os
     # Filter consistency: every LITE_STYLE label must exist in the full table
     # (a typo in a label would silently drop a style row from the lite pack),
     # and no label may repeat.
@@ -511,27 +492,12 @@ def _t_lite_pack() -> tuple[str, str]:
             return ("FAIL", f"LITE_STYLE_{name} has duplicate labels")
     source_md = "Syndicate with double crossbreed is griefing, blue coin is unplayable into NG\n"
     with tempfile.TemporaryDirectory() as td:
-        repo = Path(td) / "skill"
-        shutil.copytree(
-            SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
-        )
-        offline_db = Path(td) / "empty-card-db"
-        offline_db.mkdir()
-        env = {**os.environ, "GWENT_CARD_DB": str(offline_db)}
+        repo, env = _fresh_repo(td)
         src = repo / "chat_source.md"
         src.write_text(source_md, encoding="utf-8")
 
         def run(args_: list[str]) -> subprocess.CompletedProcess:
-            return run_utf8(
-                [sys.executable, str(repo / "scripts" / "translate.py"), *args_],
-                timeout=300, env=env, cwd=str(repo),
-            )
-
-        if not (repo / "references" / "card_names_4lang.json").exists():
-            return ("FAIL", "card DB missing in this checkout — build first: "
-                    "python scripts/build_card_names_reference.py --src ~/gwent-card-db "
-                    "(or run install.sh)")
+            return _run(repo, args_, env)
 
         # 1) lite prepare: ready, lite flag on, article sections gone, essentials kept
         r = run(["prepare", str(src), "--direction", "encn", "--lite", "--json"])
@@ -653,27 +619,12 @@ def _t_prepare_prints_pack() -> tuple[str, str]:
     The agent used to get only the pack's path and spent a second step opening
     the file. --json stays machine-only: nothing but the envelope on stdout.
     """
-    import os
     with tempfile.TemporaryDirectory() as td:
-        repo = Path(td) / "skill"
-        shutil.copytree(
-            SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
-        )
-        if not (repo / "references" / "card_names_4lang.json").exists():
-            return ("FAIL", "card DB missing in this checkout — build first "
-                             "(or run install.sh)")
-        offline_db = Path(td) / "empty-card-db"
-        offline_db.mkdir()
-        env = {**os.environ, "GWENT_CARD_DB": str(offline_db)}
+        repo, env = _fresh_repo(td)
         src = repo / "chat_source.md"
         src.write_text("gg wp, that GN deck is nuts\n", encoding="utf-8")
         for extra in ([], ["--lite"]):
-            r = run_utf8(
-                [sys.executable, str(repo / "scripts" / "translate.py"), "prepare", str(src),
-                 "--direction", "encn", *extra],
-                timeout=300, env=env, cwd=str(repo),
-            )
+            r = _run(repo, ["prepare", str(src), "--direction", "encn", *extra], env)
             if r.returncode != 0:
                 return ("FAIL", f"prepare {' '.join(extra)} exit {r.returncode}: {r.stdout[-200:]}")
             pack = (repo / "chat_source.pack.md").read_text(encoding="utf-8")
@@ -681,11 +632,7 @@ def _t_prepare_prints_pack() -> tuple[str, str]:
                 return ("FAIL", f"prepare {' '.join(extra)} output does not end with the pack")
             if r.stdout.count("# Gwent Translation Pack") != 1:
                 return ("FAIL", f"prepare {' '.join(extra)} prints the pack more than once")
-        r = run_utf8(
-            [sys.executable, str(repo / "scripts" / "translate.py"), "prepare", str(src),
-             "--direction", "encn", "--json"],
-            timeout=300, env=env, cwd=str(repo),
-        )
+        r = _run(repo, ["prepare", str(src), "--direction", "encn", "--json"], env)
         try:
             envelope = json.loads(r.stdout)
         except json.JSONDecodeError:
@@ -765,34 +712,44 @@ def _t_lite_rerun_hint_keeps_lite() -> tuple[str, str]:
 
 
 def _t_finish_prints_every_violation() -> tuple[str, str]:
-    """BLOCKED output lists every violation, not the first 20.
+    """BLOCKED output lists every violation, not the first 20 — and stops at a cap.
 
-    A truncated list sends the agent back for `--json` before it can fix the rest."""
+    A truncated list sends the agent back for `--json` before it can fix the
+    rest; an uncapped one buries the re-run command under hundreds of lines
+    when a long text was not translated at all."""
     cards = json.loads((SCRIPT_DIR.parent / "references" / "card_names_4lang.json")
                        .read_text(encoding="utf-8"))
     names: list[str] = []
     for info in cards.values():
         en = info["en"]
-        if ":" not in en and en not in names and len(names) < 30:
+        if ":" not in en and en not in names and len(names) < 90:
             names.append(en)
+    cap = translate.VIOLATIONS_PRINT_CAP
+    if cap <= 20:
+        return ("FAIL", f"the print cap ({cap}) is back at or below the old 20")
     with tempfile.TemporaryDirectory() as td:
         repo, env = _fresh_repo(td)
-        src = repo / "many.md"
-        src.write_text(", ".join(names) + " are all cards.\n", encoding="utf-8")
-        out = repo / "many.out.md"
-        out.write_text("这些都是卡。\n", encoding="utf-8")
-        r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn"], env)
-        if r.returncode == 0:
-            return ("FAIL", "sample no longer blocked")
-        total = re.search(r"Violations \((\d+) total", r.stdout)
-        printed = sum(1 for line in r.stdout.splitlines() if line.startswith("   - ["))
-        if not total or int(total.group(1)) <= 20:
-            return ("FAIL", f"sample yields too few violations to test the cap: {total.group(1) if total else None}")
-        if printed != int(total.group(1)):
-            return ("FAIL", f"printed {printed} of {total.group(1)} violations")
-        if "showing" in r.stdout:
-            return ("FAIL", "output still says it is showing a subset")
-    return ("PASS", f"BLOCKED output lists all {printed} violations (was capped at 20)")
+        src, out = repo / "many.md", repo / "many.out.md"
+        for count, capped in ((30, False), (90, True)):
+            src.write_text(", ".join(names[:count]) + " are all cards.\n", encoding="utf-8")
+            out.write_text("这些都是卡。\n", encoding="utf-8")
+            (repo / "many.gate.json").unlink(missing_ok=True)
+            r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn"], env)
+            if r.returncode == 0:
+                return ("FAIL", f"sample of {count} cards is no longer blocked")
+            total = re.search(r"Violations \((\d+) total", r.stdout)
+            printed = sum(1 for line in r.stdout.splitlines() if line.startswith("   - ["))
+            if not total or int(total.group(1)) <= 20:
+                return ("FAIL", f"sample yields too few violations to test the cap: {total.group(1) if total else None}")
+            if capped:
+                if not (int(total.group(1)) > cap and printed == cap and "showing" in r.stdout):
+                    return ("FAIL", f"{total.group(1) if total else '?'} violations: printed {printed}, cap {cap}")
+                if not r.stdout.rstrip().endswith("--direction encn"):
+                    return ("FAIL", "the re-run command is no longer the last line of a capped output")
+            elif printed != int(total.group(1)) or "showing" in r.stdout:
+                return ("FAIL", f"printed {printed} of {total.group(1)} violations below the cap")
+    return ("PASS", f"BLOCKED output lists every violation up to {cap} and says so beyond that "
+                     "(was capped at 20)")
 
 
 def _t_lookup_card_db() -> tuple[str, str]:
@@ -913,23 +870,14 @@ def _t_repair_tracking() -> tuple[str, str]:
     some violations while introducing new ones must be VISIBLE, and the
     baseline must key on the SOURCE so round 2 saved under a new filename is
     still tracked."""
-    import os
     source_md = "Ciri and Scorch are strong. Iorveth sees play.\n"
     with tempfile.TemporaryDirectory() as td:
-        repo = Path(td) / "skill"
-        shutil.copytree(
-            SCRIPT_DIR.parent, repo,
-            ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
-        )
-        env = {**os.environ, "GWENT_CARD_DB": str(Path(td) / "unused")}
+        repo, env = _fresh_repo(td)
         src = repo / "repair_source.md"
         src.write_text(source_md, encoding="utf-8")
 
         def run(args_):
-            return run_utf8(
-                [sys.executable, str(repo / "scripts" / "translate.py"), *args_],
-                timeout=300, env=env, cwd=str(repo),
-            )
+            return _run(repo, args_, env)
 
         if run(["prepare", str(src), "--direction", "encn"]).returncode != 0:
             return ("FAIL", "prepare failed")
@@ -1025,8 +973,83 @@ def _t_cnen_inflection() -> tuple[str, str]:
     inflected = count_occurrences("it bricks", ["brick"], inflect=True)
     if (plain, inflected) != (0, 1):
         return ("FAIL", f"count_occurrences: plain={plain} inflected={inflected}, want 0 and 1")
+    # The ending rules shape by shape. "Rejects" are other words the endings
+    # must not turn the target into (a system-dictionary scan of every single-word
+    # CN->EN lock target found exactly stat / unit / rat).
+    accepts = [("spied", "spy"), ("seized", "seize"), ("passes", "pass"), ("boxes", "box"),
+               ("changed", "change"), ("two royal decrees", "royal decree")]
+    rejects = [("states", "stat"), ("stated", "stat"), ("united", "unit"), ("unites", "unit"),
+               ("rating", "rat"), ("rates", "rat"), ("battle stations", "battle stations!"),
+               ("brain", "rain")]
+    for text, target in accepts:
+        if count_occurrences(text, [target], inflect=True) != 1:
+            return ("FAIL", f"inflection: {target!r} is not accepted in {text!r}")
+    for text, target in rejects:
+        if count_occurrences(text, [target], inflect=True) != 0:
+            return ("FAIL", f"inflection: {target!r} is wrongly matched in {text!r}")
     return ("PASS", "cnen lock: inflected official English passes (bricks); a wrong "
-                     "rendering still blocks; whole-word match unchanged elsewhere")
+                     "rendering still blocks; other words are not matched; whole-word match "
+                     "unchanged elsewhere")
+
+
+def _t_pack_and_gate_agree_on_collisions() -> tuple[str, str]:
+    """CN->EN collisions: every English form the pack lists is one the gate takes.
+
+    The pack says "take any of these". It listed each side of a slashed candidate
+    (cost) while the gate matched the candidates as whole strings only, so
+    following the pack was blocked — on 人口, the most common collision. Both
+    read one shared list now, and the gate accepts regular inflections."""
+    source = "这套卡组还剩十五点人口，人口不够用，孽鬼跳松和罪行卡组都很强。"
+    lock = _lock_from(source, "cnen")
+    collisions = {t: info for t, info in lock["terms"].items()
+                  if info.get("status") == "ambiguous" and info.get("variants")}
+    if "人口" not in collisions:
+        return ("FAIL", "人口 is no longer a collision in the lock; the sample needs it")
+    for term, info in collisions.items():
+        for form in candidate_english(info["variants"]):
+            res = _enforce(source, f"We are talking about {form} here.", "cnen")
+            if [v for v in res["violations"] if v["term"] == term]:
+                return ("FAIL", f"the gate rejects {form!r} for {term!r}, a form the pack lists")
+    if [v for v in _enforce(source, "We have 15 provisions left.", "cnen")["violations"] if v["term"] == "人口"]:
+        return ("FAIL", "the gate rejects the natural plural 'provisions' for 人口")
+    pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": [
+        {"extracted": t, "canonical_en": info.get("canonical_en", t), "variants": info["variants"]}
+        for t, info in collisions.items()]}, "lock_path": None}
+    pack = translate.build_pack(Path("source.md"), "cnen", None, "general", pre, True)
+    for term, info in collisions.items():
+        line = f"- **{term}** — " + " / ".join(candidate_english(info["variants"]))
+        if line not in pack:
+            return ("FAIL", f"the pack does not list the gate's forms for {term!r}: {line!r}")
+    return ("PASS", f"cnen collisions: for {len(collisions)} names the pack lists exactly the forms "
+                     "the gate takes (slashed sides split, plurals accepted)")
+
+
+def _t_pack_skips_repeated_cards_and_empty_advice() -> tuple[str, str]:
+    """The card quick reference repeats no card the lock table shows, and the
+    "prepare already looked everything up" hint is not printed when the lock
+    failed to build (the very next lines then say the table is empty)."""
+    pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": []},
+           "lock_path": None,
+           "card_references": [{"english": "Geralt: Igni", "chinese": "杰洛特：伊格尼法印"},
+                               {"english": "Nekker", "chinese": "孽鬼"}]}
+    locked = {"term_authority": {**pre["term_authority"], "locked_terms": [
+        {"canonical_en": "Geralt: Igni", "chinese": "杰洛特：伊格尼法印"},
+        {"canonical_en": "tutor", "chinese": "检索"}]}}
+    pack = translate.build_pack(Path("source.md"), "encn", None, "general", {**pre, **locked}, True)
+    halves = pack.split("## [COPY] Card Name Quick Reference", 1)
+    if len(halves) != 2:
+        return ("FAIL", "the quick reference is gone although one card is in no other section")
+    if "Geralt: Igni" in halves[1].split("\n## ", 1)[0]:
+        return ("FAIL", "a card the lock table already shows is repeated in the quick reference")
+    if "Nekker" not in halves[1].split("\n## ", 1)[0]:
+        return ("FAIL", "the card that is only in the quick reference was dropped")
+    if "已把全篇查过一遍" not in pack:
+        return ("FAIL", "the lookup hint is missing from a healthy pack")
+    degraded = translate.build_pack(Path("source.md"), "encn", None, "general", locked, False)
+    if "已把全篇查过一遍" in degraded:
+        return ("FAIL", "a pack whose lock failed to build claims everything was looked up")
+    return ("PASS", "pack: the quick reference holds only cards no other section shows; the lookup "
+                     "hint is withheld when the lock failed to build")
 
 
 def _t_cjk_absorb() -> tuple[str, str]:
@@ -1984,6 +2007,8 @@ _TESTS = [
     _t_lite_rerun_hint_keeps_lite,
     _t_finish_prints_every_violation,
     _t_cnen_inflection,
+    _t_pack_and_gate_agree_on_collisions,
+    _t_pack_skips_repeated_cards_and_empty_advice,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

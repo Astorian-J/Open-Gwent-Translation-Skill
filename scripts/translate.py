@@ -45,7 +45,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _shared import DIRECTIONS, format_issue, json_output, run_utf8
+from _shared import DIRECTIONS, candidate_english, format_issue, json_output, run_utf8
 from check_translation import UNTRANSLATED_SUMMARY
 
 SCRIPTS_DIR = Path(__file__).parent
@@ -55,6 +55,10 @@ PRE_TIMEOUT = 240
 GUARD_TIMEOUT = 300
 LEARN_TIMEOUT = 120
 EFFECT_TIMEOUT = 120  # official-effect verbatim pass (informational; same budget as learn)
+
+# Violations printed by a BLOCKED finish. Above it the list is cut and the rest
+# stays in --json: a whole untranslated article otherwise prints one line per card.
+VIOLATIONS_PRINT_CAP = 60
 
 
 # --- Embedded style rules & checklists (mirrors SKILL.md Phase B/C) ---
@@ -468,9 +472,10 @@ def build_pack(source_path: Path, direction: str, date: str | None,
     L.append("> **专有名词铁律 Term rule**: 源文里的人名/卡牌名/关键词/机制词/地名，凡疑似昆特牌专有名词，")
     L.append("> 一律以 [COPY] 节的官方译名为准 — **禁止凭记忆自创译名**（自己「记得」的译名可能错）。")
     L.append("> 判断「疑似」看语境：对局/卡组/机制/平衡讨论里的词都算（日常词如 weather/shield/consume 在对局语境也算）。")
-    L.append("> `prepare` 已把全篇查过一遍：锁表和歧义名就是查得到的结果，待定词一节是查不到的 — 这三处有的词不用再查。")
-    L.append("> 三处都没有、你又怀疑是专名的词，先查证再翻，别赌记忆；攒成一批，一条命令查完：")
-    L.append(f">   python {SCRIPTS_DIR / 'lookup.py'} \"<词>\" --plain")
+    if lock_built and cards_ready:
+        L.append("> `prepare` 已把全篇查过一遍：锁表和歧义名就是查得到的结果，待定词一节是查不到的 — 这三处有的词不用再查。")
+        L.append("> 三处都没有、你又怀疑是专名的词，先查证再翻，别赌记忆；攒成一批，一条命令查完：")
+        L.append(f">   python {SCRIPTS_DIR / 'lookup.py'} \"<词>\" --plain")
     L.append("")
 
     if not lock_built:
@@ -541,13 +546,9 @@ def build_pack(source_path: Path, direction: str, date: str | None,
             en = a.get("canonical_en") or a.get("extracted", "")
             variants = a.get("variants", []) or []
             if not is_encn:
-                # What the gate accepts, each once: every candidate, and each
-                # side of a slashed one ("provision / cost").
-                ens: list[str] = []
-                for v in variants:
-                    for part in str(v.get("en", "")).split("/"):
-                        if part.strip() and part.strip() not in ens:
-                            ens.append(part.strip())
+                # The forms the gate accepts — one shared list, so the pack's
+                # "take any of these" can never promise more than the gate takes.
+                ens = candidate_english(variants)
                 vstr = " / ".join(ens) if ens else a.get("type", "")
             elif variants:
                 vstr = "; ".join(
@@ -568,13 +569,18 @@ def build_pack(source_path: Path, direction: str, date: str | None,
             L.append(f"- {p.get('extracted', '')} ({p.get('status', '')})")
         L.append("")
 
-    # Card quick reference
-    if card_refs:
+    # Card quick reference. pre lists every card it spotted, lock table or not;
+    # a card the lock table or the ambiguous section already shows would be a
+    # second copy of a line the agent has just read, so only the rest are kept.
+    listed = {str(t.get("canonical_en", "")).lower() for t in lock_rows}
+    listed |= {str(a.get("canonical_en") or a.get("extracted") or "").lower() for a in ambiguous}
+    extra_cards = [c for c in card_refs if str(c.get("english", "")).lower() not in listed]
+    if extra_cards:
         L.append("## [COPY] Card Name Quick Reference (卡名快查 — 官方译名对照)")
         L.append("")
         L.append("| English | Chinese |")
         L.append("|---------|---------|")
-        for c in card_refs:
+        for c in extra_cards:
             L.append(f"| {c.get('english', '')} | {c.get('chinese', '')} |")
         L.append("")
 
@@ -634,8 +640,9 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         )
         L.append("   ```")
         L.append("")
-        L.append("> **BLOCKED** = fix per the violation list (each entry carries the official")
-        L.append("> rendering) and re-run. Max 3 rounds.")
+        L.append("> **BLOCKED** = fix per the violation list and re-run. Max 3 rounds.")
+        L.append("> Term violations carry the official rendering to apply; an `untranslated`")
+        L.append("> violation means: re-translate.")
         L.append("")
     else:
         L.append("1. Read the **full source** once before you write, then translate it following")
@@ -1159,11 +1166,18 @@ def cmd_finish(args: argparse.Namespace) -> None:
             print("[BLOCKED] Guard reported PASS, BUT term authority was not actually checked")
             print("          (context lock could not be built from source).")
         if violations or violations_total:
-            # Every violation: a truncated list sends the agent back for
-            # `--json` before it can fix the rest.
+            # Every violation up to a cap: a truncated list sends the agent back
+            # for `--json` before it can fix the rest, but a wholly untranslated
+            # long text yields hundreds of "card not translated" lines that bury
+            # the re-run command.
+            shown = violations if len(violations) <= VIOLATIONS_PRINT_CAP else violations[:VIOLATIONS_PRINT_CAP]
             print("")
-            print(f"Violations ({violations_total} total):")
-            for v in violations:
+            if len(shown) < len(violations):
+                print(f"Violations ({violations_total} total, showing {len(shown)}; "
+                      "the rest in --json output):")
+            else:
+                print(f"Violations ({violations_total} total):")
+            for v in shown:
                 print(f"   - [{v.get('check', '?')}] {format_issue(v)}")
             if any("中文原文留在了英文译文里" in (v.get("message") or "") for v in violations):
                 print("       (中→英：人名和 ID 用拼音或其惯用的拉丁 ID，不要保留中文)")

@@ -22,6 +22,7 @@ from _shared import (
     _QUOTE_NORM,
     DIRECTIONS,
     build_lock_from_source,
+    candidate_english,
     extract_cn_variants,
     get_term_authority,
     json_output,
@@ -44,6 +45,12 @@ def _contains_cjk(target: str) -> bool:
 # loaders fold through the same table). See its comment there for the why.
 
 
+# Nouns whose verbal endings spell a different word (united, stated, rating):
+# only the plural is accepted for these. Found by scanning the system
+# dictionary for every single-word CN->EN lock target that takes an ending.
+_NO_VERBAL_ENDING: frozenset[str] = frozenset({"unit", "stat", "rat"})
+
+
 def _inflected_pattern(target: str) -> str:
     """``\b``-anchored pattern for a lowercase English target that also accepts
     the regular inflections of its last word.
@@ -61,7 +68,9 @@ def _inflected_pattern(target: str) -> str:
         stem, tail = last[:-1], r"(?:e(?:s|d)?|ing)"
     else:
         doubled = re.escape(last[-1])
-        stem, tail = last, rf"(?:s|es|ed|ing|{doubled}(?:ed|ing))?"
+        plural = "es" if re.search(r"(?:s|x|z|ch|sh)$", last) else "s"
+        verbal = "" if last in _NO_VERBAL_ENDING else rf"|ed|ing|{doubled}(?:ed|ing)"
+        stem, tail = last, rf"(?:{plural}{verbal})?"
     head_prefix = re.escape(head + " ") if head else ""
     return rf"\b{head_prefix}{re.escape(stem)}{tail}\b"
 
@@ -279,10 +288,11 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         if status == "ambiguous" and variants:
             checked += 1
             if is_cnen:
-                # Collision: one Chinese name -> several official English cards.
-                # Any candidate English present in the (English) translation passes.
-                candidate_ens = [v["en"] for v in variants if v.get("en")]
-                found = count_occurrences(translation, candidate_ens) > 0
+                # Collision: one Chinese name -> several official English names.
+                # Any of them present in the (English) translation passes — the
+                # same forms the pack lists under "take any of these".
+                candidate_ens = candidate_english(variants)
+                found = count_occurrences(translation, candidate_ens, inflect=True) > 0
                 expected = " / ".join(candidate_ens)
             else:
                 variant_cns = [v["cn"] for v in variants if v.get("cn")]

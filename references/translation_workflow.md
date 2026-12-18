@@ -25,11 +25,16 @@ direction. What helps beyond it is reading the whole source before translating
 
 ## Step 1: References
 
-Open nothing. `translate.py prepare` has already read every reference file for
-this article and put what the translation needs into the pack: the term lock
-table, ambiguous names, official effect text and slang hints. The pack is your
-only reference — the files under `references/` add nothing for one article, and
+Open nothing before translating. `translate.py prepare` has already read the
+reference tables the gate uses for this article and put what the translation
+needs into the pack: the term lock table, ambiguous names, official effect text
+and slang hints. The pack is your reference for one article, and
 `card_names_4lang.json` alone is about 200 KB.
+
+Three files no script reads are optional background — worked examples of the
+style rules, not something to load up front: `common_pitfalls.md`,
+`style_reference.md`, `style_fingerprint.md`. Open one only when you need an
+example for a rule.
 
 A name the pack does not cover: `python scripts/lookup.py "<name>" --plain`
 (what the pack's term rule says). Nothing else to load.

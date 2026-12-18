@@ -95,12 +95,12 @@ article — read it before translating; you do not need to open the file. It con
 - **Term rule (pack top)** — any proper noun that could be a Gwent term uses the official
   rendering from [COPY] sections or `lookup.py`; **never coin one from memory**. Words you
   suspect are card names but that the lock missed: verify with
-  `python scripts/lookup.py "<word>" --plain` before translating.
+  `python scripts/lookup.py "<word>" --plain` before translating, batched into one command.
 - **Ambiguous names [COPY]** — EN → CN: each candidate carries a context clue (e.g. "Shield/protection
   context" → "Geralt: Quen"). Pick the version the source context indicates and use its
   full subtitle form (not just "Geralt"). CN → EN: one Chinese name has several official
   English names — take any of the listed ones; no lookup needed.
-- **Pending terms [JUDGE]** — not in the reference database (it was searched); translate by judgment, record if recurring.
+- **Pending terms [JUDGE]** — not in the reference database (it was searched); translate by judgment (`finish` records new terms itself).
 - **Official card effect text [COPY]** — copy verbatim; do not paraphrase.
 - **Slang hints [JUDGE]** — translate by intended register (e.g. "on steroids" → 加强版), not literally.
   These are advisory; `finish` will warn if a detected slang was translated literally.
@@ -237,8 +237,18 @@ rewrite rather than a spot fix, re-run with `--fresh` to start a new baseline.
 
 ## Quick Reference
 
-The pack's **Term Lock Table** lists every term this article uses, and
+The pack's **Term Lock Table** lists the terms `prepare` found in this article, and
 `python scripts/lookup.py "<word>" --plain` answers anything else. The reference
 tables under `references/` are what `prepare` reads; you do not need to open them.
+
+Four sayings the reference tables do not carry. The pack cannot give them and
+`finish` does not check them, so they live here:
+
+| English | Chinese |
+|---------|---------|
+| Armor abuse (SK) | 互口岛 |
+| Rain deck | 下雨岛 |
+| disloyal | 不忠 |
+| inspire | 激励 |
 
 昆特先后手用「硬币」术语表达，中文里「硬币」与「先手/后手」两套说法互通：**蓝币 = 先手、红币 = 后手**。原文写 blue coin / red coin 时照锁表译「蓝币 / 红币」；写 "going first" / "going second" 这类不带硬币的说法时，中文按语境用「先手 / 后手」（叙述更自然）。
