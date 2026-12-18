@@ -177,6 +177,17 @@ SKIP_WORDS_MINIMAL: frozenset[str] = frozenset({
     "When", "What", "Where", "Which", "While", "Although", "However",
 })
 
+# Phrases in which a keyword word is ordinary English, not the Gwent keyword.
+# The single-word term scan blanks them first: "in order to" must not lock
+# `order`, "a gold mine" must not lock `gold`. Both blocked correct
+# translations with nothing to fix. Grows as false locks surface.
+COMMON_WORD_FRAMES: tuple[str, ...] = (
+    "in order to", "in order for", "in order that",
+    "gold mine", "gold mines",
+)
+_COMMON_WORD_FRAMES_RE = re.compile(
+    "|".join(re.escape(p) for p in sorted(COMMON_WORD_FRAMES, key=len, reverse=True)))
+
 # Full skip words used by learn.py for false-positive filtering.
 # Kept intentionally small and focused on words that are genuinely not Gwent terms.
 # Common adjective/adverb comparative/superlative forms are filtered via regex in
@@ -551,6 +562,16 @@ def extract_terms_from_markdown(text: str) -> Iterator[str]:
                 yield name
             for name in extract_card_names_no_colon(clean):
                 yield name
+
+
+# Three or more consecutive title-case words. The phrase extractor takes each
+# such run greedily from its first word ("Because Rain Renfri Beasts" ->
+# "Because Rain Renfri"; "Inspired Zeal Viraxas" -> "Inspired Zeal Viraxas"),
+# so a name that sits at another offset of the run is never tried.
+_CAP_RUN_RE = re.compile(
+    rf"[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?"
+    rf"(?:\s+[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?){{2,}}"
+)
 
 
 def extract_capitalized_phrases(
@@ -1642,6 +1663,17 @@ class TermAuthority:
         for abbrev in extract_abbreviations(text):
             candidates.add(abbrev.strip())
 
+        # ...and only its single words get locked. Try every window of the run;
+        # a window counts only when it is a known name, so nothing extra
+        # reaches the variant matching below.
+        for run in _CAP_RUN_RE.findall(text):
+            words = run.split()
+            for size in range(2, min(len(words), 5) + 1):
+                for start in range(0, len(words) - size + 1):
+                    window = " ".join(words[start:start + size])
+                    if self.resolve(window):
+                        candidates.add(window)
+
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.
         text_lower = text.lower()
@@ -1668,8 +1700,10 @@ class TermAuthority:
         # as single lowercase or capitalized words in prose and are missed by the
         # capitalized card-name extractors above. Scan them directly (word-boundary)
         # so the EN->CN lock covers them, matching the CN->EN dictionary lookup.
+        # Ordinary-English phrases are blanked first (see COMMON_WORD_FRAMES).
+        term_scan = _COMMON_WORD_FRAMES_RE.sub(lambda m: " " * len(m.group(0)), text_lower)
         for gt_lower, canonical_en in self._game_terms.items():
-            if re.search(rf"\b{re.escape(gt_lower)}\b", text_lower):
+            if re.search(rf"\b{re.escape(gt_lower)}\b", term_scan):
                 candidates.add(canonical_en)
 
         # Multi-word reference terms whose FIRST token is a skip word (e.g.

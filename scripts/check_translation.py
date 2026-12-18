@@ -300,8 +300,10 @@ IDENTICAL_NUMBERS = re.compile(r'(\d+)\s*人口\s*\1\s*战力')
 # Suspicious order: pop much higher than power
 POWER_PROVISION_ORDER = re.compile(r'(\d+)\s*人口\s*(\d+)\s*战力')
 
-# Chinese numerals
-CHINESE_NUMERALS = re.compile(r'[一二三四五六七八九十]+点|[一二三四五六七八九十]+人口')
+# Chinese numerals. 「一点」 is a numeral only in front of a stat noun:
+# 有一点强 / 差一点 / 早一点 are ordinary adverbs, not "1 power".
+CHINESE_NUMERALS = re.compile(
+    r'[二三四五六七八九十]+点|[一二三四五六七八九十]+人口|一点(?=战力|伤害|增益|护甲|护盾|治疗|人口)')
 
 # Passive voice indicators
 PASSIVE_INDICATORS = ["未被", "被解", "被削", "被增强", "被削弱", "被打出", "被移除"]
@@ -624,9 +626,11 @@ def check_translation(
                 f"provision mix: 「{x}费{y}战力」→ should be 「{x}人口{y}战力」"
             )
 
-    # 2. Check identical numbers
-    identical = IDENTICAL_NUMBERS.findall(text)
-    for match in identical:
+    # 2. Check identical numbers. A card can be "N for N": when the source says
+    # so, the translation repeating it is right, not a reversal.
+    for match in IDENTICAL_NUMBERS.findall(text):
+        if source_text and re.search(rf"\b{match}\s*for\s+{match}\b", source_text):
+            continue
         issues.append(
             f"identical numbers: 「{match}人口{match}战力」— "
             f"check if 'X for Y' was reversed"
@@ -703,15 +707,18 @@ def check_translation(
             )
             start_idx = idx + len(indicator)
 
-    # 9. Check English parentheses
-    eng_parens = ENGLISH_PARENS.findall(text)
+    # 9. Check English parentheses, 10. English colon after Chinese characters.
+    # Both read the text without its preserved spans (code, and links that occur
+    # in the source): those are kept verbatim by the format rules, so their
+    # parentheses and colons are the source's, not the translation's.
+    surface = _unprotected_text(text, source_text)
+    eng_parens = ENGLISH_PARENS.findall(surface)
     for match in eng_parens[:3]:
         issues.append(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )
 
-    # 10. Check English colon after Chinese characters
-    eng_colons = ENGLISH_COLON.findall(text)
+    eng_colons = ENGLISH_COLON.findall(surface)
     for match in eng_colons[:3]:
         issues.append(
             f"English colon: 「{match}」→ use Chinese colon "

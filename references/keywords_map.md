@@ -39,7 +39,7 @@ Keywords extracted from server card data (1336 cards). Listed by frequency.
 | veil | 遮蔽 | 25 | Immune to status |
 | shield | 护盾 | 11 | Absorbs one instance of damage |
 | immune | 免疫 | 13 | Untargetable |
-| armor | 破甲 | 9 | Damage absorption (not "armor" as equipment) |
+| armor | 护甲 | 65 | Damage absorption; the official bilingual card data pairs it with "Armor" in all 65 cards (not "armor" as equipment). 「破甲」 is the official rendering of Exposed |
 
 ## Deck Building & Synergy (构筑/配合)
 
@@ -106,7 +106,6 @@ Keywords extracted from server card data (1336 cards). Listed by frequency.
 
 | English | Chinese | Notes |
 |---------|---------|-------|
-| armor | 护甲 | Protective status (differs from keyword 'armor' → 破甲) |
 | bleeding | 重伤 | Damage-over-time status |
 | bounty | 赏金 | SY: place bounty on enemy unit |
 | charges | 充能 | Number of ability uses |

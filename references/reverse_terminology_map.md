@@ -30,9 +30,9 @@ For translating Chinese Gwent articles into English.
 | 气宗 | no unit deck | Artifacts/specials only |
 | 孽鬼店店 | GN Shupe | |
 | 孽鬼吞怪 | GN Deathwish | |
-| 互口岛 | armor abuse SK | |
-| 下雨岛 | rain deck (SK) | |
-| 蛆妈 | Fruits (MO) | |
+| 互口岛 | Armor abuse | SK deck nickname; armor sk / Armor Exploit deck stay as aliases |
+| 下雨岛 | Rain deck | SK deck nickname; rain sk stays as an alias |
+| 蛆妈 | Fruits | MO deck nickname |
 | 破烂怪 | Fruits midrange | |
 | 蟹蜘蛛 | Arachas Swarm | |
 | 毒奶 | enemy boost (NG) / poison | Context-dependent |

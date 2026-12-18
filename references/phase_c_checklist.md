@@ -17,10 +17,10 @@ Manual rules are surfaced as warnings that a human must confirm.
 
 | ID | Description | Check Type | Pattern | Issue Message | Notes |
 |----|-------------|------------|---------------------|---------------|-------|
-| encn-01 | No "费/费用" in formal provision contexts | regex_forbidden | `(?<![低高浪])费(?:用)?(?!(?:恩|战士|铜卡|单位|核心))` | forbidden provision term: 「{match}」— use "人口" instead of "费/费用" in formal contexts | Allows casual "低费铜卡", "高费战士", "4费战士"; see correction_guide.md |
-| encn-02 | "X for Y" has correct order and no identical numbers | regex_forbidden | `(\d+)\s*人口\s*\1\s*点?\s*战力` | identical numbers: 「{match}」— may indicate reversed or duplicated X for Y | Also catches "5人口5战力" mistakes |
+| encn-01 | No "费/费用" in formal provision contexts | regex_forbidden | `(?<![低高浪免])费(?:用)?(?!(?:恩|战士|铜卡|单位|核心))` | forbidden provision term: 「{match}」— use "人口" instead of "费/费用" in formal contexts | Allows casual "低费铜卡", "高费战士", "4费战士", "免费"; see correction_guide.md |
+| encn-02 | "X for Y" has correct order and no identical numbers | reference | check_translation.py | identical numbers: 「{match}」— may indicate reversed or duplicated X for Y | Delegated to check_translation.py, which reads the source: an "N for N" the source itself states passes |
 | encn-03 | Passive voice converted to active | regex_forbidden | `(?:未被\|被解\|被削\|被增强\|被削弱\|被打出\|被移除)` | passive voice: convert "{match}" to active voice | Matches common passive indicators from correction_guide.md |
-| encn-04 | Arabic numerals throughout | regex_forbidden | `[一二三四五六七八九十]+点\|[一二三四五六七八九十]+人口` | Chinese numerals: 「{match}」— use Arabic numerals | Covers 五点, 十二人口, etc. Parser unescapes \| to regex alternation |
+| encn-04 | Arabic numerals throughout | regex_forbidden | `[二三四五六七八九十]+点\|[一二三四五六七八九十]+人口\|一点(?=战力\|伤害\|增益\|护甲\|护盾\|治疗\|人口)` | Chinese numerals: 「{match}」— use Arabic numerals | Covers 五点, 十二人口, etc. 「一点」 counts only in front of a stat noun: 有一点强 / 差一点 are adverbs. Parser unescapes \| to regex alternation |
 | encn-05 | No English residue | reference | card_names_4lang.json | English residue: untranslated card name | Delegated to check_translation.py residue scanner |
 | encn-06 | Ambiguous card names include full subtitle | reference | ambiguous_names.md | ambiguous name: specify full subtitle | Delegated to check_translation.py ambiguous-name scanner |
 | encn-07 | Abbreviations expanded on first use | manual | competitive_terms.md | abbreviation used — confirm it is expanded on first use | Requires semantic/contextual judgment |

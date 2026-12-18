@@ -1053,6 +1053,131 @@ def _t_pack_skips_repeated_cards_and_empty_advice() -> tuple[str, str]:
                      "hint is withheld when the lock failed to build")
 
 
+def _gate(source: str, translation: str, direction: str) -> list[str]:
+    """Violations of the full term gate for one (source, translation) pair, as
+    `term -> expected` strings; empty means PASS."""
+    res = _enforce(source, translation, direction)
+    return [f"{v['term']} -> {v.get('expected_official')}" for v in res["violations"]]
+
+
+def _t_single_char_official_cn() -> tuple[str, str]:
+    """EN->CN: a one-character official Chinese (rain → 雨) can be satisfied.
+
+    The counter skipped such targets as too noisy, so the count was 0 whatever
+    the translation said: every article that mentioned Rain (下雨岛) was blocked
+    on `rain`, with nothing to fix."""
+    def rain_violations(translation: str) -> list[str]:
+        return [v for v in _gate("Rain with Fulmar is cool.", translation, "encn")
+                if v.lower().startswith("rain")]
+
+    if rain_violations("富马尔配下雨就不酷了。"):
+        return ("FAIL", f"rain → 雨: 雨 inside 下雨 is still blocked: {rain_violations('富马尔配下雨就不酷了。')}")
+    if not rain_violations("这套很酷。"):
+        return ("FAIL", "rain → 雨: a translation without 雨 is no longer blocked")
+    # The counter itself: a one-character target is absent or present, never skipped.
+    if (count_occurrences("召唤一只羊。", ["牛"]), count_occurrences("召唤一头牛。", ["牛"])) != (0, 1):
+        return ("FAIL", "single-character CN target is still skipped by the counter")
+    return ("PASS", "single-character official CN: counted as a substring (雨 in 下雨岛 passes, "
+                     "its absence still blocks)")
+
+
+def _t_name_inside_capitalized_run() -> tuple[str, str]:
+    """EN->CN extraction: a name is found even when it sits inside a longer run
+    of capitalized words.
+
+    The phrase extractor takes a run greedily from its first word, so
+    "Because Rain Renfri Beasts" yielded "Because Rain Renfri" and
+    "Inspired Zeal Viraxas" yielded nothing usable: the card or deck name was
+    never locked, only its single words (rain, inspired) were — locks the
+    translation could not satisfy."""
+    ta = TermAuthority()
+    got = {r["canonical_en"]: r["cn"] for r in ta.get_all_for_text(
+        "Because Rain Renfri Beasts were too strong, NR | Inspired Zeal Viraxas (a.k.a. Homelander).")}
+    for need, cn in (("Rain Renfri Beasts", "下雨野兽岛"), ("Inspired Zeal", "灼心狂热")):
+        if got.get(need) != cn:
+            return ("FAIL", f"extraction missed {need!r} inside a capitalized run (got {got.get(need)!r})")
+    if "inspired" in {k.lower() for k in got}:
+        return ("FAIL", "inspired is still locked on its own although every occurrence "
+                        "sits inside the locked name Inspired Zeal")
+    return ("PASS", "extraction: Rain Renfri Beasts and Inspired Zeal found inside capitalized "
+                     "runs; the covered single word is not locked on its own")
+
+
+def _t_official_keyword_data() -> tuple[str, str]:
+    """Two reference rows that made correct translations fail the gate.
+
+    armor: the Protective Status row said 破甲, but the official bilingual card
+    data pairs "Armor" with 护甲 in all 65 cards; 破甲 is the rendering of
+    Exposed. CN->EN deck nicknames 互口岛 / 下雨岛 / 蛆妈 carried internal keys
+    (armor abuse SK, rain deck (SK), Fruits (MO)) as their English, so natural
+    English was blocked for three of the most common deck nicknames."""
+    if TermAuthority().resolve("armor")["cn"] != "护甲":
+        return ("FAIL", "armor still does not resolve to 护甲")
+    if _gate("Deploy: gain 2 armor.", "部署：获得2点护甲。", "encn"):
+        return ("FAIL", f"correct 护甲 is blocked: {_gate('Deploy: gain 2 armor.', '部署：获得2点护甲。', 'encn')}")
+    for source, translation, alias in (
+            ("互口岛这个版本很弱。", "Armor abuse is weak this patch.", "armor sk is weak this patch."),
+            ("下雨岛这个版本很弱。", "The Rain deck is weak this patch.", None),
+            ("蛆妈这个版本很弱。", "Fruits is weak this patch.", None)):
+        if _gate(source, translation, "cnen"):
+            return ("FAIL", f"cnen: natural English blocked for {source!r}: {_gate(source, translation, 'cnen')}")
+        if alias and _gate(source, alias, "cnen"):
+            return ("FAIL", f"cnen: the registered alias stopped passing for {source!r}")
+    return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
+                     "Rain deck / Fruits (aliases kept)")
+
+
+def _t_style_rules_spare_correct_text() -> tuple[str, str]:
+    """EN->CN style rules no longer block four kinds of correct translation:
+    the adverb 一点, a Markdown link kept from the source, 免费, and an "N for N"
+    the source itself states. The controls (a real numeral, parentheses the
+    translator wrote, 费, a reversed pair) still block — in both the checker
+    and the Phase C rules, which each carry a copy.
+
+    The same run covers two keyword words inside ordinary English phrases
+    (in order to, a gold mine): they are not locked there, while the keyword
+    itself still is (金卡, 指令)."""
+    pass_cases = [
+        ("这张卡有一点强，差一点就赢了。", "这张卡有一点强，差一点就赢了。", "numeral"),
+        ("It is a 4 for 4 unit.", "它是4人口4战力的单位。", "identical"),
+        ("免费拿到这张卡。", "免费拿到这张卡。", "forbidden provision"),
+        ("看[这份攻略](https://example.com/x)就懂了。", "看[这份攻略](https://example.com/x)就懂了。", "parentheses"),
+        ("I built the deck this way in order to win round one.", "我这样组牌是为了赢下第一局。", "ordinary phrase: in order to"),
+        ("a gold mine of Gwent content", "昆特内容的一座金矿", "ordinary phrase: gold mine"),
+    ]
+    block_cases = [
+        ("This card has 5 power.", "这张卡有五点战力。", "numerals"),
+        ("This card deals 1 damage.", "这张卡有一点伤害。", "numerals"),
+        ("This deck is strong.", "这套卡组 (SK) 很强。", "parentheses"),
+        ("This card costs 4 provisions.", "这张卡4费。", "forbidden provision"),
+        ("It is a 5 for 4 unit.", "它是4人口4战力的单位。", "identical"),
+        ("It is a gold card.", "它是一张金色卡。", "gold」 -> 金卡"),
+        ("Order NR took a nerf.", "命令北被削了。", "order」 -> 指令"),
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src, out = repo / "s.md", repo / "t.md"
+
+        def finish(source: str, translation: str) -> str:
+            src.write_text(source + "\n", encoding="utf-8")
+            out.write_text(translation + "\n", encoding="utf-8")
+            (repo / "s.gate.json").unlink(missing_ok=True)
+            r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn"], env)
+            return r.stdout if r.returncode else ""
+
+        for source, translation, label in pass_cases:
+            output = finish(source, translation)
+            if output:
+                shown = [line.strip() for line in output.splitlines() if line.startswith("   - ")]
+                return ("FAIL", f"{label}: a correct translation is still blocked: {shown[:3]}")
+        for source, translation, label in block_cases:
+            if label not in finish(source, translation):
+                return ("FAIL", f"{label}: a wrong translation is no longer blocked")
+    return ("PASS", "style rules: 一点 (adverb) / kept links / 免费 / source N-for-N / in order to / "
+                     "gold mine pass; numerals, written parentheses, 费, reversed pairs, wrong keyword "
+                     "renderings still block")
+
+
 def _t_cjk_absorb() -> tuple[str, str]:
     sup, degraded = _build_cjk_suppress({})
     if degraded:
@@ -2010,6 +2135,10 @@ _TESTS = [
     _t_cnen_inflection,
     _t_pack_and_gate_agree_on_collisions,
     _t_pack_skips_repeated_cards_and_empty_advice,
+    _t_single_char_official_cn,
+    _t_name_inside_capitalized_run,
+    _t_official_keyword_data,
+    _t_style_rules_spare_correct_text,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

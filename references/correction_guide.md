@@ -58,14 +58,14 @@ Mandatory rules for Gwent article translation. Apply these after initial draft.
 ## 5. Number Rules
 
 - Always Arabic numerals: 5点, 12人口, R3, 4P
-- Never Chinese numerals: 五点, 十二人口
+- Never Chinese numerals for stats: 五点, 十二人口 (the adverb 一点 — 有一点强, 差一点 — is fine)
 
 ## 6. "X for Y" Format
 
 - X = power, Y = provision
 - Output: "Y人口X战力"
 - Example: "6 for 5" → "5人口6战力"
-- Warning: do NOT output identical numbers (e.g., "5人口5战力" means you reversed or duplicated)
+- Warning: do NOT output identical numbers (e.g., "5人口5战力" means you reversed or duplicated) — unless the source itself says "N for N"
 
 ## 7. Parentheses Consistency
 

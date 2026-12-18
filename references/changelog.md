@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-18 — 门禁误拦修复：单字中文目标、大写词组里的名字、armor 数据、四条风格规则、三个卡组俗称的英文
+
+- **背景**：基线实测里 pro 英→中翻一篇 15.6 KB 的文章用了 45 分钟、70 次工具调用，finish 三轮都被
+  BLOCKED、未能定稿，打回的 4 条术语锁告警逐条核对都是门禁自己的误拦。对 Pro 来说少误拦比少一个
+  回合重要得多
+- **改了什么**：
+  - `term_enforcer.py`：单字中文目标（rain → 雨、dragon → 龙、Cow → 牛，全库只有这三个）此前被
+    计数器直接跳过，计数永远是 0，锁上就通不过。改为按子串计数
+  - `_shared.py`：大写词组提取器从词组第一个词贪婪取 3 个词，`Because Rain Renfri Beasts` 只得到
+    `Because Rain Renfri`，`Inspired Zeal Viraxas` 整个不成名字——卡牌 / 卡组名没被锁，它里面的
+    单词（rain、inspired）反而被锁。现在对 3 个词以上的大写词组把每个 2–5 词的窗口都试一遍，
+    只有能解析成已知名字的窗口才进候选。建锁耗时不变（0.72 → 0.73 秒）。试过「扫描词表里所有
+    多词名字」，本地样本的违规从 22 涨到 40，多出来的全是带小写词的长描述性卡组名（代码注释里
+    写明这类不该硬锁），所以收窄成了窗口方案
+  - `_shared.py`：单词术语扫描前先把「普通英语短语」盖掉（`COMMON_WORD_FRAMES`：in order to /
+    in order for / in order that、gold mine(s)）。此前 `in order to` 会锁上 `order → 指令`、
+    `a gold mine` 会锁上 `gold → 金卡`，正确的译文被拦而且没有正当改法（实测）。关键词本身的
+    用法照旧锁（「命令北」被要求改成「指令」，「金色卡」被要求改成「金卡」）。清单以外同类的
+    短语还会误拦，遇到再加
+  - `check_translation.py` / `phase_c_check.py` / `phase_c_checklist.md`，英→中四条会拦正确译文的规则：
+    - 「一点」只在后面跟属性词（战力 / 伤害 / 增益 / 护甲 / 护盾 / 治疗 / 人口）时才算数字，
+      「有一点强」「差一点」不再拦
+    - 英文括号、英文冒号两条只看去掉保留片段（代码、源文里有的链接）之后的文本，Phase C 应用
+      禁用正则前也先去掉保留片段。Markdown 链接不再被当成英文括号
+    - encn-01 的「费」加「免」例外，「免费」不再拦
+    - 同数字检查拿到源文：原文自己写了 "N for N" 时不报；encn-02 从 Phase C 的正则改为交给
+      check_translation（它读得到源文），同一条规则也不再在一轮门禁里报两遍
+  - 词表两处（裁决记录已先补，见 `term_decisions.md` 2026-12-18 两条，待用户复核）：
+    - `keywords_map.md`：armor 由「破甲」改为「护甲」。官方双语卡库 1381 张卡逐张对照，英文效果含
+      Armor 的 65 张中文全部是「护甲」；中文含「破甲」的 9 张英文都是 Exposed
+    - `reverse_terminology_map.md`：互口岛 / 下雨岛 / 蛆妈 的英文由内部键名（armor abuse SK、
+      rain deck (SK)、Fruits (MO)）改为 Armor abuse / Rain deck / Fruits；别名照旧生效
+  - 文档：correction_guide.md 补「一点」与 "N for N" 两个例外
+- **测试**：test_rebuild 44 → 48（_t_single_char_official_cn、_t_name_inside_capitalized_run、
+  _t_official_keyword_data、_t_style_rules_spare_correct_text），4 个新用例在提速第一批的代码上
+  逐个跑过，全部报 FAIL
+- **回归**：health_check 104 PASS FAIL=0 WARN=0。本地样本（EN→CN）的违规 22 → 24：少了 inspired、
+  rain 和 Fruits→沼泽果实三条（前两条是误拦，第三条的期望本身不对），多了 Inspired Zeal、
+  Rain Renfri Beasts、Cache Scenario、Fruits→蛆妈、armor→护甲 五条。其中 `Cache Scenario → 剧情黑市`
+  的词表译法本身可疑（Hidden Cache 官方是军备宝箱），提取变准之后这类条目更容易被强制执行，
+  留给用户核对
+- **端到端重放**：拿基线实测里被拦了三轮、未能定稿的那份英→中译文，在新门禁下重跑，打回它的
+  从 4 条（inspired、armor→破甲、gold、rain）变成 3 条：armor→护甲（旧译文按旧数据写的是「破甲」，
+  新译文不会再有）、Fruits→蛆妈、Cache Scenario→剧情黑市（后两条取决于词表译法本身对不对）
+- **没有改的**：清单以外的「关键词 + 普通英语短语」仍可能误拦；「人口高出战力 5 以上」的检查照旧；
+  lite 是否跳过风格检查、蟹蜘蛛 / 毒奶这类俗称与官方名的取舍、terminology_map 里从未被加载的
+  36 行黑话表，都等用户裁决
+
 ## 2026-12-18 — 提速第一批：prepare 打印翻译包、中→英术语锁接受规则变形、翻译包加上下文与表达、被拦输出补全
 
 - **背景**：目标是 pro / lite 翻译更快。实测（干净子代理按规则实翻）脚本一轮不到 2 秒，时间几乎

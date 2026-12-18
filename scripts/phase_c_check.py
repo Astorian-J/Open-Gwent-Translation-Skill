@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, parse_markdown_table, parse_ta_envelope, run_utf8
-from check_translation import check_chinese_residue, check_english_residue
+from check_translation import _unprotected_text, check_chinese_residue, check_english_residue
 
 
 def load_rules(ref_dir: Path) -> list[dict[str, str]]:
@@ -199,6 +199,14 @@ def run_phase_c_check(
     automated_issues: list[str] = []
     manual_warnings: list[str] = []
 
+    # Forbidden-pattern rules read the text without its preserved spans (code,
+    # and links that occur in the source): the format rules keep those verbatim,
+    # so a Markdown link's parentheses are the source's, not the translation's.
+    source_text = None
+    if source_path and source_path.exists():
+        source_text = source_path.read_text(encoding="utf-8")
+    surface = _unprotected_text(text, source_text)
+
     for rule in rules:
         rid = rule["id"]
         check_type = rule["check_type"]
@@ -216,7 +224,7 @@ def run_phase_c_check(
             continue
 
         if check_type == "regex_forbidden":
-            matches = check_regex_forbidden(text, pattern)
+            matches = check_regex_forbidden(surface, pattern)
             for match in matches:
                 issue = message.replace("{match}", match)
                 automated_issues.append(f"[{rid}] {issue}")
