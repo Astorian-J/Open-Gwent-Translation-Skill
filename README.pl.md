@@ -17,7 +17,7 @@ Tłumaczenie maszynowe treści o Gwincie zawodzi w przewidywalny sposób: oficja
 - **58 nazw talii społeczności + 190 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
 - **Nieprzetłumaczone wyniki są blokowane** — `finish` odrzuca wynik, który nie jest tłumaczeniem: chiński tekst zostawiony w tłumaczeniu CN→EN, wynik EN→CN, który w większości pozostaje angielski (oceniane proporcjonalnie; znane luki patrz [AGENTS.md](AGENTS.md)), albo dosłowna kopia źródła. Sprawdzają to pełna bramka i bramka lite.
 - **Wstrzykiwanie slangu i żargonu** — Angielski slang (op, brick, tutor, mulligan, on steroids, sweet spot...) jest wykrywany w źródle i wstępnie wstrzykiwany z docelowym tłumaczeniem, więc przestaje być bełkotem.
-- **Zachowanie retoryki i tonu** — Metafory, hiperbola i sarkazm są tłumaczone przez *intencję*, nie słowo w słowo. "Loud design" nie stanie się "zbyt głośnym".
+- **Zachowanie retoryki i tonu** — Metafory, hiperbola i sarkazm są tłumaczone przez *intencję*, nie słowo w słowo. "Loud design" nie stanie się "zbyt głośnym". Pakiet każe też tłumaczowi przeczytać cały tekst, zanim zacznie pisać, wyjaśnić, do czego odnosi się każda wzmianka, i pisać dla czytelnika w języku docelowym.
 - **Trójwarstwowa obrona** — Warstwa twarda egzekwuje dane kart dosłownie; warstwa miękka prowadzi retorykę i styl; warstwa detekcji wyłapuje resztki i pominięte terminy na końcu.
 - **Niezależne od agenta** — Każdy skrypt poza trzema skryptami budowania danych kart ma flagę `--json` z ujednoliconą kopertą `{success, exit_code, data, errors}` (`translate.py run` też jej nie ma). Działa z Claude Code, OpenClaw, Hermes lub dowolnym agentem. Tylko biblioteka standardowa Python 3.10+, zero zależności.
 
@@ -36,7 +36,7 @@ Deterministyczny potok dwuetapowy — `translate.py` — otacza każdy zautomaty
 
 | Krok | Co się dzieje | Kto uruchamia |
 |---|---|---|
-| 1. Prepare | Ładuje referencje, blokuje terminy kart, wstrzykuje oficjalne efekty + podpowiedzi slangu, wyodrębnia szkielet formatu → tworzy pakiet tłumaczenia | `translate.py prepare` (deterministyczne) |
+| 1. Prepare | Ładuje referencje, blokuje terminy kart, wstrzykuje oficjalne efekty + podpowiedzi slangu, wyodrębnia szkielet formatu → tworzy pakiet tłumaczenia i wypisuje go | `translate.py prepare` (deterministyczne) |
 | 2. Tłumaczenie | Ty lub Twój agent tłumaczycie, prowadzeni tabelą terminów z pakietu | Jedyny krok LLM |
 | 3. Finish | Twarda bramka: resztki / nieprzetłumaczony wynik / autorytet terminów / Phase C / kompletność ponownie weryfikowane; BLOCKED = nie finalizuj | `translate.py finish` (deterministyczne) |
 
@@ -52,8 +52,8 @@ Umiejętność jest dostarczana w trzech poziomach, instalowanych razem przez `i
 
 W przypadku **krótkich treści czatu** — wiadomości grupowych, komentarzy na Discord / QQ / Kook, pojedynczych zdań — pełny potok to przesada. Umiejętność **lite** (`gwent-translation-lite`) uruchamia ten sam potok w wersji czatowej: **dwa polecenia wokół jednego przebiegu tłumaczenia**.
 
-1. **`prepare --lite`** — zapisuje źródło i buduje pakiet wersji czatowej (blokady terminów oraz wskazówki dotyczące niejednoznaczności i slangu; sekcje artykułowe usunięte). Jednowierszowa komenda w [`lite/SKILL.md`](lite/SKILL.md) zapisuje źródło, uruchamia prepare i wypisuje pakiet (razem z tabelą blokad) bezpośrednio w terminalu.
-2. **Tłumaczenie** — ten sam ton graczy Bilibili / native-player, oficjalne renderowanie kart i terminów.
+1. **`prepare --lite`** — zapisuje źródło i buduje pakiet wersji czatowej (blokady terminów oraz wskazówki dotyczące niejednoznaczności i slangu; sekcje artykułowe usunięte). `prepare` wypisuje pakiet (razem z tabelą blokad) bezpośrednio w wyniku polecenia.
+2. **Tłumaczenie** — ten sam ton graczy Bilibili / native-player, oficjalne renderowanie kart i terminów. Najpierw przeczytaj całą wiadomość, pisz dla czytelnika w języku docelowym.
 3. **`finish --lite`** — zapisuje tłumaczenie i uruchamia bramkę: tylko terminy / pozostałości / nieprzetłumaczony wynik / autorytet terminów. Naruszenia terminologiczne zawierają oficjalny rendering; naruszenie `untranslated` oznacza: przetłumacz od nowa.
 
 Źródło bez podejrzanych nazw własnych ("gg wp") może pominąć prepare i przejść od razu do `finish --lite`. Obie komendy, tak jak pełny potok, wymagają `--direction`. Lite ponownie wykorzystuje `scripts/` i `references/` głównej umiejętności (zero duplikacji danych), więc działa w Claude Code, opencode i innych agentach.
@@ -156,7 +156,7 @@ gwent-translation-pro/
 │   ├── ambiguous_names.md       # Disambiguation (63 groups, machine-verified)
 │   ├── version_map.md           # Version-specific terms
 │   ├── phase_c_checklist.md     # Self-check rules
-│   ├── translation_workflow.md  # Workflow reference
+│   ├── translation_workflow.md  # Optional workflow background
 │   ├── term_decisions.md        # Terminology ruling log
 │   ├── pending_terms.md         # Terms awaiting review (runtime data, gitignored)
 │   ├── pending_terms.template.md # Tracked template; installs seed the buffer from it
@@ -183,8 +183,8 @@ gwent-translation-pro/
     ├── backtranslate.py         # Back-translation check
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (92 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (36 tests)
+    ├── health_check.py          # Integrity check (98 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (42 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 

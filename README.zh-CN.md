@@ -15,7 +15,7 @@
 - **58 个社区卡组名 + 190 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
 - **拦住没翻的译文** —— `finish` 拒收还算不上翻译的输出：中→英译文里留着中文、英→中译文仍以英文为主（按占比判断，已知漏洞见 [AGENTS.md](AGENTS.md)）、或与原文一字不差。完整门禁和精简版门禁都查。
 - **黑话/行话注入** —— 源文里的英文黑话（op、brick、tutor、mulligan、on steroids、sweet spot……）会被检测并预注入意向译法，不再翻成看不懂的东西。
-- **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。
+- **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。翻译包还会提醒译者先通读全文再动笔、把指代理清、按目标语言读者的读感来写。
 - **三层防御** —— 硬层逐字强制卡牌数据；软层引导修辞与风格；检测层在最后兜底捕捉残留和漏译。
 - **Agent 无关** —— 除三个卡牌数据构建脚本外，每个脚本都带 `--json` 和统一信封 `{success, exit_code, data, errors}`（`translate.py run` 也不带）。兼容 Claude Code、OpenClaw、Hermes 或任意 agent。Python 3.10+ 标准库，零依赖。
 
@@ -32,7 +32,7 @@
 
 | 步骤 | 做什么 | 由谁跑 |
 |---|---|---|
-| 1. Prepare（备料） | 加载 references、锁定卡牌术语、注入官方效果 + 黑话提示、提取格式骨架 → 生成翻译包 | `translate.py prepare`（确定性） |
+| 1. Prepare（备料） | 加载 references、锁定卡牌术语、注入官方效果 + 黑话提示、提取格式骨架 → 生成并打印翻译包 | `translate.py prepare`（确定性） |
 | 2. 翻译 | 你（或你的 agent）按翻译包里的锁定术语表翻译 | 唯一的 LLM 步骤 |
 | 3. Finish（定稿门禁） | 硬门禁：残留 / 没翻的译文 / 术语权威 / Phase C / 完整性全部复核；BLOCKED = 不可定稿 | `translate.py finish`（确定性） |
 
@@ -48,8 +48,8 @@ skill 以三个层级发布，由 `install.sh` 一起安装。
 
 对于**短聊天内容**——群消息、Discord / QQ / Kook 评论、单句翻译——完整流水线就太重了。**精简版** skill（`gwent-translation-lite`）用聊天级形态跑同一条流水线：**两条命令夹一次翻译**。
 
-1. **`prepare --lite`** —— 存源文并生成聊天级 pack（术语锁表 + 歧义/俚语引导，文章级章节全部裁掉）。[`lite/SKILL.md`](lite/SKILL.md) 里的一条命令存源文、跑 prepare，并把翻译包（含锁表）直接打印到终端。
-2. **翻译** —— 同样的 Bilibili 玩家 / 原生玩家口吻，官方卡牌和术语译法。
+1. **`prepare --lite`** —— 存源文并生成聊天级 pack（术语锁表 + 歧义/俚语引导，文章级章节全部裁掉）。`prepare` 把翻译包（含锁表）直接打印到命令输出里。
+2. **翻译** —— 同样的 Bilibili 玩家 / 原生玩家口吻，官方卡牌和术语译法。先读完整个消息，按目标语言读者的读感来写。
 3. **`finish --lite`** —— 存译文并跑门禁：只核对术语 / 残留 / 没翻的译文 / 译名权威。术语类违规带官方译法；`untranslated` 违规的意思是：重新翻译。
 
 源文明显没有专有名词（如 "gg wp"）时可跳过 prepare，直接 `finish --lite`。两条命令和完整流水线一样必须带 `--direction`。精简版复用主 skill 的 `scripts/` 和 `references/`（零数据重复），因此在 Claude Code、opencode 等任意 agent 上都能用。
@@ -152,7 +152,7 @@ gwent-translation-pro/
 │   ├── ambiguous_names.md       # 歧义消解（63 组，机器对卡库逐字核验）
 │   ├── version_map.md           # 版本特定术语
 │   ├── phase_c_checklist.md     # 自检规则
-│   ├── translation_workflow.md  # 工作流参考
+│   ├── translation_workflow.md  # 流程详解（可选背景）
 │   ├── term_decisions.md        # 术语裁决记录（改词表先补裁决）
 │   ├── pending_terms.md         # 待审核术语（运行时数据，不入库）
 │   ├── pending_terms.template.md # 模板（入库）；安装时由它初始化缓冲区
@@ -174,8 +174,8 @@ gwent-translation-pro/
 │   ├── backtranslate.py         # 回译检查
 │   ├── lookup.py                # 术语/卡牌查询（词表 + 1381 卡全库）
 │   ├── learn.py                 # 学习新术语
-│   ├── health_check.py          # 完整性检查（92 PASS）
-│   ├── test_rebuild.py          # 行为回归套件（36 用例）
+│   ├── health_check.py          # 完整性检查（98 PASS）
+│   ├── test_rebuild.py          # 行为回归套件（42 用例）
 │   └── _shared.py               # 共享逻辑（TermAuthority、run_utf8）
 ├── lite/                    # 精简版 skill（聊天翻译）
 │   ├── SKILL.md                 # 精简版 skill 工作流（聊天翻译）
