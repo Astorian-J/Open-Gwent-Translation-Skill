@@ -28,6 +28,7 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -692,6 +693,106 @@ def _t_prepare_prints_pack() -> tuple[str, str]:
         if "term_counts" not in envelope.get("data", {}):
             return ("FAIL", "prepare --json envelope changed")
     return ("PASS", "prepare: plain output ends with the pack (full and --lite); --json unchanged")
+
+
+def _fresh_repo(td: str) -> tuple[Path, dict]:
+    """A throwaway copy of the checkout plus an env whose card-db mirror is empty
+    (so nothing is ever fetched): what the subprocess tests below run against."""
+    import os
+    repo = Path(td) / "skill"
+    shutil.copytree(
+        SCRIPT_DIR.parent, repo,
+        ignore=shutil.ignore_patterns(".git", ".claude", ".scratch", "__pycache__", "*.pyc"),
+    )
+    offline_db = Path(td) / "empty-card-db"
+    offline_db.mkdir()
+    if not (repo / "references" / "card_names_4lang.json").exists():
+        raise RuntimeError("card DB missing in this checkout — build first (or run install.sh)")
+    return repo, {**os.environ, "GWENT_CARD_DB": str(offline_db)}
+
+
+def _run(repo: Path, args_: list[str], env: dict):
+    return run_utf8([sys.executable, str(repo / "scripts" / "translate.py"), *args_],
+                    timeout=300, env=env, cwd=str(repo))
+
+
+def _t_pack_lists_every_ambiguous() -> tuple[str, str]:
+    """The pack's ambiguous-names section lists every ambiguous base of the source.
+
+    pre's JSON kept the first 5 of each list while finish enforces the complete
+    lock: on a card-heavy article the agent translated base names it never saw
+    candidates for, and was blocked for exactly those."""
+    names = ["Geralt", "Regis", "Triss", "Yennefer", "Zoltan", "Ciri", "Leo"]
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src = repo / "bases.md"
+        src.write_text(", ".join(names) + " are all good cards.\n", encoding="utf-8")
+        r = _run(repo, ["prepare", str(src), "--direction", "encn", "--json"], env)
+        if r.returncode != 0:
+            return ("FAIL", f"prepare exit {r.returncode}: {r.stdout[-200:]}")
+        lock = json.loads((repo / "bases.lock.json").read_text(encoding="utf-8"))
+        ambiguous = [t for t, info in lock["terms"].items() if info.get("status") == "ambiguous"]
+        if len(ambiguous) < 6:
+            return ("FAIL", f"sample no longer yields 6+ ambiguous bases (got {len(ambiguous)})")
+        section = (repo / "bases.pack.md").read_text(encoding="utf-8")
+        section = section.split("## [COPY] Ambiguous Names", 1)[1].split("\n## ", 1)[0]
+        missing = [t for t in ambiguous if f"- **{t}**" not in section]
+        if missing:
+            return ("FAIL", f"pack lists {len(ambiguous) - len(missing)} of {len(ambiguous)} "
+                             f"ambiguous bases; missing {missing}")
+    return ("PASS", f"pack lists all {len(ambiguous)} ambiguous bases of the sample (was capped at 5)")
+
+
+def _t_lite_rerun_hint_keeps_lite() -> tuple[str, str]:
+    """BLOCKED under --lite, the printed re-run command carries --lite.
+
+    Copied without it, the next run is the full gate on chat content: the Phase C
+    style rules and learn.py run, and the repair baseline changes mode."""
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src = repo / "chat.md"
+        src.write_text("皇家谕令检索黄金孽鬼像。\n", encoding="utf-8")
+        out = repo / "chat.out.md"
+        out.write_text("Royal Decree finds the golden card.\n", encoding="utf-8")
+        for flags, want_lite in ((["--lite"], True), ([], False)):
+            r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "cnen", *flags], env)
+            if r.returncode == 0:
+                return ("FAIL", "sample no longer blocked; the test needs a wrong rendering")
+            last = r.stdout.strip().splitlines()[-1]
+            if last.rstrip().endswith("--lite") != want_lite:
+                return ("FAIL", f"finish {' '.join(flags) or '(full)'}: re-run hint is {last[-40:]!r}")
+    return ("PASS", "BLOCKED re-run hint: --lite kept under finish --lite, absent in the full gate")
+
+
+def _t_finish_prints_every_violation() -> tuple[str, str]:
+    """BLOCKED output lists every violation, not the first 20.
+
+    A truncated list sends the agent back for `--json` before it can fix the rest."""
+    cards = json.loads((SCRIPT_DIR.parent / "references" / "card_names_4lang.json")
+                       .read_text(encoding="utf-8"))
+    names: list[str] = []
+    for info in cards.values():
+        en = info["en"]
+        if ":" not in en and en not in names and len(names) < 30:
+            names.append(en)
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src = repo / "many.md"
+        src.write_text(", ".join(names) + " are all cards.\n", encoding="utf-8")
+        out = repo / "many.out.md"
+        out.write_text("这些都是卡。\n", encoding="utf-8")
+        r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn"], env)
+        if r.returncode == 0:
+            return ("FAIL", "sample no longer blocked")
+        total = re.search(r"Violations \((\d+) total", r.stdout)
+        printed = sum(1 for line in r.stdout.splitlines() if line.startswith("   - ["))
+        if not total or int(total.group(1)) <= 20:
+            return ("FAIL", f"sample yields too few violations to test the cap: {total.group(1) if total else None}")
+        if printed != int(total.group(1)):
+            return ("FAIL", f"printed {printed} of {total.group(1)} violations")
+        if "showing" in r.stdout:
+            return ("FAIL", "output still says it is showing a subset")
+    return ("PASS", f"BLOCKED output lists all {printed} violations (was capped at 20)")
 
 
 def _t_lookup_card_db() -> tuple[str, str]:
@@ -1879,6 +1980,9 @@ _TESTS = [
     _t_lookup_shows_what_it_finds,
     _t_pack_context_and_ambiguity,
     _t_prepare_prints_pack,
+    _t_pack_lists_every_ambiguous,
+    _t_lite_rerun_hint_keeps_lite,
+    _t_finish_prints_every_violation,
     _t_cnen_inflection,
     _t_repair_tracking,
     _t_new_format_checks,

@@ -102,6 +102,7 @@ CHECKLIST_ENC = [
     'Chinese colon "：" in card names',
     "Term authority compliance: all locked terms used with official translations",
     "Context lock terms used consistently throughout",
+    "Read once as a whole: every reference clear, paragraphs connect, terms and nicknames consistent throughout",
 ]
 
 CHECKLIST_CN = [
@@ -114,6 +115,7 @@ CHECKLIST_CN = [
     'Community slang preserved: 气宗->"no unit", 互口岛->"armor abuse"',
     'Oral verbs mapped naturally: 赚翻->"generates huge value", 撑过->"survives"',
     "Tone: casual but not broken English. Reads like a native player wrote it",
+    "Read once as a whole: every reference clear, paragraphs connect, terms and nicknames consistent throughout",
 ]
 
 # Lite pack (chat-length content): style rows that matter for a short message.
@@ -149,7 +151,7 @@ PACK_FORMAT_GUIDE = [
     "## [JUDGE] Markdown Format Preservation（Markdown 格式保留）",
     "",
     "原文是 Markdown 时，译文必须 1:1 保留结构与标记，**只译文字不动标记**：",
-    "- **逐行对应**：原文每行对应译文一行，不增减行、不合并/拆分、不改换行与空行。",
+    "- **逐行对应**：原文每行对应译文一行，不增减行、不合并/拆分、不改换行与空行（中→英把短句连成流畅英文时，只在行内合并）。",
     "- **标题**：`#` 数量一致，不改层级（`##` 还是 `##`）。",
     "- **列表**：`-`/`*`/`+` 标记与缩进一致，项数一致。",
     "- **表格**：`|` 列数一致，表头分隔行（`|---|`）原样保留，只译单元格文字。",
@@ -168,6 +170,7 @@ PACK_CONTEXT_GUIDE = [
     "- **先通读，再动笔**：把全文（或整段对话）读完，弄清主题、作者的态度和行文线索，再逐段翻。",
     "- **上下文相连**：代词、被省略的主语、「这张牌」「这套」这类指代，按前文还原清楚；同一事物全文用同一个说法；句与句、段与段的承接（因果、转折、递进、追问）要译出来，不要逐句孤立地翻。",
     "- **表达以目标语言的读者为准**：先弄懂意思，再按目标语言的习惯重新组织，不贴着原文的语序和句式，读起来要像目标语言的玩家自己写的。锁表术语照抄，其余措辞按语境选。",
+    "- **优先级**：[COPY] 节和门禁规则是硬的，在这个范围之内再谈读感。",
     "",
 ]
 
@@ -464,8 +467,9 @@ def build_pack(source_path: Path, direction: str, date: str | None,
     L.append("")
     L.append("> **专有名词铁律 Term rule**: 源文里的人名/卡牌名/关键词/机制词/地名，凡疑似昆特牌专有名词，")
     L.append("> 一律以 [COPY] 节的官方译名为准 — **禁止凭记忆自创译名**（自己「记得」的译名可能错）。")
-    L.append("> 判断「疑似」看语境：对局/卡组/机制/平衡讨论里的词都算（日常词如 weather/shield/consume 在对局语境也算）；拿不准就按专名处理先查，别赌记忆。")
-    L.append("> 锁表没锁但你怀疑是卡牌名的词，先查证再翻：")
+    L.append("> 判断「疑似」看语境：对局/卡组/机制/平衡讨论里的词都算（日常词如 weather/shield/consume 在对局语境也算）。")
+    L.append("> `prepare` 已把全篇查过一遍：锁表和歧义名就是查得到的结果，待定词一节是查不到的 — 这三处有的词不用再查。")
+    L.append("> 三处都没有、你又怀疑是专名的词，先查证再翻，别赌记忆；攒成一批，一条命令查完：")
     L.append(f">   python {SCRIPTS_DIR / 'lookup.py'} \"<词>\" --plain")
     L.append("")
 
@@ -677,8 +681,12 @@ def cmd_prepare(args: argparse.Namespace) -> None:
         print("[INFO] effect_text.json 缺失（官方效果逐字注入不可用，翻译照跑）。", file=sys.stderr)
         print("       想补跑: python scripts/build_effect_reference.py --fetch  (约 3 分钟)", file=sys.stderr)
 
-    # Run auto_pipeline pre (Phase A, reused wholesale).
-    pre_args = ["pre", str(source_path), "--type", article_type, "--direction", direction]
+    # Run auto_pipeline pre (Phase A, reused wholesale). --verbose-terms: the pack
+    # renders the ambiguous / pending / card-reference lists as they come back,
+    # and finish enforces the complete lock — a top-5 sample had the agent
+    # translate names it never saw listed.
+    pre_args = ["pre", str(source_path), "--type", article_type, "--direction", direction,
+                "--verbose-terms"]
     if args.date:
         pre_args.extend(["--date", args.date])
     _ok, parsed, raw = run_script_json("auto_pipeline.py", pre_args, PRE_TIMEOUT)
@@ -1135,9 +1143,9 @@ def cmd_finish(args: argparse.Namespace) -> None:
                   " (merge with: python scripts/learn.py --commit).")
         elif args.lite:
             print("       Learn: skipped (--lite: chat-length content).")
-        if effect_check and effect_check["not_found_count"]:
-            print(f"       Effect: {effect_check['not_found_count']} official effect(s)"
-                  " not verbatim (informational — see JSON effect_check).")
+        # effect_check stays JSON-only: it counts cards the source mentions
+        # whose ability text the translation does not quote, which is the
+        # normal case, and the printed line read like something to fix.
         print("")
         print("[PASS] TRANSLATION READY — you may finalize.")
     else:
@@ -1151,10 +1159,11 @@ def cmd_finish(args: argparse.Namespace) -> None:
             print("[BLOCKED] Guard reported PASS, BUT term authority was not actually checked")
             print("          (context lock could not be built from source).")
         if violations or violations_total:
-            shown = violations[:20]
+            # Every violation: a truncated list sends the agent back for
+            # `--json` before it can fix the rest.
             print("")
-            print(f"Violations ({violations_total} total, showing {len(shown)}; full list in --json output):")
-            for v in shown:
+            print(f"Violations ({violations_total} total):")
+            for v in violations:
                 print(f"   - [{v.get('check', '?')}] {format_issue(v)}")
             if any("中文原文留在了英文译文里" in (v.get("message") or "") for v in violations):
                 print("       (中→英：人名和 ID 用拼音或其惯用的拉丁 ID，不要保留中文)")
@@ -1171,8 +1180,11 @@ def cmd_finish(args: argparse.Namespace) -> None:
                       f"/{repair_tracking['previous_violations']} 个违规，继续。")
         print("")
         print("[BLOCKED] DO NOT FINALIZE. Fix the issue(s) above and re-run:")
+        # The same gate again: without --lite the copied command would run the
+        # full check set on chat content, learn included.
         print(f"  python {(SCRIPTS_DIR / 'translate.py').resolve()} finish {translated_path} "
-              f"--source {source_path.resolve()} --direction {direction}")
+              f"--source {source_path.resolve()} --direction {direction}"
+              + (" --lite" if args.lite else ""))
 
     sys.exit(exit_code)
 
