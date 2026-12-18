@@ -14,6 +14,12 @@
     只有能解析成已知名字的窗口才进候选。建锁耗时不变（0.72 → 0.73 秒）。试过「扫描词表里所有
     多词名字」，本地样本的违规从 22 涨到 40，多出来的全是带小写词的长描述性卡组名（代码注释里
     写明这类不该硬锁），所以收窄成了窗口方案
+  - `_shared.py` 激进匹配：遍历的是「大写开头词」的集合，顺序随进程的哈希种子变。正文同时有所有格
+    和独立提法时（`Cleaver's Muscle` 与 `(Cleaver…)`），谁先被处理决定 `Cleaver` 锁不锁：所有格先到
+    就走模糊匹配、占掉去重名额，随后真正的 `Cleaver` 被当成重复跳过，而这个结果的匹配词只出现在
+    `Cleaver's Muscle` 里面，又被吸收逻辑整个丢掉。实测 8 个进程里有 1 个漏锁，改动之前就是如此。
+    现在按固定顺序遍历，所有格先去掉再匹配（与 `resolve()` 一致）；12 个种子下两篇英文文章的
+    提取结果完全一致
   - `_shared.py`：单词术语扫描前先把「普通英语短语」盖掉（`COMMON_WORD_FRAMES`：in order to /
     in order for / in order that、gold mine(s)）。此前 `in order to` 会锁上 `order → 指令`、
     `a gold mine` 会锁上 `gold → 金卡`，正确的译文被拦而且没有正当改法（实测）。关键词本身的
@@ -36,10 +42,10 @@
       「下雨岛」（此前只锁成单词 armor、rain）。`SKILL.md` 里「词表里没有」的小表随之从四行
       减到两行（disloyal、inspire）
   - 文档：correction_guide.md 补「一点」与 "N for N" 两个例外
-- **测试**：test_rebuild 44 → 48（_t_single_char_official_cn、_t_name_inside_capitalized_run、
-  _t_official_keyword_data、_t_style_rules_spare_correct_text），4 个新用例在提速第一批的代码上
-  逐个跑过，全部报 FAIL
-- **回归**：health_check 104 PASS FAIL=0 WARN=0。本地样本（EN→CN）的违规 22 → 24：少了 inspired、
+- **测试**：test_rebuild 44 → 49（_t_single_char_official_cn、_t_name_inside_capitalized_run、
+  _t_official_keyword_data、_t_extraction_is_seed_independent、_t_style_rules_spare_correct_text），
+  每个都在修复前的代码上跑过并报 FAIL
+- **回归**：health_check 105 PASS FAIL=0 WARN=0。本地样本（EN→CN）的违规 22 → 24：少了 inspired、
   rain 和 Fruits→沼泽果实三条（前两条是误拦，第三条的期望本身不对），多了 Inspired Zeal、
   Rain Renfri Beasts、Cache Scenario、Fruits→蛆妈、armor→护甲 五条。其中 `Cache Scenario → 剧情黑市`
   的词表译法本身可疑（Hidden Cache 官方是军备宝箱），提取变准之后这类条目更容易被强制执行，

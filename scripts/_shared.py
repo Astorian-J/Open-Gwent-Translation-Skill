@@ -1572,8 +1572,16 @@ class TermAuthority:
                         or is_likely_common_word(span.title())
                         or norm in CARD_VARIANT_COMMON_WORDS)
 
-        # 1. Single capitalized words from the text.
-        for span in {m.group(0) for m in _VARIANT_TOKEN_RE.finditer(text)}:
+        # 1. Single capitalized words from the text, in a fixed order. Iterating
+        #    a set made the lock depend on the process's hash seed, and a
+        #    possessive made the worst of it: "Cleaver's" fuzzy-matched the card
+        #    Cleaver under the possessive's name, the standalone "Cleaver" that
+        #    followed was skipped as a duplicate, and that result was then dropped
+        #    as lying inside "Cleaver's Muscle" — so whether Cleaver was locked
+        #    depended on which of the two the set yielded first. A possessive is
+        #    matched as its base, as resolve() does.
+        spans = {m.group(0) for m in _VARIANT_TOKEN_RE.finditer(text)}
+        for span in sorted(s[:-2] if s.endswith("'s") and len(s) > 4 else s for s in spans):
             norm = _fold_ascii(span)
             if not norm or len(norm) < CARD_VARIANT_MIN_TOKEN:
                 continue

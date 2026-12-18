@@ -1134,6 +1134,38 @@ def _t_official_keyword_data() -> tuple[str, str]:
                      "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck")
 
 
+def _t_extraction_is_seed_independent() -> tuple[str, str]:
+    """The EN->CN lock does not depend on the process's hash seed.
+
+    The aggressive matcher iterated a set of capitalized words. With a
+    possessive in the text ("Cleaver's Muscle") and the base card mentioned on
+    its own ("Cleaver"), whichever the set yielded first decided whether
+    Cleaver was locked: 1 process in 8 left it out."""
+    import os
+    text = ("I like to use Cleaver's Muscle as a placeholder (Cleaver); Geralt's Igni, "
+            "Regis and Dagur's blade are fine.\n")
+    code = ("import json, sys; sys.path.insert(0, '.'); from _shared import TermAuthority; "
+            "print(json.dumps(sorted(r['canonical_en'] for r in "
+            "TermAuthority().get_all_for_text(sys.argv[1]))))")
+    seeds = [str(n) for n in range(12)]
+    seen = set()
+    for seed in seeds:
+        r = run_utf8([sys.executable, "-B", "-c", code, text], timeout=60,
+                     env={**os.environ, "PYTHONHASHSEED": seed}, cwd=str(SCRIPT_DIR))
+        if r.returncode != 0:
+            return ("FAIL", f"extraction failed under PYTHONHASHSEED={seed}: {r.stderr[-200:]}")
+        seen.add(tuple(json.loads(r.stdout)))
+    if len(seen) != 1:
+        return ("FAIL", f"the extracted terms differ between hash seeds: "
+                        f"{[len(s) for s in seen]} terms per result among {len(seen)} distinct results")
+    got = set(next(iter(seen)))
+    missing = [need for need in ("Cleaver", "Cleaver's Muscle") if need not in got]
+    if missing:
+        return ("FAIL", f"not locked although the source mentions them: {missing}")
+    return ("PASS", f"extraction identical under {len(seeds)} hash seeds; Cleaver and "
+                     "Cleaver's Muscle are both locked")
+
+
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     """EN->CN style rules no longer block four kinds of correct translation:
     the adverb 一点, a Markdown link kept from the source, 免费, and an "N for N"
@@ -2145,6 +2177,7 @@ _TESTS = [
     _t_single_char_official_cn,
     _t_name_inside_capitalized_run,
     _t_official_keyword_data,
+    _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
     _t_repair_tracking,
     _t_new_format_checks,
