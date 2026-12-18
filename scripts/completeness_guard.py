@@ -358,7 +358,8 @@ def main() -> None:
                     print(f"      - {format_issue(issue)}")
         print("")
         print("Fix all issues above, then re-run the gate via translate.py:")
-        print(f"  python scripts/translate.py finish {file_path} --source <source.md> --direction {direction}")
+        print(f"  python scripts/translate.py finish {file_path} --source <source.md> --direction {direction}"
+              + (" --lite" if args.lite else ""))
         print("")
         print("[BLOCKED] Do not finalize the translation while BLOCKED.")
         sys.exit(1)

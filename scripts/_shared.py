@@ -674,6 +674,21 @@ def parse_markdown_table(text: str, min_columns: int = 3) -> list[dict[str, str]
     return rows
 
 
+def candidate_english(variants: list[dict]) -> list[str]:
+    """The English forms a CN->EN collision accepts, each once: every candidate
+    and each side of a slashed one ("provision / cost").
+
+    The pack lists exactly these under "take any of these", and the gate must
+    accept exactly these. One function for both, so they cannot drift apart.
+    """
+    out: list[str] = []
+    for v in variants:
+        for part in str(v.get("en", "")).split("/"):
+            if part.strip() and part.strip() not in out:
+                out.append(part.strip())
+    return out
+
+
 def extract_cn_variants(lock: dict) -> set[str]:
     """Extract every Chinese variant phrase recorded in a context lock.
 

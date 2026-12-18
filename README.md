@@ -15,7 +15,7 @@ Machine translation of Gwent content breaks in predictable ways: official card n
 - **58 community deck names + 190 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
 - **Untranslated output is blocked** — `finish` refuses an output that is not a translation: Chinese left in a CN→EN result, an EN→CN result that is still mostly English (judged by proportion — see the known gaps in [AGENTS.md](AGENTS.md)), or a verbatim copy of the source. The full and the lite gate both enforce it.
 - **Slang & jargon injection** — English slang (op, brick, tutor, mulligan, on steroids, sweet spot...) is detected in the source and pre-injected with the intended translation, so it stops coming out as gibberish.
-- **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud".
+- **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud". The pack also tells the translator to read the whole text before writing, keep every reference clear, and write for the target-language reader.
 - **Three-layer defense** — Hard layer enforces card data verbatim; soft layer guides rhetoric and style; detection layer catches residue and missed terms at the end.
 - **Agent-agnostic** — `--json` on every script but the three card-data build scripts, with a unified envelope `{success, exit_code, data, errors}` (`translate.py run` takes none either). Works with Claude Code, OpenClaw, Hermes, or any agent. Python 3.10+ stdlib only, zero dependencies, and runs on macOS, Linux, and Windows.
 
@@ -32,7 +32,7 @@ A two-command deterministic pipeline — `translate.py` — wraps every automate
 
 | Step | What happens | Who runs it |
 |---|---|---|
-| 1. Prepare | Loads references, locks card terms, injects official effects + slang hints → writes a translation pack | `translate.py prepare` (deterministic) |
+| 1. Prepare | Loads references, locks card terms, injects official effects + slang hints → builds the translation pack and prints it | `translate.py prepare` (deterministic) |
 | 2. Translate | You or your agent translate, guided by the pack's locked term table | The only LLM step |
 | 3. Finish | Hard gate: residue / untranslated output / term-authority / Phase C / completeness all re-verified; BLOCKED = do not finalize | `translate.py finish` (deterministic) |
 
@@ -48,8 +48,8 @@ The skill ships as three tiers, all installed together by `install.sh`.
 
 For **short chat content** — group messages, Discord / QQ / Kook comments, single sentences — the full pipeline is overkill. The **lite** skill (`gwent-translation-lite`) runs the same pipeline in a chat-length form: **two commands around one translation pass**.
 
-1. **`prepare --lite`** — save the source and build the chat-length pack (term locks plus ambiguity and slang guidance; article-grade sections dropped). The one-liner in [`lite/SKILL.md`](lite/SKILL.md) saves the source, runs it and prints the pack (lock table included) straight to the terminal.
-2. **Translate** — same Bilibili-player / native-player tone, official card and term renderings.
+1. **`prepare --lite`** — save the source and build the chat-length pack (term locks plus ambiguity and slang guidance; article-grade sections dropped). `prepare` prints the pack (lock table included) straight to the command output.
+2. **Translate** — same Bilibili-player / native-player tone, official card and term renderings. Read the whole message first and write for the target-language reader.
 3. **`finish --lite`** — save the translation and gate it: terminology / residue / untranslated output / term-authority checks only. Term violations carry the official rendering to apply; an `untranslated` violation means: re-translate.
 
 A source with no suspected proper nouns ("gg wp") can skip prepare and go straight to `finish --lite`. Both commands take the same required `--direction` as the full pipeline. Lite reuses the main skill's `scripts/` and `references/` (zero data duplication), so it works across Claude Code, opencode, and other agents.
@@ -152,7 +152,7 @@ gwent-translation-pro/
 │   ├── ambiguous_names.md       # Disambiguation (63 groups, machine-verified against the card db)
 │   ├── version_map.md           # Version-specific terms
 │   ├── phase_c_checklist.md     # Self-check rules
-│   ├── translation_workflow.md  # Workflow reference
+│   ├── translation_workflow.md  # Optional workflow background
 │   ├── term_decisions.md        # Terminology ruling log (reference changes need a ruling entry first)
 │   ├── pending_terms.md         # Terms awaiting review (runtime data, gitignored)
 │   ├── pending_terms.template.md # Tracked template; installs seed the buffer from it
@@ -174,8 +174,8 @@ gwent-translation-pro/
 │   ├── backtranslate.py         # Back-translation check
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (92 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (36 tests)
+│   ├── health_check.py          # Integrity check (100 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (44 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow

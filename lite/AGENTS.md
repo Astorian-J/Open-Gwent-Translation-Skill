@@ -72,18 +72,17 @@ absolute path of the main skill directory.
 
 ### 1. prepare --lite — save the content, get the lock table (one command)
 
-The lock table is printed to stdout via `cat`; no separate pack read needed.
-The commands show EN→CN (`--direction encn`); for CN→EN change `--direction`
-to `cnen` on every command.
+`prepare` prints the pack (lock table included) to stdout; no separate pack
+read needed. The commands show EN→CN (`--direction encn`); for CN→EN change
+`--direction` to `cnen` on every command.
 
 ```bash
 printf '%s\n' "content to translate" > /tmp/gwent-lite-src.md && \
-python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite && \
-cat /tmp/gwent-lite-src.pack.md
+python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
 For multi-line or quote-heavy content, save with a heredoc instead of `printf`,
-then run the same prepare + cat. `--lite` builds the chat-length pack (article
+then run the same prepare. `--lite` builds the chat-length pack (article
 grade sections dropped; term lock content identical). Focus on the **[COPY]**
 sections in the output (locked term table, ambiguous names with context clues).
 `lookup.py` remains available for one-off interactive queries:
@@ -132,9 +131,9 @@ python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   BLOCKED, hand the violation list + translation to the user and say which
   terms have no official rendering.
 
-`--lite` runs the terminology / residue / term-authority gates only (right-sized
-for chat) and skips the article-grade Phase C style check, learn, and the
-effect audit.
+`--lite` skips the Phase C checklist, learn and the effect audit. Terminology,
+residue, untranslated output and term authority gate, and so do the numeral,
+parenthesis and abbreviation rules inside the terminology check.
 
 ## Fast path (only when the source clearly has NO proper nouns)
 

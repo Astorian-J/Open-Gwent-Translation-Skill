@@ -22,6 +22,7 @@ from _shared import (
     _QUOTE_NORM,
     DIRECTIONS,
     build_lock_from_source,
+    candidate_english,
     extract_cn_variants,
     get_term_authority,
     json_output,
@@ -44,7 +45,43 @@ def _contains_cjk(target: str) -> bool:
 # loaders fold through the same table). See its comment there for the why.
 
 
-def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | None = None) -> int:
+# Nouns whose verbal endings spell a different word (united, stated, rating):
+# only the plural is accepted for these. Found by scanning the system
+# dictionary for every single-word CN->EN lock target that takes an ending.
+_NO_VERBAL_ENDING: frozenset[str] = frozenset({"unit", "stat", "rat"})
+
+
+def _inflected_pattern(target: str) -> str:
+    """``\b``-anchored pattern for a lowercase English target that also accepts
+    the regular inflections of its last word.
+
+    A CN->EN lock holds the dictionary form (brick, seize, spy). Natural English
+    writes bricks / bricked / bricking, seizes / seized / seizing, spies /
+    spied / spying, and a whole-word match on the base form reported each of
+    them as a missing term. Only the regular endings are added; irregular forms
+    are not guessed.
+    """
+    head, _, last = target.rpartition(" ")
+    if re.search(r"[^aeiou]y$", last):
+        stem, tail = last[:-1], r"(?:y|ies|ied|ying)"
+    elif last.endswith("e"):
+        stem, tail = last[:-1], r"(?:e(?:s|d)?|ing)"
+    else:
+        doubled = re.escape(last[-1])
+        if re.search(r"(?:s|x|z|ch|sh)$", last):
+            plural = "es"
+        elif last.endswith("o"):
+            plural = "s|es"  # echoes, cargoes — but ratios, pistoles
+        else:
+            plural = "s"
+        verbal = "" if last in _NO_VERBAL_ENDING else rf"|ed|ing|{doubled}(?:ed|ing)"
+        stem, tail = last, rf"(?:{plural}{verbal})?"
+    head_prefix = re.escape(head + " ") if head else ""
+    return rf"\b{head_prefix}{re.escape(stem)}{tail}\b"
+
+
+def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | None = None,
+                      inflect: bool = False) -> int:
     """Count how many times any of the targets appears as a whole word/phrase.
 
     For CJK targets, word boundaries are unreliable (CJK has no delimiters and
@@ -60,6 +97,9 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
 
     Without ``cjk_suppress`` (other callers) behavior is unchanged bare-substring
     matching. Pure-ASCII/alphabetic targets keep ``\b`` word-boundary matching.
+    ``inflect`` additionally accepts the regular English inflections of an
+    alphabetic target (see ``_inflected_pattern``); it is for the official
+    English of a CN->EN lock, which natural English inflects.
     Single-CJK-char targets are skipped (too noisy).
     """
     count = 0
@@ -100,7 +140,9 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
                 if not absorbed:
                     count += 1
         else:
-            if re.match(r"[a-z0-9]", target[-1]):
+            if inflect and target[-1].isalpha():
+                pattern = _inflected_pattern(target)
+            elif re.match(r"[a-z0-9]", target[-1]):
                 pattern = rf"\b{re.escape(target)}\b"
             else:
                 # Target ends with punctuation (e.g. "Battle Stations!"): a
@@ -216,7 +258,8 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
     missing-or-literal.
 
     CN->EN (cnen): the mirror — each locked term's official English must appear in
-    the English translation; the Chinese source form left behind is untranslated;
+    the English translation (a regular inflection counts: `bricks`, `banished`,
+    `tutoring`); the Chinese source form left behind is untranslated;
     neither is missing-or-literal. A collision (one Chinese name -> several
     English cards) passes when ANY candidate English is present.
 
@@ -250,10 +293,11 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         if status == "ambiguous" and variants:
             checked += 1
             if is_cnen:
-                # Collision: one Chinese name -> several official English cards.
-                # Any candidate English present in the (English) translation passes.
-                candidate_ens = [v["en"] for v in variants if v.get("en")]
-                found = count_occurrences(translation, candidate_ens) > 0
+                # Collision: one Chinese name -> several official English names.
+                # Any of them present in the (English) translation passes — the
+                # same forms the pack lists under "take any of these".
+                candidate_ens = candidate_english(variants)
+                found = count_occurrences(translation, candidate_ens, inflect=True) > 0
                 expected = " / ".join(candidate_ens)
             else:
                 variant_cns = [v["cn"] for v in variants if v.get("cn")]
@@ -298,7 +342,9 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
                 en_targets.append(alias.strip())
             for abbrev in info.get("abbrevs", []):
                 en_targets.append(abbrev.strip())
-            en_in_translation = count_occurrences(translation, en_targets)
+            # Natural English inflects the locked dictionary form (it bricks,
+            # banished, tutoring); each is the official term in use.
+            en_in_translation = count_occurrences(translation, en_targets, inflect=True)
             cn_in_translation = (
                 count_occurrences(translation, [cn_source], cjk_suppress=suppress)
                 if cn_source else 0
