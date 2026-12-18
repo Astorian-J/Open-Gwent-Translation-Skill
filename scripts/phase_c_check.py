@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, parse_markdown_table, parse_ta_envelope, run_utf8
 from check_translation import (
-    _unprotected_text,
+    _style_surface,
     check_chinese_residue,
     check_english_residue,
     load_chinese_card_names,
@@ -195,7 +195,8 @@ def run_phase_c_check(
         direction: "encn" or "cnen".
         ref_dir: References directory.
         translated_path: Path to translated file (needed for term_enforcer).
-        source_path: Path to source file (needed for term_enforcer).
+        source_path: Path to source file (term_enforcer; also decides which
+            preserved spans the forbidden-pattern rules leave alone).
 
     Returns:
         (automated_issues, manual_warnings)
@@ -204,15 +205,15 @@ def run_phase_c_check(
     automated_issues: list[str] = []
     manual_warnings: list[str] = []
 
-    # Forbidden-pattern rules read the text without its preserved spans (code,
-    # and links that occur in the source): the format rules keep those verbatim,
-    # so a Markdown link's parentheses are the source's, not the translation's.
-    # Everything removed below is blanked at full length, so a match still
-    # points into the text.
+    # The forbidden-pattern rules read the text the way the bracket and colon
+    # rules of check_translation do (see _style_surface there): without any
+    # link target, and without the preserved spans (code, links, addresses)
+    # the source contains. A span the translator wrote is judged like any
+    # other text; without a source every preserved span is left out.
     source_text = None
     if source_path and source_path.exists():
         source_text = source_path.read_text(encoding="utf-8")
-    surface = _unprotected_text(text, source_text, same_length=True)
+    surface = _style_surface(text, source_text)
     # The characters of an official card name belong to the name, not to the
     # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
     # meaning "provision", and the rule above blocked the very names it exists
@@ -322,7 +323,8 @@ def main() -> None:
         required=True,
         help="Translation direction (EN->CN or CN->EN): selects which half of the checklist runs",
     )
-    parser.add_argument("--source", help="Source file for term authority check")
+    parser.add_argument("--source", help="Source file: for the term authority check, "
+                        "and for telling the source's preserved spans from the translator's")
     parser.add_argument("--lock", help="Pre-built context lock JSON (reuse, do not rebuild)")
     parser.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
     parser.add_argument("--skip-ta", action="store_true",

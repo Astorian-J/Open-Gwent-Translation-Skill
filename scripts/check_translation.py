@@ -362,6 +362,8 @@ URL_IN_TEXT = rf"https?://[^{_URL_END}]+"
 # - 行内代码：一个反引号串，到下一个等长的反引号串为止，中间可以夹着别的长度的反引号串，
 #   但不跨空行（行内代码不跨段落，所以一个游离的反引号藏不掉后面的大段正文）
 # - 链接、不带协议头的链接、邮箱、话题标签与 @ 提及、Markdown 链接目标
+LINK_TARGET = r"\]\([^\n)]*\)"
+_LINK_TARGET_RE = re.compile(LINK_TARGET)
 PROTECTED_SPANS = re.compile(
     r"(?ms)^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n?.*?(?:^[ \t]*(?P=fence)[`~]*[ \t]*$|\Z)"
     r"|(?P<open>`+)(?:[^`\n]|\n(?![ \t]*(?:\n|$))|(?!(?P=open)(?!`))`+(?!`))+?(?P=open)(?!`)"
@@ -369,7 +371,7 @@ PROTECTED_SPANS = re.compile(
     + rf"|www\.[^{_URL_END}]+"
     r"|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
     r"|[#@][A-Za-z0-9_]+"
-    r"|\]\([^\n)]*\)"
+    r"|" + LINK_TARGET
 )
 
 # Gameplay-context words that, within a ±20 char window, indicate a slang term is
@@ -440,6 +442,19 @@ def _unprotected_text(text: str, source_text: str | None, same_length: bool = Fa
     preserved = {key(m.group(0)) for m in PROTECTED_SPANS.finditer(source_text)}
     return PROTECTED_SPANS.sub(
         lambda m: blank(m.group(0)) if key(m.group(0)) in preserved else m.group(0), text)
+
+
+def _style_surface(text: str, source_text: str | None) -> str:
+    """Return the text as the bracket and colon rules read it.
+
+    Every link target is removed, kept or added: `](url)` is Markdown syntax,
+    so its parentheses are never a bracket of the translation, and "use
+    Chinese brackets" is a fix that cannot be made there. The other preserved
+    spans are removed as in _unprotected_text. Whatever is removed becomes as
+    many spaces as it had characters, so every index still points into `text`.
+    """
+    text = _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), text)
+    return _unprotected_text(text, source_text, same_length=True)
 
 
 def check_untranslated(text: str, direction: str, source_text: str | None = None) -> list[str]:
@@ -722,10 +737,10 @@ def check_translation(
 
     # 9. Check English parentheses, 10. English colon after Chinese characters.
     # Both read the text without its preserved spans (code, and links that occur
-    # in the source): those are kept verbatim by the format rules, so their
-    # parentheses and colons are the source's, not the translation's. The spans
-    # are blanked at full length, so a match still points into the text.
-    surface = _unprotected_text(text, source_text, same_length=True)
+    # in the source) and without every link target: those are kept verbatim by
+    # the format rules or are Markdown syntax, so their parentheses and colons
+    # are not the translation's (see _style_surface).
+    surface = _style_surface(text, source_text)
     for m in list(ENGLISH_PARENS.finditer(surface))[:3]:
         match = m.group(0)
         if not match.strip("() "):

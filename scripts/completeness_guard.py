@@ -86,12 +86,17 @@ def run_check_translation(file_path: Path, lock_path: Path | None, direction: st
     return False, 0, []
 
 
-def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str) -> tuple[bool, int, list]:
+def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str,
+                      source_path: Path | None = None) -> tuple[bool, int, list]:
     """Run phase_c_check.py; return (pass, automated_failed, failed checks).
 
     Runs with --skip-ta: encn-10's term-enforcement is covered by the
     guard's single check-5 execution (see run_check_translation); without
     the flag, phase_c would spawn term_enforcer a second time.
+    source_path is forwarded when the caller has it, for the same reason as
+    in run_check_translation: the style rules read the translation without
+    the preserved spans the SOURCE contains, so only those are exempt — a
+    code span the translator wrote is judged like any other text.
     A failed parse is fail-closed — (False, 0, []) regardless of exit code,
     same discipline as run_check_translation and check 5's parse_ta_envelope.
     """
@@ -104,6 +109,8 @@ def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str) -
     args = [str(file_path), "--direction", direction, "--skip-ta"]
     if lock_path:
         args.extend(["--lock", str(lock_path)])
+    if source_path:
+        args.extend(["--source", str(source_path)])
     ok, parsed, _ = run_script_json("phase_c_check.py", args)
     if parsed and isinstance(parsed.get("data"), dict):
         d = parsed["data"]
@@ -276,7 +283,7 @@ def main() -> None:
         checks.append({"name": "phase_c", "passed": True, "issue_count": 0, "issues": [], "status": "skipped", "message": "Phase C skipped (--lite: chat-length content)"})
     else:
         try:
-            passed, count, failed_items = run_phase_c_check(file_path, lock_path, direction)
+            passed, count, failed_items = run_phase_c_check(file_path, lock_path, direction, source_path=source_path)
             checks.append({"name": "phase_c", "passed": passed, "issue_count": count, "issues": terms_summary(failed_items, args.verbose_terms), "message": "Phase C checks passed" if passed else f"Phase C: {count} issue(s)"})
         except Exception as e:
             checks.append({"name": "phase_c", "passed": False, "issue_count": 0, "issues": [], "message": f"Phase C check failed: {e}"})

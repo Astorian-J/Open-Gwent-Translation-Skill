@@ -339,11 +339,13 @@ def _fold_ascii(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-def _drop_subsumed(results: list[dict], text: str) -> list[dict]:
+def _drop_subsumed(
+    results: list[dict], text: str, cover_only: list[str] = (),
+) -> list[dict]:
     """Drop locked terms whose EVERY source occurrence sits strictly inside a
-    LONGER locked card name (e.g. "Avallac'h" within "Avallac'h: Sage",
-    "Illusionist" within "Yennefer: Illusionist", "Eternal" within
-    "Eternal Eclipse Deacon").
+    LONGER name (e.g. "Avallac'h" within "Avallac'h: Sage", "Illusionist"
+    within "Yennefer: Illusionist", "Eternal" within "Eternal Eclipse
+    Deacon", "Renfri" within the deck nickname "Rain Renfri Beasts").
 
     Such standalone locks are unpassable by design: the enforcer's CJK absorb
     rule (希里 inside 冒牌希里 -> not counted) means the short CN never counts
@@ -352,15 +354,19 @@ def _drop_subsumed(results: list[dict], text: str) -> list[dict]:
     lock already verifies the official CN, so nothing is lost by dropping the
     subsumed entry. Entries whose term also occurs standalone are kept.
 
+    The covering names are the names locked in `results` and those in
+    `cover_only`: known names of the text that are deliberately not locked
+    (see get_all_for_text). Their words are still part of one name, not free
+    mentions of a card.
+
     Matching is done on apostrophe/accent-folded, lowercased text so spans are
     consistent between term and covering name ("Avallac'H" vs "Avallac'h").
     """
     folded_text = _fold_ascii(text)
     canon_spans: dict[str, list[tuple[int, int]]] = {}
-    for r in results:
-        if not r.get("cn") or not r.get("canonical_en"):
-            continue
-        f = _fold_ascii(r["canonical_en"])
+    covering_names = [r["canonical_en"] for r in results if r.get("cn") and r.get("canonical_en")]
+    for name in covering_names + list(cover_only):
+        f = _fold_ascii(name)
         if len(f) >= 2:
             canon_spans.setdefault(f, []).extend(
                 (m.start(), m.end()) for m in re.finditer(re.escape(f), folded_text)
@@ -1612,16 +1618,22 @@ class TermAuthority:
                 continue
             # (b) reverse containment (Dagur -> Dagur Two Blades, Froth -> Golden
             #     Froth) — ONLY when unambiguous: the token must be a whole word
-            #     of EXACTLY ONE longer canonical name, and not a faction or common
-            #     word. Ambiguous fragments (Knight, Brokvar, Arachas) and factions
+            #     of EXACTLY ONE longer canonical name, and not a faction, a
+            #     common word, or a word that names something of its own.
+            #     Ambiguous fragments (Knight, Brokvar, Arachas) and factions
             #     (Skellige) are left to the strict extractor, which catches the
             #     full names (Redanian Knight, Brokvar Warrior ...) they belong to.
+            #     A keyword or nickname is never read as a card's first word:
+            #     capitalized "Fruits" is the deck (蛆妈), "Tutor" the keyword,
+            #     "John" an ambiguous base — locking them to Fruits of Ysgith,
+            #     Ban Ard Tutor or John Natalis blocked the correct rendering.
             sl = span.lower()
             if (sl not in self._factions
                     and norm not in lowercase_words
                     and norm not in CARD_VARIANT_COMMON_WORDS
                     and not is_likely_common_word(span)
-                    and not is_likely_common_word(span.title())):
+                    and not is_likely_common_word(span.title())
+                    and self.resolve(span) is None):
                 longer = [c for c in word_to_norms.get(norm, ())
                           if len(c) > len(norm)]
                 if len(longer) == 1:
@@ -1667,8 +1679,8 @@ class TermAuthority:
 
         Fully-subsumed entries are dropped: a term whose every occurrence sits
         inside a longer locked card name yields no standalone lock (the CJK
-        absorb rule would make it unpassable at the gate). See
-        _drop_subsumed.
+        absorb rule would make it unpassable at the gate), and so does one that
+        sits inside a deck nickname that is not locked. See _drop_subsumed.
         """
         # Typographic apostrophes/quotes -> ASCII (position-preserving 1:1
         # translate): sources write "Dragon’s Dream" while card data uses
@@ -1691,19 +1703,25 @@ class TermAuthority:
         # its first word ("Because Brokilon Sentinel" -> "Because Brokilon"), so
         # a card name at another offset of the run is never tried and only its
         # single words get locked. Try every window of the run. Only a window
-        # that is a card name counts: a card's official Chinese is settled,
+        # that is a card name is locked: a card's official Chinese is settled,
         # while a deck nickname ("Cache Scenario") is community wording that is
-        # not worth enforcing more often than before. A window that resolves to
-        # nothing adds no candidate, so nothing extra reaches the variant
-        # matching below.
+        # not worth enforcing more often than before. A nickname is still one
+        # name ("The Rain Renfri Beasts deck" does not mention Renfri on her
+        # own), so it covers the cards named inside it — see _drop_subsumed. A
+        # window that resolves to nothing adds nothing.
+        covers: list[str] = []
         for run in _CAP_RUN_RE.findall(text):
             words = run.split()
             for size in range(2, min(len(words), 5) + 1):
                 for start in range(0, len(words) - size + 1):
                     window = " ".join(words[start:start + size])
                     hit = self.resolve(window)
-                    if hit and hit.get("type") == "card":
+                    if not hit:
+                        continue
+                    if hit.get("type") == "card":
                         candidates.add(window)
+                    else:
+                        covers.append(hit["canonical_en"])
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.
@@ -1787,7 +1805,7 @@ class TermAuthority:
             seen.add(seen_key)
             results.append({"term": variant, **resolved})
 
-        return _drop_subsumed(results, text)
+        return _drop_subsumed(results, text, covers)
 
     # --- CN->EN source extraction (dictionary lookup) -------------------------
 
