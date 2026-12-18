@@ -68,7 +68,12 @@ def _inflected_pattern(target: str) -> str:
         stem, tail = last[:-1], r"(?:e(?:s|d)?|ing)"
     else:
         doubled = re.escape(last[-1])
-        plural = "es" if re.search(r"(?:s|x|z|ch|sh)$", last) else "s"
+        if re.search(r"(?:s|x|z|ch|sh)$", last):
+            plural = "es"
+        elif last.endswith("o"):
+            plural = "s|es"  # echoes, cargoes — but ratios, pistoles
+        else:
+            plural = "s"
         verbal = "" if last in _NO_VERBAL_ENDING else rf"|ed|ing|{doubled}(?:ed|ing)"
         stem, tail = last, rf"(?:{plural}{verbal})?"
     head_prefix = re.escape(head + " ") if head else ""

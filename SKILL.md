@@ -241,8 +241,9 @@ The pack's **Term Lock Table** lists the terms `prepare` found in this article, 
 `python scripts/lookup.py "<word>" --plain` answers anything else. The reference
 tables under `references/` are what `prepare` reads; you do not need to open them.
 
-Four sayings the reference tables do not carry. The pack cannot give them and
-`finish` does not check them, so they live here:
+Four sayings the lock table often misses in lowercase prose (it locks `armor` /
+`rain` on their own instead). Use these renderings; `finish` does not check the
+sayings themselves:
 
 | English | Chinese |
 |---------|---------|

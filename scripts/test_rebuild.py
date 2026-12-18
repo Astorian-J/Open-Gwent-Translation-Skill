@@ -977,7 +977,8 @@ def _t_cnen_inflection() -> tuple[str, str]:
     # must not turn the target into (a system-dictionary scan of every single-word
     # CN->EN lock target found exactly stat / unit / rat).
     accepts = [("spied", "spy"), ("seized", "seize"), ("passes", "pass"), ("boxes", "box"),
-               ("changed", "change"), ("two royal decrees", "royal decree")]
+               ("changed", "change"), ("two royal decrees", "royal decree"),
+               ("echoes", "echo"), ("ratios", "ratio")]
     rejects = [("states", "stat"), ("stated", "stat"), ("united", "unit"), ("unites", "unit"),
                ("rating", "rat"), ("rates", "rat"), ("battle stations", "battle stations!"),
                ("brain", "rain")]

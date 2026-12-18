@@ -31,8 +31,8 @@ needs into the pack: the term lock table, ambiguous names, official effect text
 and slang hints. The pack is your reference for one article, and
 `card_names_4lang.json` alone is about 200 KB.
 
-Three files no script reads are optional background — worked examples of the
-style rules, not something to load up front: `common_pitfalls.md`,
+Three files `prepare` does not read are optional background — worked examples
+of the rules, not something to load up front: `common_pitfalls.md`,
 `style_reference.md`, `style_fingerprint.md`. Open one only when you need an
 example for a rule.
 
