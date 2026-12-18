@@ -177,6 +177,20 @@ SKIP_WORDS_MINIMAL: frozenset[str] = frozenset({
     "When", "What", "Where", "Which", "While", "Although", "However",
 })
 
+# Phrases in which a keyword word is ordinary English, not the Gwent keyword.
+# The single-word term scan blanks them first: "in order to" must not lock
+# `order`, "a gold mine" must not lock `gold`. Both blocked correct
+# translations with nothing to fix. Grows as false locks surface.
+COMMON_WORD_FRAMES: tuple[str, ...] = (
+    "in order to", "in order for", "in order that",
+    "gold mine", "gold mines",
+)
+# Any whitespace between the words, a line break included: hard-wrapped text
+# writes "in order\nto". The replacement keeps the length, see the scan.
+_COMMON_WORD_FRAMES_RE = re.compile(
+    "|".join(r"\s+".join(re.escape(w) for w in phrase.split())
+            for phrase in sorted(COMMON_WORD_FRAMES, key=len, reverse=True)))
+
 # Full skip words used by learn.py for false-positive filtering.
 # Kept intentionally small and focused on words that are genuinely not Gwent terms.
 # Common adjective/adverb comparative/superlative forms are filtered via regex in
@@ -325,11 +339,13 @@ def _fold_ascii(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-def _drop_subsumed(results: list[dict], text: str) -> list[dict]:
+def _drop_subsumed(
+    results: list[dict], text: str, cover_only: list[str] = (),
+) -> list[dict]:
     """Drop locked terms whose EVERY source occurrence sits strictly inside a
-    LONGER locked card name (e.g. "Avallac'h" within "Avallac'h: Sage",
-    "Illusionist" within "Yennefer: Illusionist", "Eternal" within
-    "Eternal Eclipse Deacon").
+    LONGER name (e.g. "Avallac'h" within "Avallac'h: Sage", "Illusionist"
+    within "Yennefer: Illusionist", "Eternal" within "Eternal Eclipse
+    Deacon", "Renfri" within the deck nickname "Rain Renfri Beasts").
 
     Such standalone locks are unpassable by design: the enforcer's CJK absorb
     rule (希里 inside 冒牌希里 -> not counted) means the short CN never counts
@@ -338,15 +354,19 @@ def _drop_subsumed(results: list[dict], text: str) -> list[dict]:
     lock already verifies the official CN, so nothing is lost by dropping the
     subsumed entry. Entries whose term also occurs standalone are kept.
 
+    The covering names are the names locked in `results` and those in
+    `cover_only`: known names of the text that are deliberately not locked
+    (see get_all_for_text). Their words are still part of one name, not free
+    mentions of a card.
+
     Matching is done on apostrophe/accent-folded, lowercased text so spans are
     consistent between term and covering name ("Avallac'H" vs "Avallac'h").
     """
     folded_text = _fold_ascii(text)
     canon_spans: dict[str, list[tuple[int, int]]] = {}
-    for r in results:
-        if not r.get("cn") or not r.get("canonical_en"):
-            continue
-        f = _fold_ascii(r["canonical_en"])
+    covering_names = [r["canonical_en"] for r in results if r.get("cn") and r.get("canonical_en")]
+    for name in covering_names + list(cover_only):
+        f = _fold_ascii(name)
         if len(f) >= 2:
             canon_spans.setdefault(f, []).extend(
                 (m.start(), m.end()) for m in re.finditer(re.escape(f), folded_text)
@@ -551,6 +571,16 @@ def extract_terms_from_markdown(text: str) -> Iterator[str]:
                 yield name
             for name in extract_card_names_no_colon(clean):
                 yield name
+
+
+# Three or more consecutive title-case words. The phrase extractor takes each
+# such run greedily from its first word ("Because Rain Renfri Beasts" ->
+# "Because Rain Renfri"; "Inspired Zeal Viraxas" -> "Inspired Zeal Viraxas"),
+# so a name that sits at another offset of the run is never tried.
+_CAP_RUN_RE = re.compile(
+    rf"[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?"
+    rf"(?:\s+[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?){{2,}}"
+)
 
 
 def extract_capitalized_phrases(
@@ -1123,13 +1153,26 @@ class TermAuthority:
 
         text = path.read_text(encoding="utf-8")
         rows = parse_markdown_table(text, min_columns=2)
+        # First words of the multi-word card names ("fruits" of "Fruits of
+        # Ysgith"); the card names are loaded before this table.
+        card_starts = {key.split(" ", 1)[0] for key, entry in self._entries.items()
+                       if " " in key and entry.get("type") == "card"}
 
         for row in rows:
             cn = row.get("chinese", "").strip()
             en = row.get("english", "").strip()
             if not cn or not en or cn.lower() == "chinese":
                 continue
+            en_lower = en.lower()
+            new_entry = en_lower not in self._entries
             self._register(en, cn, "reverse_terminology_map.md", "terminology")
+            # A bare word that also opens a card name is not scanned in English
+            # prose. CN->EN needs it as the accepted English of a nickname
+            # (蛆妈 -> Fruits); EN->CN would then lock "reap the fruits of your
+            # labor" to a deck nickname and teach "fruits of ysgith" as one.
+            # The card is still locked through its full name.
+            if new_entry and " " not in en_lower and en_lower in card_starts:
+                self._game_terms.pop(en_lower, None)
 
     def _load_competitive_terms(self) -> None:
         path = self.ref_dir / "competitive_terms.md"
@@ -1551,8 +1594,16 @@ class TermAuthority:
                         or is_likely_common_word(span.title())
                         or norm in CARD_VARIANT_COMMON_WORDS)
 
-        # 1. Single capitalized words from the text.
-        for span in {m.group(0) for m in _VARIANT_TOKEN_RE.finditer(text)}:
+        # 1. Single capitalized words from the text, in a fixed order. Iterating
+        #    a set made the lock depend on the process's hash seed, and a
+        #    possessive made the worst of it: "Cleaver's" fuzzy-matched the card
+        #    Cleaver under the possessive's name, the standalone "Cleaver" that
+        #    followed was skipped as a duplicate, and that result was then dropped
+        #    as lying inside "Cleaver's Muscle" — so whether Cleaver was locked
+        #    depended on which of the two the set yielded first. A possessive is
+        #    matched as its base, as resolve() does.
+        spans = {m.group(0) for m in _VARIANT_TOKEN_RE.finditer(text)}
+        for span in sorted(s[:-2] if s.endswith("'s") and len(s) > 4 else s for s in spans):
             norm = _fold_ascii(span)
             if not norm or len(norm) < CARD_VARIANT_MIN_TOKEN:
                 continue
@@ -1567,16 +1618,22 @@ class TermAuthority:
                 continue
             # (b) reverse containment (Dagur -> Dagur Two Blades, Froth -> Golden
             #     Froth) — ONLY when unambiguous: the token must be a whole word
-            #     of EXACTLY ONE longer canonical name, and not a faction or common
-            #     word. Ambiguous fragments (Knight, Brokvar, Arachas) and factions
+            #     of EXACTLY ONE longer canonical name, and not a faction, a
+            #     common word, or a word that names something of its own.
+            #     Ambiguous fragments (Knight, Brokvar, Arachas) and factions
             #     (Skellige) are left to the strict extractor, which catches the
             #     full names (Redanian Knight, Brokvar Warrior ...) they belong to.
+            #     A keyword or nickname is never read as a card's first word:
+            #     capitalized "Fruits" is the deck (蛆妈), "Tutor" the keyword,
+            #     "John" an ambiguous base — locking them to Fruits of Ysgith,
+            #     Ban Ard Tutor or John Natalis blocked the correct rendering.
             sl = span.lower()
             if (sl not in self._factions
                     and norm not in lowercase_words
                     and norm not in CARD_VARIANT_COMMON_WORDS
                     and not is_likely_common_word(span)
-                    and not is_likely_common_word(span.title())):
+                    and not is_likely_common_word(span.title())
+                    and self.resolve(span) is None):
                 longer = [c for c in word_to_norms.get(norm, ())
                           if len(c) > len(norm)]
                 if len(longer) == 1:
@@ -1622,8 +1679,8 @@ class TermAuthority:
 
         Fully-subsumed entries are dropped: a term whose every occurrence sits
         inside a longer locked card name yields no standalone lock (the CJK
-        absorb rule would make it unpassable at the gate). See
-        _drop_subsumed.
+        absorb rule would make it unpassable at the gate), and so does one that
+        sits inside a deck nickname that is not locked. See _drop_subsumed.
         """
         # Typographic apostrophes/quotes -> ASCII (position-preserving 1:1
         # translate): sources write "Dragon’s Dream" while card data uses
@@ -1641,6 +1698,30 @@ class TermAuthority:
             candidates.add(name.strip())
         for abbrev in extract_abbreviations(text):
             candidates.add(abbrev.strip())
+
+        # The phrase extractor takes each run of capitalized words greedily from
+        # its first word ("Because Brokilon Sentinel" -> "Because Brokilon"), so
+        # a card name at another offset of the run is never tried and only its
+        # single words get locked. Try every window of the run. Only a window
+        # that is a card name is locked: a card's official Chinese is settled,
+        # while a deck nickname ("Cache Scenario") is community wording that is
+        # not worth enforcing more often than before. A nickname is still one
+        # name ("The Rain Renfri Beasts deck" does not mention Renfri on her
+        # own), so it covers the cards named inside it — see _drop_subsumed. A
+        # window that resolves to nothing adds nothing.
+        covers: list[str] = []
+        for run in _CAP_RUN_RE.findall(text):
+            words = run.split()
+            for size in range(2, min(len(words), 5) + 1):
+                for start in range(0, len(words) - size + 1):
+                    window = " ".join(words[start:start + size])
+                    hit = self.resolve(window)
+                    if not hit:
+                        continue
+                    if hit.get("type") == "card":
+                        candidates.add(window)
+                    else:
+                        covers.append(hit["canonical_en"])
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.
@@ -1668,8 +1749,10 @@ class TermAuthority:
         # as single lowercase or capitalized words in prose and are missed by the
         # capitalized card-name extractors above. Scan them directly (word-boundary)
         # so the EN->CN lock covers them, matching the CN->EN dictionary lookup.
+        # Ordinary-English phrases are blanked first (see COMMON_WORD_FRAMES).
+        term_scan = _COMMON_WORD_FRAMES_RE.sub(lambda m: " " * len(m.group(0)), text_lower)
         for gt_lower, canonical_en in self._game_terms.items():
-            if re.search(rf"\b{re.escape(gt_lower)}\b", text_lower):
+            if re.search(rf"\b{re.escape(gt_lower)}\b", term_scan):
                 candidates.add(canonical_en)
 
         # Multi-word reference terms whose FIRST token is a skip word (e.g.
@@ -1722,7 +1805,7 @@ class TermAuthority:
             seen.add(seen_key)
             results.append({"term": variant, **resolved})
 
-        return _drop_subsumed(results, text)
+        return _drop_subsumed(results, text, covers)
 
     # --- CN->EN source extraction (dictionary lookup) -------------------------
 

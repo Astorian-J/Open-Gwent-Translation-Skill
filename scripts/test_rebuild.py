@@ -1053,6 +1053,256 @@ def _t_pack_skips_repeated_cards_and_empty_advice() -> tuple[str, str]:
                      "hint is withheld when the lock failed to build")
 
 
+def _gate(source: str, translation: str, direction: str) -> list[str]:
+    """Violations of the full term gate for one (source, translation) pair, as
+    `term -> expected` strings; empty means PASS."""
+    res = _enforce(source, translation, direction)
+    return [f"{v['term']} -> {v.get('expected_official')}" for v in res["violations"]]
+
+
+def _t_single_char_official_cn() -> tuple[str, str]:
+    """EN->CN: a one-character official Chinese (rain → 雨) can be satisfied.
+
+    The counter skipped such targets as too noisy, so the count was 0 whatever
+    the translation said: every article that mentioned Rain (下雨岛) was blocked
+    on `rain`, with nothing to fix."""
+    def rain_violations(translation: str) -> list[str]:
+        return [v for v in _gate("Rain with Fulmar is cool.", translation, "encn")
+                if v.lower().startswith("rain")]
+
+    if rain_violations("富马尔配下雨就不酷了。"):
+        return ("FAIL", f"rain → 雨: 雨 inside 下雨 is still blocked: {rain_violations('富马尔配下雨就不酷了。')}")
+    if not rain_violations("这套很酷。"):
+        return ("FAIL", "rain → 雨: a translation without 雨 is no longer blocked")
+    # The counter itself: a one-character target is absent or present, never skipped.
+    if (count_occurrences("召唤一只羊。", ["牛"]), count_occurrences("召唤一头牛。", ["牛"])) != (0, 1):
+        return ("FAIL", "single-character CN target is still skipped by the counter")
+    return ("PASS", "single-character official CN: counted as a substring (雨 in 下雨岛 passes, "
+                     "its absence still blocks)")
+
+
+def _t_name_inside_capitalized_run() -> tuple[str, str]:
+    """EN->CN extraction: a card name is found even when it sits inside a longer
+    run of capitalized words; a deck nickname is not.
+
+    The phrase extractor takes a run greedily from its first word, so
+    "Because Brokilon Sentinel" yielded "Because Brokilon" and
+    "Inspired Zeal Viraxas" yielded nothing usable: the card name was never
+    locked, only its single word (inspired) was — a lock the translation could
+    not satisfy. Only card names are rescued: their official Chinese is settled,
+    while deck nicknames ("Cache Scenario" -> 剧情黑市) are community wording
+    that must not start being enforced mid-sentence. A nickname that is not
+    locked is still one name, so the cards named inside it ("Renfri" in "Rain
+    Renfri Beasts") are not locked on their own."""
+    ta = TermAuthority()
+
+    def locked(text: str) -> dict[str, str]:
+        return {r["canonical_en"]: r["cn"] for r in ta.get_all_for_text(text)}
+
+    got = locked("Because Brokilon Sentinel is strong, NR | Inspired Zeal Viraxas (a.k.a. Homelander). "
+                 "Because Cache Scenario is strong.")
+    for need, cn in (("Brokilon Sentinel", "布洛克莱昂哨兵"), ("Inspired Zeal", "灼心狂热")):
+        if got.get(need) != cn:
+            return ("FAIL", f"extraction missed the card {need!r} inside a capitalized run (got {got.get(need)!r})")
+    if "inspired" in {k.lower() for k in got}:
+        return ("FAIL", "inspired is still locked on its own although every occurrence "
+                        "sits inside the locked name Inspired Zeal")
+    if "Cache Scenario" in got:
+        return ("FAIL", "a deck nickname is now locked from the middle of a capitalized run")
+    # A nickname is still one name: "The Rain Renfri Beasts deck" does not
+    # mention Renfri on her own, so she is not locked alone inside it — the
+    # translation says 下雨野兽岛 and has no 伦芙芮 to give. Mentioned on her
+    # own next to the nickname, she is locked as before.
+    if "Renfri" in locked("The Rain Renfri Beasts deck is strong this patch."):
+        return ("FAIL", "Renfri is locked on its own inside the nickname Rain Renfri Beasts")
+    if "Renfri" not in locked("I faced the Rain Renfri Beasts deck twice. Renfri is the engine."):
+        return ("FAIL", "Renfri mentioned on her own next to the nickname is no longer locked")
+    # A run may continue over a line break: a card name split by hard-wrapping is
+    # still found ("I won with Brokilon\\nSentinel on the ladder.").
+    if locked("I won with Brokilon\nSentinel on the ladder.").get("Brokilon Sentinel") != "布洛克莱昂哨兵":
+        return ("FAIL", "a card name split by a line break is no longer found")
+    return ("PASS", "extraction: card names found inside capitalized runs and across a line break; "
+                     "the covered single word is not locked alone; deck nicknames are left as "
+                     "before and cover the cards named inside them")
+
+
+def _t_official_keyword_data() -> tuple[str, str]:
+    """Two reference rows that made correct translations fail the gate.
+
+    armor: the Protective Status row said 破甲, but the official bilingual card
+    data pairs "Armor" with 护甲 in all 65 cards; 破甲 is the rendering of
+    Exposed. CN->EN deck nicknames 互口岛 / 下雨岛 / 蛆妈 carried internal keys
+    (armor abuse SK, rain deck (SK), Fruits (MO)) as their English, so natural
+    English was blocked for three of the most common deck nicknames."""
+    if TermAuthority().resolve("armor")["cn"] != "护甲":
+        return ("FAIL", "armor still does not resolve to 护甲")
+    if _gate("Deploy: gain 2 armor.", "部署：获得2点护甲。", "encn"):
+        return ("FAIL", f"correct 护甲 is blocked: {_gate('Deploy: gain 2 armor.', '部署：获得2点护甲。', 'encn')}")
+    for source, translation, alias in (
+            ("互口岛这个版本很弱。", "Armor abuse is weak this patch.", "armor sk is weak this patch."),
+            ("下雨岛这个版本很弱。", "The Rain deck is weak this patch.", None),
+            ("蛆妈这个版本很弱。", "Fruits is weak this patch.", None)):
+        if _gate(source, translation, "cnen"):
+            return ("FAIL", f"cnen: natural English blocked for {source!r}: {_gate(source, translation, 'cnen')}")
+        if alias and _gate(source, alias, "cnen"):
+            return ("FAIL", f"cnen: the registered alias stopped passing for {source!r}")
+    # The other direction gains from the same rows: lowercase armor abuse / rain deck
+    # used to be locked only as their single words (armor, rain).
+    source = "The armor abuse deck and the rain deck are strong."
+    if _gate(source, "互口岛和下雨岛都很强。", "encn"):
+        return ("FAIL", f"encn: 互口岛 / 下雨岛 are blocked: {_gate(source, '互口岛和下雨岛都很强。', 'encn')}")
+    if not [v for v in _gate(source, "互口岛和雨卡组都很强。", "encn") if v.startswith("Rain deck")]:
+        return ("FAIL", "encn: rain deck is no longer locked to 下雨岛")
+    # "Fruits" is the accepted English of 蛆妈 only for CN->EN. EN->CN must not
+    # scan the bare word: it is an ordinary noun and the first word of a card.
+    for source, translation in (
+            ("Reap the fruits of your labor with this engine.", "用这个引擎收获你劳动的果实。"),
+            ("fruits of ysgith is a good card.", "沼泽果实是一张好卡。")):
+        if [v for v in _gate(source, translation, "encn") if v.startswith("Fruits")]:
+            return ("FAIL", f"encn: bare 'fruits' is locked to the nickname: "
+                            f"{_gate(source, translation, 'encn')}")
+    # Capitalized, a word that names something of its own is not read as the
+    # first word of a card either: "Fruits" is the nickname, "Tutor" the
+    # keyword. They used to be locked to Fruits of Ysgith and Ban Ard Tutor,
+    # so 蛆妈 / 果实卡组 / 检索 were blocked for not naming a card.
+    for source, translation in (
+            ("Fruits is strong this patch.", "蛆妈这个版本很强。"),
+            ("The Fruits matchup is fine.", "果实卡组的对局没问题。"),
+            ("Tutor effects got nerfed this patch.", "检索效果这个版本削了。")):
+        if [v for v in _gate(source, translation, "encn") if v.split(" ->")[0] in ("Fruits", "Tutor")]:
+            return ("FAIL", f"encn: {source!r} is still locked to a card: "
+                            f"{_gate(source, translation, 'encn')}")
+    if not [v for v in _gate("Fruits of Ysgith is a good card.", "这张卡不错。", "encn")
+            if v.startswith("Fruits of Ysgith")]:
+        return ("FAIL", "encn: the full card name Fruits of Ysgith is no longer locked")
+    return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
+                     "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
+                     "but neither the bare word fruits nor capitalized Fruits / Tutor as cards")
+
+
+def _t_extraction_is_seed_independent() -> tuple[str, str]:
+    """The EN->CN lock does not depend on the process's hash seed.
+
+    The aggressive matcher iterated a set of capitalized words. With a
+    possessive in the text ("Cleaver's Muscle") and the base card mentioned on
+    its own ("Cleaver"), whichever the set yielded first decided whether
+    Cleaver was locked: 1 process in 8 left it out."""
+    import os
+    text = ("I like to use Cleaver's Muscle as a placeholder (Cleaver); Geralt's Igni, "
+            "Regis and Dagur's blade are fine.\n")
+    code = ("import json, sys; sys.path.insert(0, '.'); from _shared import TermAuthority; "
+            "print(json.dumps(sorted(r['canonical_en'] for r in "
+            "TermAuthority().get_all_for_text(sys.argv[1]))))")
+    seeds = [str(n) for n in range(12)]
+    seen = set()
+    for seed in seeds:
+        r = run_utf8([sys.executable, "-B", "-c", code, text], timeout=60,
+                     env={**os.environ, "PYTHONHASHSEED": seed}, cwd=str(SCRIPT_DIR))
+        if r.returncode != 0:
+            return ("FAIL", f"extraction failed under PYTHONHASHSEED={seed}: {r.stderr[-200:]}")
+        seen.add(tuple(json.loads(r.stdout)))
+    if len(seen) != 1:
+        return ("FAIL", f"the extracted terms differ between hash seeds: "
+                        f"{[len(s) for s in seen]} terms per result among {len(seen)} distinct results")
+    got = set(next(iter(seen)))
+    missing = [need for need in ("Cleaver", "Cleaver's Muscle") if need not in got]
+    if missing:
+        return ("FAIL", f"not locked although the source mentions them: {missing}")
+    return ("PASS", f"extraction identical under {len(seeds)} hash seeds; Cleaver and "
+                     "Cleaver's Muscle are both locked")
+
+
+def _t_style_rules_spare_correct_text() -> tuple[str, str]:
+    """EN->CN style rules no longer block correct translations: the adverb 一点
+    (有一点强, 多一点增益), a Markdown link kept from the source, 免费, and as
+    many "N for N" as the source itself states. The controls (a real numeral,
+    获得一点充能, parentheses the translator wrote, 费, a reversed pair, a second
+    copied "N人口N战力") still block — in both the checker and the Phase C rules,
+    which each carry a copy.
+
+    The same run covers two keyword words inside ordinary English phrases
+    (in order to — across a line break too —, a gold mine): they are not locked
+    there, while the keyword itself still is (金卡, 指令). And it covers the
+    five official card names that contain 费 (希拉德·费兹奥耶斯泰兰, 邓戈·费特,
+    费边·黑尔, 费卡特, 费恩·瓦·盖内尔): Phase C reads the translation without the
+    official card names it uses, because their characters belong to the name —
+    while the same characters outside a card name, or in a mis-written name,
+    still trip the rule.
+
+    The same run draws the line for code and links. A Markdown link is syntax
+    in every case, kept from the source, built around a source address or
+    added by the translator: its target `](url)` is never read as an English
+    bracket. Code is only the source's: `4费` in a code span the translator
+    wrote is still a forbidden provision term, where the source's own code
+    span is left alone — also when that code holds a link target, or the
+    translator's does. A stray `](` inside the translator's inline code is
+    not a link target and does not hide the bracket that follows it."""
+    pass_cases = [
+        ("这张卡有一点强，差一点就赢了。", "这张卡有一点强，差一点就赢了。", "numeral"),
+        ("It is a 4 for 4 unit.", "它是4人口4战力的单位。", "identical"),
+        ("免费拿到这张卡。", "免费拿到这张卡。", "forbidden provision"),
+        ("看[这份攻略](https://example.com/x)就懂了。", "看[这份攻略](https://example.com/x)就懂了。", "parentheses"),
+        ("See https://example.com/x for more.", "更多见[这里](https://example.com/x)。", "parentheses"),
+        ("This deck is strong.", "这套卡组很强，见[攻略](https://example.com/y)。", "parentheses"),
+        ("The snippet `f(x) [a](b)` is literal.", "这段代码`f(x) [a](b)`是原样。", "parentheses"),
+        ("Example:\n\n```\n[a](b) 4费\n```\n\nDone.", "示例：\n\n```\n[a](b) 4费\n```\n\n完。", "forbidden provision"),
+        ("I built the deck this way in order to win round one.", "我这样组牌是为了赢下第一局。", "ordinary phrase: in order to"),
+        ("I built the deck this way in order\nto win round one.", "我这样组牌是为了赢下第一局。", "ordinary phrase: in order to, line break"),
+        ("a gold mine of Gwent content", "昆特内容的一座金矿", "ordinary phrase: gold mine"),
+        ("Shilard Fitz-Oesterlen, Djenge Frett, Fabian Hale, Fercart and Ffion var Gaernel see play.",
+         "希拉德·费兹奥耶斯泰兰、邓戈·费特、费边·黑尔、费卡特和费恩·瓦·盖内尔都能上场。", "official card names containing 费"),
+        ("A bit more boost never hurts.", "多一点增益总没错。", "adverb 多一点"),
+        ("I was short of a bit of damage.", "差一点伤害就够了。", "adverb 差一点"),
+    ]
+    block_cases = [
+        ("This card has 5 power.", "这张卡有五点战力。", "numerals"),
+        ("This card deals 1 damage.", "这张卡有一点伤害。", "numerals"),
+        ("This card gains 1 charge.", "这张卡获得一点充能。", "numerals"),
+        ("This card has 11 power.", "这张卡有十一点战力。", "「十一点」"),
+        ("This deck is strong.", "这套卡组 (SK) 很强。", "parentheses"),
+        ("This deck is strong.", "这套卡组很强([攻略](https://example.com/y))。", "parentheses"),
+        ("This card costs 4 provisions.", "这张卡4费。", "forbidden provision"),
+        ("This card costs 4 provisions.", "这张卡`4费`。", "forbidden provision"),
+        ("This deck is strong.", "这套卡组很强，`f(x) [a](b)`。", "parentheses"),
+        ("This deck is strong.", "这套卡组很强：\n\n```\n[a](b) 4费\n```", "forbidden provision"),
+        ("This deck is strong.", "这套卡组`a](b` (SK) 很强。", "parentheses"),
+        ("It is a 5 for 4 unit.", "它是4人口4战力的单位。", "identical"),
+        ("Renfri is 4 for 4. Draug is 5 for 4.", "伦弗里是4人口4战力。德劳格是4人口4战力。", "identical"),
+        ("It is a gold card.", "它是一张金色卡。", "gold」 -> 金卡"),
+        ("Order NR took a nerf.", "命令北被削了。", "order」 -> 指令"),
+        ("It costs too many provisions.", "它的费用太高。", "forbidden provision"),
+        ("Shilard Fitz-Oesterlen sees play.", "夏拉德·费兹·奥斯特伦能上场。", "Shilard」 -> 希拉德·费兹奥耶斯泰兰"),
+        ("See https://example.com/x for more.", "更多见(https://example.com/x)。", "「(https://example.com/x)」"),
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src, out = repo / "s.md", repo / "t.md"
+
+        def finish(source: str, translation: str) -> str:
+            src.write_text(source + "\n", encoding="utf-8")
+            out.write_text(translation + "\n", encoding="utf-8")
+            (repo / "s.gate.json").unlink(missing_ok=True)
+            r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn"], env)
+            return r.stdout if r.returncode else ""
+
+        for source, translation, label in pass_cases:
+            output = finish(source, translation)
+            if output:
+                shown = [line.strip() for line in output.splitlines() if line.startswith("   - ")]
+                return ("FAIL", f"{label}: a correct translation is still blocked: {shown[:3]}")
+        for source, translation, label in block_cases:
+            if label not in finish(source, translation):
+                return ("FAIL", f"{label}: a wrong translation is no longer blocked")
+        # The hint quotes what the translator wrote, link and all: the rule
+        # reads the text with the link target blanked.
+        hint = finish("This deck is strong.", "这套卡组很强([攻略](https://example.com/y))。")
+        if "「([攻略](https://example.com/y))」" not in hint:
+            return ("FAIL", "the parentheses hint no longer quotes the link the translator wrote")
+    return ("PASS", "style rules: 一点 (adverb) / links kept, built or added / 免费 / source N-for-N / "
+                     "in order to / gold mine pass; numerals, written parentheses, 费 (in the "
+                     "translator's code span too), reversed pairs, wrong keyword renderings still block")
+
+
 def _t_cjk_absorb() -> tuple[str, str]:
     sup, degraded = _build_cjk_suppress({})
     if degraded:
@@ -2010,6 +2260,11 @@ _TESTS = [
     _t_cnen_inflection,
     _t_pack_and_gate_agree_on_collisions,
     _t_pack_skips_repeated_cards_and_empty_advice,
+    _t_single_char_official_cn,
+    _t_name_inside_capitalized_run,
+    _t_official_keyword_data,
+    _t_extraction_is_seed_independent,
+    _t_style_rules_spare_correct_text,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

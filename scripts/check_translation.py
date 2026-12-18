@@ -300,8 +300,13 @@ IDENTICAL_NUMBERS = re.compile(r'(\d+)\s*人口\s*\1\s*战力')
 # Suspicious order: pop much higher than power
 POWER_PROVISION_ORDER = re.compile(r'(\d+)\s*人口\s*(\d+)\s*战力')
 
-# Chinese numerals
-CHINESE_NUMERALS = re.compile(r'[一二三四五六七八九十]+点|[一二三四五六七八九十]+人口')
+# Chinese numerals. 「一点」 is a numeral only in front of a stat noun and not
+# right after 多 / 差 / 早 / …: 有一点强, 多一点增益, 差一点伤害 are ordinary
+# adverbs, not "1 power" — the fix the message suggests would change the meaning.
+CHINESE_NUMERALS = re.compile(
+    r'[二三四五六七八九十]+点|[一二三四五六七八九十]+人口'
+    r'|(?<![多差早晚快慢再更还稍])[二三四五六七八九十]*一点'
+    r'(?=战力|伤害|增益|护甲|护盾|治疗|人口|充能)')
 
 # Passive voice indicators
 PASSIVE_INDICATORS = ["未被", "被解", "被削", "被增强", "被削弱", "被打出", "被移除"]
@@ -357,6 +362,9 @@ URL_IN_TEXT = rf"https?://[^{_URL_END}]+"
 # - 行内代码：一个反引号串，到下一个等长的反引号串为止，中间可以夹着别的长度的反引号串，
 #   但不跨空行（行内代码不跨段落，所以一个游离的反引号藏不掉后面的大段正文）
 # - 链接、不带协议头的链接、邮箱、话题标签与 @ 提及、Markdown 链接目标
+#   （链接目标不跨反引号：行内代码里游离的 `](` 不是链接目标）
+LINK_TARGET = r"\]\([^\n)`]*\)"
+_LINK_TARGET_RE = re.compile(LINK_TARGET)
 PROTECTED_SPANS = re.compile(
     r"(?ms)^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n?.*?(?:^[ \t]*(?P=fence)[`~]*[ \t]*$|\Z)"
     r"|(?P<open>`+)(?:[^`\n]|\n(?![ \t]*(?:\n|$))|(?!(?P=open)(?!`))`+(?!`))+?(?P=open)(?!`)"
@@ -364,7 +372,7 @@ PROTECTED_SPANS = re.compile(
     + rf"|www\.[^{_URL_END}]+"
     r"|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
     r"|[#@][A-Za-z0-9_]+"
-    r"|\]\([^\n)]*\)"
+    r"|" + LINK_TARGET
 )
 
 # Gameplay-context words that, within a ±20 char window, indicate a slang term is
@@ -411,7 +419,7 @@ def _slang_warnings(source_text: str | None, translation: str) -> list[str]:
     return warnings
 
 
-def _unprotected_text(text: str, source_text: str | None) -> str:
+def _unprotected_text(text: str, source_text: str | None, same_length: bool = False) -> str:
     """Return `text` with its preserved spans removed.
 
     Code, links, link targets, e-mail addresses, hashtags and mentions are kept
@@ -420,17 +428,37 @@ def _unprotected_text(text: str, source_text: str | None) -> str:
     source verbatim (whitespace aside) counts as preserved: a span that appears
     in the output alone was written by the translator, so its characters are
     judged like any other text.
+
+    With ``same_length`` a removed span becomes as many spaces as it had
+    characters, so every index of the result still points into ``text``.
     """
     def key(span: str) -> str:
         # Whitespace aside, and without a trailing sentence stop of either width:
         # the punctuation after a link is translated, the link itself is kept.
         return "".join(span.split()).rstrip(".,;:!?。．！？，；：")
 
+    blank = (lambda span: " " * len(span)) if same_length else (lambda span: " ")
     if source_text is None:
-        return PROTECTED_SPANS.sub(" ", text)
+        return PROTECTED_SPANS.sub(lambda m: blank(m.group(0)), text)
     preserved = {key(m.group(0)) for m in PROTECTED_SPANS.finditer(source_text)}
     return PROTECTED_SPANS.sub(
-        lambda m: " " if key(m.group(0)) in preserved else m.group(0), text)
+        lambda m: blank(m.group(0)) if key(m.group(0)) in preserved else m.group(0), text)
+
+
+def _style_surface(text: str, source_text: str | None) -> str:
+    """Return the text as the bracket and colon rules read it.
+
+    First the preserved spans the source contains are removed, exactly as in
+    _unprotected_text; then every link target that is left. `](url)` is
+    Markdown syntax, kept or added: its parentheses are never a bracket of
+    the translation, and "use Chinese brackets" is a fix that cannot be made
+    there. The order matters: a source code span may itself hold a link
+    target, and it must still be recognised as the source's. Whatever is
+    removed becomes as many spaces as it had characters, so every index
+    still points into `text`.
+    """
+    surface = _unprotected_text(text, source_text, same_length=True)
+    return _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), surface)
 
 
 def check_untranslated(text: str, direction: str, source_text: str | None = None) -> list[str]:
@@ -624,9 +652,17 @@ def check_translation(
                 f"provision mix: 「{x}费{y}战力」→ should be 「{x}人口{y}战力」"
             )
 
-    # 2. Check identical numbers
-    identical = IDENTICAL_NUMBERS.findall(text)
-    for match in identical:
+    # 2. Check identical numbers. A card can be "N for N": each "N for N" the
+    # source states covers one "N人口N战力" in the translation. A second one is
+    # a number copied over, which is what this rule is for.
+    stated: dict[str, int] = {}
+    for match in IDENTICAL_NUMBERS.findall(text):
+        if source_text:
+            if match not in stated:
+                stated[match] = len(re.findall(rf"\b{match}\s*for\s+{match}\b", source_text))
+            if stated[match]:
+                stated[match] -= 1
+                continue
         issues.append(
             f"identical numbers: 「{match}人口{match}战力」— "
             f"check if 'X for Y' was reversed"
@@ -703,15 +739,21 @@ def check_translation(
             )
             start_idx = idx + len(indicator)
 
-    # 9. Check English parentheses
-    eng_parens = ENGLISH_PARENS.findall(text)
-    for match in eng_parens[:3]:
+    # 9. Check English parentheses, 10. English colon after Chinese characters.
+    # Both read the text without its preserved spans (code, and links that occur
+    # in the source) and without every link target: those are kept verbatim by
+    # the format rules or are Markdown syntax, so their parentheses and colons
+    # are not the translation's (see _style_surface).
+    surface = _style_surface(text, source_text)
+    for m in list(ENGLISH_PARENS.finditer(surface))[:3]:
+        # The surface is the text at full length with spans blanked: quote
+        # what the translator wrote.
+        match = text[m.start():m.end()]
         issues.append(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )
 
-    # 10. Check English colon after Chinese characters
-    eng_colons = ENGLISH_COLON.findall(text)
+    eng_colons = ENGLISH_COLON.findall(surface)
     for match in eng_colons[:3]:
         issues.append(
             f"English colon: 「{match}」→ use Chinese colon "

@@ -21,7 +21,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, parse_markdown_table, parse_ta_envelope, run_utf8
-from check_translation import check_chinese_residue, check_english_residue
+from check_translation import (
+    _style_surface,
+    check_chinese_residue,
+    check_english_residue,
+    load_chinese_card_names,
+)
 
 
 def load_rules(ref_dir: Path) -> list[dict[str, str]]:
@@ -190,7 +195,8 @@ def run_phase_c_check(
         direction: "encn" or "cnen".
         ref_dir: References directory.
         translated_path: Path to translated file (needed for term_enforcer).
-        source_path: Path to source file (needed for term_enforcer).
+        source_path: Path to source file (term_enforcer; also decides which
+            preserved spans the forbidden-pattern rules leave alone).
 
     Returns:
         (automated_issues, manual_warnings)
@@ -198,6 +204,25 @@ def run_phase_c_check(
     rules = load_rules(ref_dir)
     automated_issues: list[str] = []
     manual_warnings: list[str] = []
+
+    # The forbidden-pattern rules read the text the way the bracket and colon
+    # rules of check_translation do (see _style_surface there): without any
+    # link target, and without the preserved spans (code, links, addresses)
+    # the source contains. A span the translator wrote is judged like any
+    # other text; without a source every preserved span is left out.
+    source_text = None
+    if source_path and source_path.exists():
+        source_text = source_path.read_text(encoding="utf-8")
+    surface = _style_surface(text, source_text)
+    # The characters of an official card name belong to the name, not to the
+    # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
+    # meaning "provision", and the rule above blocked the very names it exists
+    # to protect. Blank every official Chinese card name the text uses before
+    # the forbidden-pattern rules read it.
+    if direction == "encn":
+        for name in sorted(load_chinese_card_names(), key=len, reverse=True):
+            if len(name) >= 2 and name in surface:
+                surface = surface.replace(name, " " * len(name))
 
     for rule in rules:
         rid = rule["id"]
@@ -216,7 +241,16 @@ def run_phase_c_check(
             continue
 
         if check_type == "regex_forbidden":
-            matches = check_regex_forbidden(text, pattern)
+            matches = check_regex_forbidden(surface, pattern)
+            if rid == "encn-08":
+                # The surface is the text at full length with spans blanked:
+                # quote what the translator wrote.
+                pos, quoted = 0, []
+                for match in matches:
+                    start = surface.find(match, pos)
+                    pos = start + len(match)
+                    quoted.append(text[start:start + len(match)] if start >= 0 else match)
+                matches = quoted
             for match in matches:
                 issue = message.replace("{match}", match)
                 automated_issues.append(f"[{rid}] {issue}")
@@ -287,7 +321,8 @@ def main() -> None:
         required=True,
         help="Translation direction (EN->CN or CN->EN): selects which half of the checklist runs",
     )
-    parser.add_argument("--source", help="Source file for term authority check")
+    parser.add_argument("--source", help="Source file: for the term authority check, "
+                        "and for telling the source's preserved spans from the translator's")
     parser.add_argument("--lock", help="Pre-built context lock JSON (reuse, do not rebuild)")
     parser.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
     parser.add_argument("--skip-ta", action="store_true",

@@ -100,7 +100,9 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
     ``inflect`` additionally accepts the regular English inflections of an
     alphabetic target (see ``_inflected_pattern``); it is for the official
     English of a CN->EN lock, which natural English inflects.
-    Single-CJK-char targets are skipped (too noisy).
+    A single-CJK-character target is a plain substring match: it can only occur
+    inside other words (雨 in 下雨岛), so there is no longer name to absorb
+    against.
     """
     count = 0
     text_lower = text.lower().translate(_QUOTE_NORM)
@@ -110,11 +112,13 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
         if not target:
             continue
         if _contains_cjk(target):
-            if len(target) < 2:
-                continue
+            # A one-character target (rain → 雨, dragon → 龙, Cow → 牛) has no
+            # longer name to be absorbed against: it only occurs inside other
+            # words (雨 in 下雨岛). Skipping it, as this used to, made such a
+            # lock impossible to pass — the count was 0 whatever the text said.
             longer = [
                 n for n in suppress_norm
-                if len(n) > len(target) and target in n
+                if len(target) >= 2 and len(n) > len(target) and target in n
             ]
             if not longer:
                 count += len(re.findall(re.escape(target), text_lower))
