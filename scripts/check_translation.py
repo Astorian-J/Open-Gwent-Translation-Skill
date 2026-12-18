@@ -300,10 +300,13 @@ IDENTICAL_NUMBERS = re.compile(r'(\d+)\s*人口\s*\1\s*战力')
 # Suspicious order: pop much higher than power
 POWER_PROVISION_ORDER = re.compile(r'(\d+)\s*人口\s*(\d+)\s*战力')
 
-# Chinese numerals. 「一点」 is a numeral only in front of a stat noun:
-# 有一点强 / 差一点 / 早一点 are ordinary adverbs, not "1 power".
+# Chinese numerals. 「一点」 is a numeral only in front of a stat noun and not
+# right after 多 / 差 / 早 / …: 有一点强, 多一点增益, 差一点伤害 are ordinary
+# adverbs, not "1 power" — the fix the message suggests would change the meaning.
 CHINESE_NUMERALS = re.compile(
-    r'[二三四五六七八九十]+点|[一二三四五六七八九十]+人口|一点(?=战力|伤害|增益|护甲|护盾|治疗|人口)')
+    r'[二三四五六七八九十]+点|[一二三四五六七八九十]+人口'
+    r'|(?<![多差早晚快慢再更还稍])[二三四五六七八九十]*一点'
+    r'(?=战力|伤害|增益|护甲|护盾|治疗|人口|充能)')
 
 # Passive voice indicators
 PASSIVE_INDICATORS = ["未被", "被解", "被削", "被增强", "被削弱", "被打出", "被移除"]
@@ -413,7 +416,7 @@ def _slang_warnings(source_text: str | None, translation: str) -> list[str]:
     return warnings
 
 
-def _unprotected_text(text: str, source_text: str | None) -> str:
+def _unprotected_text(text: str, source_text: str | None, same_length: bool = False) -> str:
     """Return `text` with its preserved spans removed.
 
     Code, links, link targets, e-mail addresses, hashtags and mentions are kept
@@ -422,17 +425,21 @@ def _unprotected_text(text: str, source_text: str | None) -> str:
     source verbatim (whitespace aside) counts as preserved: a span that appears
     in the output alone was written by the translator, so its characters are
     judged like any other text.
+
+    With ``same_length`` a removed span becomes as many spaces as it had
+    characters, so every index of the result still points into ``text``.
     """
     def key(span: str) -> str:
         # Whitespace aside, and without a trailing sentence stop of either width:
         # the punctuation after a link is translated, the link itself is kept.
         return "".join(span.split()).rstrip(".,;:!?。．！？，；：")
 
+    blank = (lambda span: " " * len(span)) if same_length else (lambda span: " ")
     if source_text is None:
-        return PROTECTED_SPANS.sub(" ", text)
+        return PROTECTED_SPANS.sub(lambda m: blank(m.group(0)), text)
     preserved = {key(m.group(0)) for m in PROTECTED_SPANS.finditer(source_text)}
     return PROTECTED_SPANS.sub(
-        lambda m: " " if key(m.group(0)) in preserved else m.group(0), text)
+        lambda m: blank(m.group(0)) if key(m.group(0)) in preserved else m.group(0), text)
 
 
 def check_untranslated(text: str, direction: str, source_text: str | None = None) -> list[str]:
@@ -626,11 +633,17 @@ def check_translation(
                 f"provision mix: 「{x}费{y}战力」→ should be 「{x}人口{y}战力」"
             )
 
-    # 2. Check identical numbers. A card can be "N for N": when the source says
-    # so, the translation repeating it is right, not a reversal.
+    # 2. Check identical numbers. A card can be "N for N": each "N for N" the
+    # source states covers one "N人口N战力" in the translation. A second one is
+    # a number copied over, which is what this rule is for.
+    stated: dict[str, int] = {}
     for match in IDENTICAL_NUMBERS.findall(text):
-        if source_text and re.search(rf"\b{match}\s*for\s+{match}\b", source_text):
-            continue
+        if source_text:
+            if match not in stated:
+                stated[match] = len(re.findall(rf"\b{match}\s*for\s+{match}\b", source_text))
+            if stated[match]:
+                stated[match] -= 1
+                continue
         issues.append(
             f"identical numbers: 「{match}人口{match}战力」— "
             f"check if 'X for Y' was reversed"
@@ -710,10 +723,15 @@ def check_translation(
     # 9. Check English parentheses, 10. English colon after Chinese characters.
     # Both read the text without its preserved spans (code, and links that occur
     # in the source): those are kept verbatim by the format rules, so their
-    # parentheses and colons are the source's, not the translation's.
-    surface = _unprotected_text(text, source_text)
-    eng_parens = ENGLISH_PARENS.findall(surface)
-    for match in eng_parens[:3]:
+    # parentheses and colons are the source's, not the translation's. The spans
+    # are blanked at full length, so a match still points into the text.
+    surface = _unprotected_text(text, source_text, same_length=True)
+    for m in list(ENGLISH_PARENS.finditer(surface))[:3]:
+        match = m.group(0)
+        if not match.strip("() "):
+            # Parentheses the translator wrote around a kept link or address:
+            # the address is blanked here, so quote it from the text.
+            match = text[m.start():m.end()]
         issues.append(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )

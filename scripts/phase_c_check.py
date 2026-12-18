@@ -21,7 +21,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, parse_markdown_table, parse_ta_envelope, run_utf8
-from check_translation import _unprotected_text, check_chinese_residue, check_english_residue
+from check_translation import (
+    _unprotected_text,
+    check_chinese_residue,
+    check_english_residue,
+    load_chinese_card_names,
+)
 
 
 def load_rules(ref_dir: Path) -> list[dict[str, str]]:
@@ -202,10 +207,21 @@ def run_phase_c_check(
     # Forbidden-pattern rules read the text without its preserved spans (code,
     # and links that occur in the source): the format rules keep those verbatim,
     # so a Markdown link's parentheses are the source's, not the translation's.
+    # Everything removed below is blanked at full length, so a match still
+    # points into the text.
     source_text = None
     if source_path and source_path.exists():
         source_text = source_path.read_text(encoding="utf-8")
-    surface = _unprotected_text(text, source_text)
+    surface = _unprotected_text(text, source_text, same_length=True)
+    # The characters of an official card name belong to the name, not to the
+    # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
+    # meaning "provision", and the rule above blocked the very names it exists
+    # to protect. Blank every official Chinese card name the text uses before
+    # the forbidden-pattern rules read it.
+    if direction == "encn":
+        for name in sorted(load_chinese_card_names(), key=len, reverse=True):
+            if len(name) >= 2 and name in surface:
+                surface = surface.replace(name, " " * len(name))
 
     for rule in rules:
         rid = rule["id"]
@@ -225,6 +241,17 @@ def run_phase_c_check(
 
         if check_type == "regex_forbidden":
             matches = check_regex_forbidden(surface, pattern)
+            if rid == "encn-08":
+                # Parentheses the translator wrote around a kept link or address
+                # show up blank, because the span is blanked above: quote what
+                # they wrap, from the text.
+                pos, quoted = 0, []
+                for match in matches:
+                    start = surface.find(match, pos)
+                    pos = start + len(match)
+                    quoted.append(text[start:start + len(match)]
+                                  if start >= 0 and not match.strip("() ") else match)
+                matches = quoted
             for match in matches:
                 issue = message.replace("{match}", match)
                 automated_issues.append(f"[{rid}] {issue}")

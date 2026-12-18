@@ -241,8 +241,9 @@ The pack's **Term Lock Table** lists the terms `prepare` found in this article, 
 `python scripts/lookup.py "<word>" --plain` answers anything else. The reference
 tables under `references/` are what `prepare` reads; you do not need to open them.
 
-Two sayings no reference table carries, so the lock table never has them and
-`finish` does not check them:
+Two sayings the lock table misses, so `finish` does not check them: `disloyal`
+is in no reference table, and `inspire` is in `keywords_map.md` only as
+`inspired`. Use these renderings:
 
 | English | Chinese |
 |---------|---------|

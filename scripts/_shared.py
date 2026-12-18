@@ -185,8 +185,11 @@ COMMON_WORD_FRAMES: tuple[str, ...] = (
     "in order to", "in order for", "in order that",
     "gold mine", "gold mines",
 )
+# Any whitespace between the words, a line break included: hard-wrapped text
+# writes "in order\nto". The replacement keeps the length, see the scan.
 _COMMON_WORD_FRAMES_RE = re.compile(
-    "|".join(re.escape(p) for p in sorted(COMMON_WORD_FRAMES, key=len, reverse=True)))
+    "|".join(r"\s+".join(re.escape(w) for w in phrase.split())
+            for phrase in sorted(COMMON_WORD_FRAMES, key=len, reverse=True)))
 
 # Full skip words used by learn.py for false-positive filtering.
 # Kept intentionally small and focused on words that are genuinely not Gwent terms.
@@ -1144,13 +1147,26 @@ class TermAuthority:
 
         text = path.read_text(encoding="utf-8")
         rows = parse_markdown_table(text, min_columns=2)
+        # First words of the multi-word card names ("fruits" of "Fruits of
+        # Ysgith"); the card names are loaded before this table.
+        card_starts = {key.split(" ", 1)[0] for key, entry in self._entries.items()
+                       if " " in key and entry.get("type") == "card"}
 
         for row in rows:
             cn = row.get("chinese", "").strip()
             en = row.get("english", "").strip()
             if not cn or not en or cn.lower() == "chinese":
                 continue
+            en_lower = en.lower()
+            new_entry = en_lower not in self._entries
             self._register(en, cn, "reverse_terminology_map.md", "terminology")
+            # A bare word that also opens a card name is not scanned in English
+            # prose. CN->EN needs it as the accepted English of a nickname
+            # (蛆妈 -> Fruits); EN->CN would then lock "reap the fruits of your
+            # labor" to a deck nickname and teach "fruits of ysgith" as one.
+            # The card is still locked through its full name.
+            if new_entry and " " not in en_lower and en_lower in card_starts:
+                self._game_terms.pop(en_lower, None)
 
     def _load_competitive_terms(self) -> None:
         path = self.ref_dir / "competitive_terms.md"
@@ -1671,15 +1687,22 @@ class TermAuthority:
         for abbrev in extract_abbreviations(text):
             candidates.add(abbrev.strip())
 
-        # ...and only its single words get locked. Try every window of the run;
-        # a window counts only when it is a known name, so nothing extra
-        # reaches the variant matching below.
+        # The phrase extractor takes each run of capitalized words greedily from
+        # its first word ("Because Brokilon Sentinel" -> "Because Brokilon"), so
+        # a card name at another offset of the run is never tried and only its
+        # single words get locked. Try every window of the run. Only a window
+        # that is a card name counts: a card's official Chinese is settled,
+        # while a deck nickname ("Cache Scenario") is community wording that is
+        # not worth enforcing more often than before. A window that resolves to
+        # nothing adds no candidate, so nothing extra reaches the variant
+        # matching below.
         for run in _CAP_RUN_RE.findall(text):
             words = run.split()
             for size in range(2, min(len(words), 5) + 1):
                 for start in range(0, len(words) - size + 1):
                     window = " ".join(words[start:start + size])
-                    if self.resolve(window):
+                    hit = self.resolve(window)
+                    if hit and hit.get("type") == "card":
                         candidates.add(window)
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
