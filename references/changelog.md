@@ -31,7 +31,10 @@
     - `keywords_map.md`：armor 由「破甲」改为「护甲」。官方双语卡库 1381 张卡逐张对照，英文效果含
       Armor 的 65 张中文全部是「护甲」；中文含「破甲」的 9 张英文都是 Exposed
     - `reverse_terminology_map.md`：互口岛 / 下雨岛 / 蛆妈 的英文由内部键名（armor abuse SK、
-      rain deck (SK)、Fruits (MO)）改为 Armor abuse / Rain deck / Fruits；别名照旧生效
+      rain deck (SK)、Fruits (MO)）改为 Armor abuse / Rain deck / Fruits；别名照旧生效。
+      这张表两个方向都读：英→中正文里小写的 armor abuse、rain deck 现在也会被锁成「互口岛」
+      「下雨岛」（此前只锁成单词 armor、rain）。`SKILL.md` 里「词表里没有」的小表随之从四行
+      减到两行（disloyal、inspire）
   - 文档：correction_guide.md 补「一点」与 "N for N" 两个例外
 - **测试**：test_rebuild 44 → 48（_t_single_char_official_cn、_t_name_inside_capitalized_run、
   _t_official_keyword_data、_t_style_rules_spare_correct_text），4 个新用例在提速第一批的代码上

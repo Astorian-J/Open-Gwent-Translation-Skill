@@ -1123,8 +1123,15 @@ def _t_official_keyword_data() -> tuple[str, str]:
             return ("FAIL", f"cnen: natural English blocked for {source!r}: {_gate(source, translation, 'cnen')}")
         if alias and _gate(source, alias, "cnen"):
             return ("FAIL", f"cnen: the registered alias stopped passing for {source!r}")
+    # The other direction gains from the same rows: lowercase armor abuse / rain deck
+    # used to be locked only as their single words (armor, rain).
+    source = "The armor abuse deck and the rain deck are strong."
+    if _gate(source, "互口岛和下雨岛都很强。", "encn"):
+        return ("FAIL", f"encn: 互口岛 / 下雨岛 are blocked: {_gate(source, '互口岛和下雨岛都很强。', 'encn')}")
+    if not [v for v in _gate(source, "互口岛和雨卡组都很强。", "encn") if v.startswith("Rain deck")]:
+        return ("FAIL", "encn: rain deck is no longer locked to 下雨岛")
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
-                     "Rain deck / Fruits (aliases kept)")
+                     "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck")
 
 
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
