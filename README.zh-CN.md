@@ -10,13 +10,14 @@
 
 ## 特性
 
-- **双向 + 方向感知** —— EN→CN 用 Bilibili 玩家社区口吻（短句、主动语态）；CN→EN 译成自然英文并保留社区术语。两个方向各自独立流水线，CN→EN 不会把英文卡名误判为"未翻译残留"。
+- **双向 + 方向感知** —— EN→CN 用 Bilibili 玩家社区口吻（短句、主动语态）；CN→EN 译成自然英文并保留社区术语，也不会把译文里的英文卡名误判为"未翻译残留"。方向是每条流水线命令的必填参数（`--direction encn` / `cnen`），翻译包、术语锁和门禁都跟着它走；脚本不会从文本猜方向。
 - **1381 张卡逐字锁定** —— 每张卡的官方中英文名、类别、属性（稀有度/阵营）、效果文本从 CDPR 官方数据加载并逐字强制，卡牌信息绝不"再翻译"。卡牌数据在安装时拉取（运行 `install.sh` 或 `scripts/build_effect_reference.py --fetch`），不入库——见 NOTICE。
-- **200+ 社区卡组名** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
+- **58 个社区卡组名 + 190 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
+- **拦住没翻的译文** —— `finish` 拒收还算不上翻译的输出：中→英译文里留着中文、英→中译文仍以英文为主（按占比判断，已知漏洞见 [AGENTS.md](AGENTS.md)）、或与原文一字不差。完整门禁和精简版门禁都查。
 - **黑话/行话注入** —— 源文里的英文黑话（op、brick、tutor、mulligan、on steroids、sweet spot……）会被检测并预注入意向译法，不再翻成看不懂的东西。
 - **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。
 - **三层防御** —— 硬层逐字强制卡牌数据；软层引导修辞与风格；检测层在最后兜底捕捉残留和漏译。
-- **Agent 无关** —— 每个脚本都带 `--json` flag 和统一信封 `{success, exit_code, data, errors}`。兼容 Claude Code、OpenClaw、Hermes 或任意 agent。Python 3.10+ 标准库，零依赖。
+- **Agent 无关** —— 除三个卡牌数据构建脚本外，每个脚本都带 `--json` 和统一信封 `{success, exit_code, data, errors}`（`translate.py run` 也不带）。兼容 Claude Code、OpenClaw、Hermes 或任意 agent。Python 3.10+ 标准库，零依赖。
 
 ## 翻译前后对比
 
@@ -33,9 +34,11 @@
 |---|---|---|
 | 1. Prepare（备料） | 加载 references、锁定卡牌术语、注入官方效果 + 黑话提示、提取格式骨架 → 生成翻译包 | `translate.py prepare`（确定性） |
 | 2. 翻译 | 你（或你的 agent）按翻译包里的锁定术语表翻译 | 唯一的 LLM 步骤 |
-| 3. Finish（定稿门禁） | 硬门禁：残留 / 术语权威 / Phase C / 完整性全部复核；BLOCKED = 不可定稿 | `translate.py finish`（确定性） |
+| 3. Finish（定稿门禁） | 硬门禁：残留 / 没翻的译文 / 术语权威 / Phase C / 完整性全部复核；BLOCKED = 不可定稿 | `translate.py finish`（确定性） |
 
 `auto_pipeline.py`、`phase_c_check.py`、`term_enforcer.py`、`completeness_guard.py` 现在是 `translate.py` 的**内部步骤**——不要手动单独跑。
+
+**方向靠明说，不靠猜。** 流水线里的每条命令都带 `--direction`：`encn` 是英→中，`cnen` 是中→英。不带就按参数错误退出（退出码 2，没有 JSON 信封）。`finish` 也会拒收为另一个方向备的翻译包，所以两条命令要传同一个值。
 
 卡牌数据是**锁定而非建议**：源文里出现的卡牌名或官方效果，译文必须用官方中文形式。新社区术语需经审核缓冲区（`pending_terms.md`）才能正式采纳。缓冲区是本地用户数据，安装或更新 skill 不会重置它。
 
@@ -45,17 +48,19 @@ skill 以三个层级发布，由 `install.sh` 一起安装。
 
 对于**短聊天内容**——群消息、Discord / QQ / Kook 评论、单句翻译——完整流水线就太重了。**精简版** skill（`gwent-translation-lite`）用聊天级形态跑同一条流水线：**两条命令夹一次翻译**。
 
-1. **`prepare --lite`** —— 存源文并生成聊天级 pack（术语锁表 + 歧义/俚语引导，文章级章节全部裁掉）；锁表直接打印在命令输出里。
+1. **`prepare --lite`** —— 存源文并生成聊天级 pack（术语锁表 + 歧义/俚语引导，文章级章节全部裁掉）。[`lite/SKILL.md`](lite/SKILL.md) 里的一条命令存源文、跑 prepare，并把翻译包（含锁表）直接打印到终端。
 2. **翻译** —— 同样的 Bilibili 玩家 / 原生玩家口吻，官方卡牌和术语译法。
-3. **`finish --lite`** —— 存译文并跑门禁：只核对术语 / 残留 / 译名权威，每条违规都带官方译法。
+3. **`finish --lite`** —— 存译文并跑门禁：只核对术语 / 残留 / 没翻的译文 / 译名权威。术语类违规带官方译法；`untranslated` 违规的意思是：重新翻译。
 
-源文明显没有专有名词（如 "gg wp"）时可跳过 prepare，直接 `finish --lite`。精简版复用主 skill 的 `scripts/` 和 `references/`（零数据重复），因此在 Claude Code、opencode 等任意 agent 上都能用。
+源文明显没有专有名词（如 "gg wp"）时可跳过 prepare，直接 `finish --lite`。两条命令和完整流水线一样必须带 `--direction`。精简版复用主 skill 的 `scripts/` 和 `references/`（零数据重复），因此在 Claude Code、opencode 等任意 agent 上都能用。
 
 | 内容 | Skill |
 |---------|-------|
 | 长文章（meta 报告、BC 提案、卡牌分析） | `gwent-translation-pro`（完整流水线） |
 | 聊天消息、评论、单句 | `gwent-translation-lite`（聊天级门禁） |
-| 直播聊天抢速度，单轮回复含轮内自查，无机器门禁 | `gwent-translation-flash`（表优先，命中硬触发必查全库） |
+| 直播聊天抢速度，单轮回复含轮内自查，无机器门禁 | `gwent-translation-flash`（方向看你的要求或句子的行文，回复只用目标语言；表优先，命中硬触发必查全库） |
+
+**极速版**没有自己的门禁：模型按规则翻译，并在同一轮里自查草稿。方向以你的要求为准（"翻成英文"）；没说时看句子的行文语言，不看卡名。回复只用目标语言，哪怕你是用中文下的指令。速查表里没有的卡名、卡组名、术语、黑话，先查全库（`lookup.py`）再用：中→英时查（源文里本来就是英文写法的名字照抄），英→中命中硬触发才查。这道自查靠模型自觉，不是机器门禁：译文要紧时用精简版或完整版。
 
 三个层级由 `install.sh` 一起安装。精简版 agent 接口：[`lite/AGENTS.md`](lite/AGENTS.md)。
 
@@ -81,9 +86,30 @@ bash install.sh
 
 需要 Python 3.10+。无第三方依赖。
 
+## 更新已安装的副本
+
+只 `git pull` 不够：它只更新**完整版（pro）**。精简版和极速版是 `lite/*.md`、`flash/*.md` 的实体拷贝，而极速版的规则依赖当前的 `lookup.py`，所以必须先更新 pro。
+
+最省事的做法是重跑 `install.sh`（和上面同一条命令）：它会快进已有的 pro 克隆、重建卡牌数据、刷新 lite / flash 拷贝。你的 `pending_terms.md` 审核缓冲区会保留。重跑前先看下面关于备份的说明。
+
+手动更新：
+
+```bash
+cd ~/.claude/skills/gwent-translation-pro     # 或你当时用的 INSTALL_DIR
+git pull --ff-only                            # 1. 先更新 pro：脚本、文档、lookup.py
+mkdir -p ../gwent-translation-lite ../gwent-translation-flash
+cp lite/*.md ../gwent-translation-lite/       # 2. 再更新 lite
+cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
+```
+
+这几步不重建卡牌数据。游戏出新补丁加了卡之后，重跑 `install.sh`，或者跑 `python3 scripts/build_card_names_reference.py` 和 `python3 scripts/build_effect_reference.py`（它们读本地卡牌库；要改从 api.gwent.one 下载就加 `--fetch`）。
+
+快进失败时（或者目录不是 git 克隆时），`install.sh` 会删掉 pro 目录、从 GitHub 重新克隆，只带走 `pending_terms.md` 和 `pending_terms.auto.md`；有其他本地改动的话先备份。备份放在 skills 目录之外，或者至少别用 `gwent-translation-` 开头的名字：每次运行 `install.sh` 都会删掉同级目录里以它开头、又不属于这三个档位的目录。
+
 ## 用法
 
 ```bash
+# 方向是必填参数：encn = 英→中，cnen = 中→英
 # 1. Prepare — 生成翻译包（锁定术语、官方效果、风格规则）
 python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
 
@@ -91,9 +117,12 @@ python scripts/translate.py prepare source.md --date 2026-07 --type general --di
 
 # 3. Finish — 硬门禁；不 PASS 就不算定稿
 python scripts/translate.py finish translated.txt --source source.md --direction encn
+
+# 已有译文重新过门禁：prepare + finish 一次跑完
+python scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
-任意命令加 `--json` 获取机器可读输出。完整 agent 接口见 [AGENTS.md](AGENTS.md)。
+中→英时两条命令都传 `--direction cnen`。不带 `--direction` 的命令以退出码 2 结束，不输出 JSON 信封。`prepare` 或 `finish` 加 `--json` 获取机器可读输出（`run` 没有 `--json`）。完整 agent 接口见 [AGENTS.md](AGENTS.md)。
 
 ## 文件结构
 
@@ -112,7 +141,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # 关键词翻译
 │   ├── category_map.md          # 卡牌类别（遗物、构造体……）
 │   ├── card_attributes_map.md   # 稀有度 + 阵营名/缩写
-│   ├── competitive_terms.md     # 200+ 卡组名 + 社区黑话
+│   ├── competitive_terms.md     # 58 个卡组名 + 190 条比赛术语/黑话
 │   ├── slang_map.md             # 黑话/行话提示（op、brick、tutor……）
 │   ├── effect_text.json         # 官方效果文本（构建期生成，由 build_effect_reference.py 拉取；见 NOTICE）
 │   ├── cn_fuzzy_fixes.md        # 中文错字/缩写修正
@@ -131,7 +160,7 @@ gwent-translation-pro/
 ├── scripts/                 # 18 个脚本 + 共享核心
 │   ├── translate.py             # 主入口：prepare→翻译→finish 流水线
 │   ├── auto_pipeline.py         # 译前处理 + 残留扫描（translate.py 的内部步骤）
-│   ├── check_translation.py     # 残留 + 黑话 + 结构检查
+│   ├── check_translation.py     # 残留 + 没翻的译文 + 黑话 + 结构检查
 │   ├── completeness_guard.py    # 最终门禁
 │   ├── phase_c_check.py         # 自检
 │   ├── term_enforcer.py         # 卡牌数据校验
@@ -173,9 +202,9 @@ gwent-translation-pro/
 
 ## Claude Code 用户
 
-安装到 `~/.claude/skills/gwent-translation-pro/` 并重启 Claude Code。触发方式：`/gwent-translation-pro`、"翻译这篇昆特牌文章"、"昆特翻译"。
+安装到 `~/.claude/skills/gwent-translation-pro/` 并重启 Claude Code。触发方式：`/gwent-translation-pro`、"昆特牌翻译"、"Gwent translation"、"meta report translation"、"平衡委员会"。已安装的副本怎么更新，见[更新已安装的副本](#更新已安装的副本)。
 
-`install.sh` 会**一起安装三个层级**：主 skill（`gwent-translation-pro`）、`gwent-translation-lite` 和 `gwent-translation-flash`。精简版在聊天/短内容翻译时触发——比如"翻一下这句"；极速版在直播聊天抢速度时触发——比如"昆特秒翻"。
+`install.sh` 会**一起安装三个层级**：主 skill（`gwent-translation-pro`）、`gwent-translation-lite` 和 `gwent-translation-flash`。精简版在聊天/短内容翻译时触发——比如"昆特聊天翻译"、"Gwent chat translation"（"翻一下这句"这类说法）；极速版在直播聊天抢速度时触发——比如"昆特秒翻"、"gwent flash translate"。
 
 ## 贡献
 

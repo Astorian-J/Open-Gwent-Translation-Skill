@@ -10,13 +10,14 @@ Machine translation of Gwent content breaks in predictable ways: official card n
 
 ## Features
 
-- **Bidirectional & direction-aware** — EN→CN with a Bilibili-player community tone (short punchy sentences, active voice); CN→EN into natural English that keeps community terms. Each direction has its own pipeline, so CN→EN won't false-flag English card names as untranslated residue.
+- **Bidirectional & direction-aware** — EN→CN with a Bilibili-player community tone (short punchy sentences, active voice); CN→EN into natural English that keeps community terms and never flags the English card names in its own output as residue. The direction is a required argument of every pipeline command (`--direction encn` / `cnen`) and drives the pack, the term lock and the gate; it is never inferred from the text.
 - **1381 cards, locked verbatim** — Every card's official EN/CN name, category, attributes (rarity / faction), and ability text is loaded from CDPR's official data and enforced verbatim. Card info is never re-translated freely. Card data is fetched at install time (run `install.sh` or `scripts/build_effect_reference.py --fetch`); it is not committed to the repo — see NOTICE.
-- **200+ community deck names** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
+- **58 community deck names + 190 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
+- **Untranslated output is blocked** — `finish` refuses an output that is not a translation: Chinese left in a CN→EN result, an EN→CN result that is still mostly English (judged by proportion — see the known gaps in [AGENTS.md](AGENTS.md)), or a verbatim copy of the source. The full and the lite gate both enforce it.
 - **Slang & jargon injection** — English slang (op, brick, tutor, mulligan, on steroids, sweet spot...) is detected in the source and pre-injected with the intended translation, so it stops coming out as gibberish.
 - **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud".
 - **Three-layer defense** — Hard layer enforces card data verbatim; soft layer guides rhetoric and style; detection layer catches residue and missed terms at the end.
-- **Agent-agnostic** — Every script has a `--json` flag with a unified envelope `{success, exit_code, data, errors}`. Works with Claude Code, OpenClaw, Hermes, or any agent. Python 3.10+ stdlib only, zero dependencies, and runs on macOS, Linux, and Windows.
+- **Agent-agnostic** — `--json` on every script but the three card-data build scripts, with a unified envelope `{success, exit_code, data, errors}` (`translate.py run` takes none either). Works with Claude Code, OpenClaw, Hermes, or any agent. Python 3.10+ stdlib only, zero dependencies, and runs on macOS, Linux, and Windows.
 
 ## Before / After
 
@@ -33,9 +34,11 @@ A two-command deterministic pipeline — `translate.py` — wraps every automate
 |---|---|---|
 | 1. Prepare | Loads references, locks card terms, injects official effects + slang hints → writes a translation pack | `translate.py prepare` (deterministic) |
 | 2. Translate | You or your agent translate, guided by the pack's locked term table | The only LLM step |
-| 3. Finish | Hard gate: residue / term-authority / Phase C / completeness all re-verified; BLOCKED = do not finalize | `translate.py finish` (deterministic) |
+| 3. Finish | Hard gate: residue / untranslated output / term-authority / Phase C / completeness all re-verified; BLOCKED = do not finalize | `translate.py finish` (deterministic) |
 
 `auto_pipeline.py`, `phase_c_check.py`, `term_enforcer.py`, and `completeness_guard.py` are now **internal steps** of `translate.py` — do not run them manually.
+
+**The direction is stated, never inferred.** Every command in the pipeline takes `--direction` — `encn` for EN→CN, `cnen` for CN→EN. Without it a command stops with exit code 2 (an argument error: no JSON envelope). `finish` also refuses a pack that was prepared for another direction, so pass the same value to both.
 
 Card data is **locked, not suggested**: if a card name or official effect appears in the source, the translation must use the official Chinese form. New community terms go through a review buffer (`pending_terms.md`) before permanent adoption. The buffer is local user data: installing or updating the skill never resets it.
 
@@ -45,17 +48,19 @@ The skill ships as three tiers, all installed together by `install.sh`.
 
 For **short chat content** — group messages, Discord / QQ / Kook comments, single sentences — the full pipeline is overkill. The **lite** skill (`gwent-translation-lite`) runs the same pipeline in a chat-length form: **two commands around one translation pass**.
 
-1. **`prepare --lite`** — save the source and build the chat-length pack (term locks plus ambiguity and slang guidance; article-grade sections dropped). The lock table prints straight to the command output.
+1. **`prepare --lite`** — save the source and build the chat-length pack (term locks plus ambiguity and slang guidance; article-grade sections dropped). The one-liner in [`lite/SKILL.md`](lite/SKILL.md) saves the source, runs it and prints the pack (lock table included) straight to the terminal.
 2. **Translate** — same Bilibili-player / native-player tone, official card and term renderings.
-3. **`finish --lite`** — save the translation and gate it: terminology / residue / term-authority checks only, and every violation carries the official rendering to apply.
+3. **`finish --lite`** — save the translation and gate it: terminology / residue / untranslated output / term-authority checks only. Term violations carry the official rendering to apply; an `untranslated` violation means: re-translate.
 
-A source with no suspected proper nouns ("gg wp") can skip prepare and go straight to `finish --lite`. Lite reuses the main skill's `scripts/` and `references/` (zero data duplication), so it works across Claude Code, opencode, and other agents.
+A source with no suspected proper nouns ("gg wp") can skip prepare and go straight to `finish --lite`. Both commands take the same required `--direction` as the full pipeline. Lite reuses the main skill's `scripts/` and `references/` (zero data duplication), so it works across Claude Code, opencode, and other agents.
 
 | Content | Skill |
 |---------|-------|
 | Long articles (meta reports, BC proposals, card analysis) | `gwent-translation-pro` (full pipeline) |
 | Chat messages, comments, single sentences | `gwent-translation-lite` (chat-length gate) |
-| Live chat at full speed — single pass, in-turn self-check, no machine gate | `gwent-translation-flash` (table first; hard triggers force full-corpus lookup) |
+| Live chat at full speed — single pass, in-turn self-check, no machine gate | `gwent-translation-flash` (direction from your request or the prose language, reply in the target language only; table first, hard triggers force full-corpus lookup) |
+
+**flash** has no gate of its own: the model applies the rules and checks its own draft in the same turn. It takes the direction from what you ask for ("翻成英文") or, if you don't say, from the language the sentences are written in — never from the card names — and replies only in the target language, even when you wrote in Chinese. Off-table card names, deck names, terms and slang are looked up in the full corpus (`lookup.py`) before use: in CN→EN (names already written in English in the source are copied as is), and in EN→CN whenever they hit a hard trigger. That self-check is the model's own discipline, not a machine gate: when a translation matters, use lite or pro.
 
 All three tiers install together via `install.sh`. Lite agent interface: [`lite/AGENTS.md`](lite/AGENTS.md).
 
@@ -81,9 +86,30 @@ bash install.sh
 
 Requires Python 3.10+. No third-party dependencies.
 
+## Updating
+
+`git pull` alone is not enough: it updates **pro** only. Lite and flash are plain copies of `lite/*.md` and `flash/*.md`, and the flash rules rely on the current `lookup.py`, so pro has to be updated first.
+
+The simplest way is to re-run `install.sh` (the same command as above): it fast-forwards the existing pro clone, rebuilds the card data and refreshes the lite / flash copies. Your `pending_terms.md` review buffer is kept. Read the note on backups below before re-running it.
+
+To update by hand:
+
+```bash
+cd ~/.claude/skills/gwent-translation-pro     # or the INSTALL_DIR you used
+git pull --ff-only                            # 1. pro first: scripts, docs, lookup.py
+mkdir -p ../gwent-translation-lite ../gwent-translation-flash
+cp lite/*.md ../gwent-translation-lite/       # 2. lite
+cp flash/*.md ../gwent-translation-flash/     # 3. flash
+```
+
+These steps do not rebuild the card data. After a game patch adds cards, re-run `install.sh`, or run `python3 scripts/build_card_names_reference.py` and `python3 scripts/build_effect_reference.py` (they read the local card database; add `--fetch` to download from api.gwent.one instead).
+
+If the fast-forward fails — or the directory is not a git clone — `install.sh` deletes the pro directory and clones again from GitHub. Only `pending_terms.md` and `pending_terms.auto.md` are carried over, so back up any other local change first. Keep that backup outside the skills directory, or at least not under a name starting with `gwent-translation-`: every `install.sh` run deletes sibling directories with that prefix that are not one of the three tiers.
+
 ## Usage
 
 ```bash
+# The direction is required: encn = EN→CN, cnen = CN→EN.
 # 1. Prepare — build the translation pack (locked terms, official effects, style rules)
 python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
 
@@ -91,9 +117,12 @@ python scripts/translate.py prepare source.md --date 2026-07 --type general --di
 
 # 3. Finish — hard gate; the translation is NOT final until this PASSes
 python scripts/translate.py finish translated.txt --source source.md --direction encn
+
+# Re-gating an existing translation: prepare + finish in one go
+python scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
-Add `--json` to any command for machine-readable output. Full agent interface: [AGENTS.md](AGENTS.md).
+For CN→EN pass `--direction cnen` to both commands. A command without `--direction` stops with exit code 2 and prints no JSON envelope. Add `--json` to `prepare` or `finish` for machine-readable output (`run` has no `--json`). Full agent interface: [AGENTS.md](AGENTS.md).
 
 ## File Structure
 
@@ -112,7 +141,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 200+ deck names + community slang
+│   ├── competitive_terms.md     # 58 deck names + 190 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched by build_effect_reference.py; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -131,7 +160,7 @@ gwent-translation-pro/
 ├── scripts/                 # 18 scripts + shared core
 │   ├── translate.py             # Main entry: prepare→translate→finish pipeline
 │   ├── auto_pipeline.py         # Pre-processing + residue scan (internal to translate.py)
-│   ├── check_translation.py     # Residue + slang + structure checks
+│   ├── check_translation.py     # Residue + untranslated output + slang + structure checks
 │   ├── completeness_guard.py    # Final gate
 │   ├── phase_c_check.py         # Self-check
 │   ├── term_enforcer.py         # Card data verification
@@ -173,7 +202,7 @@ A small sample — the full set lives in `references/`.
 
 ## Claude Code Users
 
-Install to `~/.claude/skills/gwent-translation-pro/` and restart Claude Code. The `install.sh` script installs **all three tiers together**: the main skill (`gwent-translation-pro`), `gwent-translation-lite`, and `gwent-translation-flash`. Triggers: `/gwent-translation-pro`, "translate Gwent article", "Gwent translation"; for lite — "翻一下这句" / chat translation triggers; for flash — "昆特秒翻" / fastest-chat triggers.
+Install to `~/.claude/skills/gwent-translation-pro/` and restart Claude Code. The `install.sh` script installs **all three tiers together**: the main skill (`gwent-translation-pro`), `gwent-translation-lite`, and `gwent-translation-flash`. Triggers: `/gwent-translation-pro`, "Gwent translation", "昆特牌翻译", "meta report translation", "平衡委员会"; for lite — "昆特聊天翻译", "Gwent chat translation" (requests such as "翻一下这句"); for flash — "昆特秒翻", "gwent flash translate". To update an installed copy, see [Updating](#updating).
 
 ## Contributing
 

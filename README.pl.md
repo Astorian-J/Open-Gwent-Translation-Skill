@@ -12,13 +12,14 @@ Tłumaczenie maszynowe treści o Gwincie zawodzi w przewidywalny sposób: oficja
 
 ## Możliwości
 
-- **Dwukierunkowe i świadome kierunku** — EN→CN z tonem społeczności graczy Bilibili (krótkie, dosadne zdania, strona czynna); CN→EN w naturalny angielski zachowujący terminy społeczności. Każdy kierunek ma własny potok, więc CN→EN nie oflaguje angielskich nazw kart jako nieprzetłumaczonych resztek.
+- **Dwukierunkowe i świadome kierunku** — EN→CN z tonem społeczności graczy Bilibili (krótkie, dosadne zdania, strona czynna); CN→EN w naturalny angielski zachowujący terminy społeczności i nie oflagujący angielskich nazw kart we własnym wyniku jako resztek. Kierunek to wymagany argument każdej komendy potoku (`--direction encn` / `cnen`); od niego zależą pakiet tłumaczenia, blokada terminów i bramka. Skrypty nie zgadują kierunku po tekście.
 - **1381 kart zablokowanych dosłownie** — Oficjalna nazwa EN/CN każdej karty, kategoria, atrybuty (rzadkość / frakcja) i tekst zdolności są ładowane z oficjalnych danych CDPR i egzekwowane dosłownie. Dane kart nigdy nie są ponownie tłumaczone. Dane kart są pobierane w czasie instalacji (uruchom `install.sh` lub `scripts/build_effect_reference.py --fetch`); nie są commitowane do repozytorium — patrz NOTICE.
-- **200+ nazw talii społeczności** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
+- **58 nazw talii społeczności + 190 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
+- **Nieprzetłumaczone wyniki są blokowane** — `finish` odrzuca wynik, który nie jest tłumaczeniem: chiński tekst zostawiony w tłumaczeniu CN→EN, wynik EN→CN, który w większości pozostaje angielski (oceniane proporcjonalnie; znane luki patrz [AGENTS.md](AGENTS.md)), albo dosłowna kopia źródła. Sprawdzają to pełna bramka i bramka lite.
 - **Wstrzykiwanie slangu i żargonu** — Angielski slang (op, brick, tutor, mulligan, on steroids, sweet spot...) jest wykrywany w źródle i wstępnie wstrzykiwany z docelowym tłumaczeniem, więc przestaje być bełkotem.
 - **Zachowanie retoryki i tonu** — Metafory, hiperbola i sarkazm są tłumaczone przez *intencję*, nie słowo w słowo. "Loud design" nie stanie się "zbyt głośnym".
 - **Trójwarstwowa obrona** — Warstwa twarda egzekwuje dane kart dosłownie; warstwa miękka prowadzi retorykę i styl; warstwa detekcji wyłapuje resztki i pominięte terminy na końcu.
-- **Niezależne od agenta** — Każdy skrypt ma flagę `--json` z ujednoliconą kopertą `{success, exit_code, data, errors}`. Działa z Claude Code, OpenClaw, Hermes lub dowolnym agentem. Tylko biblioteka standardowa Python 3.10+, zero zależności.
+- **Niezależne od agenta** — Każdy skrypt poza trzema skryptami budowania danych kart ma flagę `--json` z ujednoliconą kopertą `{success, exit_code, data, errors}` (`translate.py run` też jej nie ma). Działa z Claude Code, OpenClaw, Hermes lub dowolnym agentem. Tylko biblioteka standardowa Python 3.10+, zero zależności.
 
 ## Przed / Po
 
@@ -37,9 +38,11 @@ Deterministyczny potok dwuetapowy — `translate.py` — otacza każdy zautomaty
 |---|---|---|
 | 1. Prepare | Ładuje referencje, blokuje terminy kart, wstrzykuje oficjalne efekty + podpowiedzi slangu, wyodrębnia szkielet formatu → tworzy pakiet tłumaczenia | `translate.py prepare` (deterministyczne) |
 | 2. Tłumaczenie | Ty lub Twój agent tłumaczycie, prowadzeni tabelą terminów z pakietu | Jedyny krok LLM |
-| 3. Finish | Twarda bramka: resztki / autorytet terminów / Phase C / kompletność ponownie weryfikowane; BLOCKED = nie finalizuj | `translate.py finish` (deterministyczne) |
+| 3. Finish | Twarda bramka: resztki / nieprzetłumaczony wynik / autorytet terminów / Phase C / kompletność ponownie weryfikowane; BLOCKED = nie finalizuj | `translate.py finish` (deterministyczne) |
 
 `auto_pipeline.py`, `phase_c_check.py`, `term_enforcer.py` i `completeness_guard.py` są teraz **wewnętrznymi krokami** `translate.py` — nie uruchamiaj ich ręcznie.
+
+**Kierunek jest podawany jawnie, nie zgadywany.** Każda komenda potoku przyjmuje `--direction`: `encn` dla EN→CN, `cnen` dla CN→EN. Bez niej komenda kończy się kodem 2 (błąd argumentów, bez koperty JSON). `finish` odrzuca też pakiet przygotowany dla innego kierunku — przekazuj tę samą wartość obu komendom.
 
 Dane kart są **zablokowane, nie sugerowane**: jeśli nazwa karty lub oficjalny efekt pojawia się w źródle, tłumaczenie musi użyć oficjalnej formy chińskiej. Nowe terminy społeczności przechodzą przez bufor weryfikacji (`pending_terms.md`) przed trwałym przyjęciem. Bufor to lokalne dane użytkownika: instalacja lub aktualizacja skillu nigdy go nie resetuje.
 
@@ -49,17 +52,19 @@ Umiejętność jest dostarczana w trzech poziomach, instalowanych razem przez `i
 
 W przypadku **krótkich treści czatu** — wiadomości grupowych, komentarzy na Discord / QQ / Kook, pojedynczych zdań — pełny potok to przesada. Umiejętność **lite** (`gwent-translation-lite`) uruchamia ten sam potok w wersji czatowej: **dwa polecenia wokół jednego przebiegu tłumaczenia**.
 
-1. **`prepare --lite`** — zapisuje źródło i buduje pakiet wersji czatowej (blokady terminów oraz wskazówki dotyczące niejednoznaczności i slangu; sekcje artykułowe usunięte). Tabela blokad trafia bezpośrednio do wyniku polecenia.
+1. **`prepare --lite`** — zapisuje źródło i buduje pakiet wersji czatowej (blokady terminów oraz wskazówki dotyczące niejednoznaczności i slangu; sekcje artykułowe usunięte). Jednowierszowa komenda w [`lite/SKILL.md`](lite/SKILL.md) zapisuje źródło, uruchamia prepare i wypisuje pakiet (razem z tabelą blokad) bezpośrednio w terminalu.
 2. **Tłumaczenie** — ten sam ton graczy Bilibili / native-player, oficjalne renderowanie kart i terminów.
-3. **`finish --lite`** — zapisuje tłumaczenie i uruchamia bramkę: tylko terminy / pozostałości / autorytet terminów, a każde naruszenie zawiera oficjalny renderring.
+3. **`finish --lite`** — zapisuje tłumaczenie i uruchamia bramkę: tylko terminy / pozostałości / nieprzetłumaczony wynik / autorytet terminów. Naruszenia terminologiczne zawierają oficjalny rendering; naruszenie `untranslated` oznacza: przetłumacz od nowa.
 
-Źródło bez podejrzanych nazw własnych ("gg wp") może pominąć prepare i przejść od razu do `finish --lite`. Lite ponownie wykorzystuje `scripts/` i `references/` głównej umiejętności (zero duplikacji danych), więc działa w Claude Code, opencode i innych agentach.
+Źródło bez podejrzanych nazw własnych ("gg wp") może pominąć prepare i przejść od razu do `finish --lite`. Obie komendy, tak jak pełny potok, wymagają `--direction`. Lite ponownie wykorzystuje `scripts/` i `references/` głównej umiejętności (zero duplikacji danych), więc działa w Claude Code, opencode i innych agentach.
 
 | Treść | Umiejętność |
 |---------|-------|
 | Długie artykuły (raporty meta, propozycje BC, analizy kart) | `gwent-translation-pro` (pełny potok) |
 | Wiadomości czatu, komentarze, pojedyncze zdania | `gwent-translation-lite` (bramka czatowa) |
-| Czat na żywo, pełna prędkość — jedno przejście, samokontrola w turze, bez bramki maszynowej | `gwent-translation-flash` (najpierw tabela; twarde reguły wymuszają lookup pełnego korpusu) |
+| Czat na żywo, pełna prędkość — jedno przejście, samokontrola w turze, bez bramki maszynowej | `gwent-translation-flash` (kierunek z prośby użytkownika lub z języka zdań; odpowiedź tylko w języku docelowym; najpierw tabela; twarde wyzwalacze wymuszają lookup pełnego korpusu) |
+
+**flash** nie ma własnej bramki: model stosuje reguły i w tej samej turze sprawdza własny szkic. Kierunek bierze z prośby użytkownika ("翻成英文") albo, gdy nie została podana, z języka, w którym napisane są zdania — nigdy z nazw kart; odpowiedź jest wyłącznie w języku docelowym, nawet jeśli pisano po chińsku. Nazwy kart, nazwy talii, terminy i slang spoza tabeli są przed użyciem sprawdzane w pełnym korpusie (`lookup.py`): w CN→EN (nazwy już zapisane po angielsku w źródle są kopiowane bez zmian), w EN→CN — po trafieniu w twardy wyzwalacz. Ta samokontrola to dyscyplina modelu, nie bramka maszynowa: gdy tłumaczenie ma znaczenie, użyj lite lub pro.
 
 Wszystkie trzy poziomy instalują się razem przez `install.sh`. Interfejs agenta Lite: [`lite/AGENTS.md`](lite/AGENTS.md).
 
@@ -85,9 +90,30 @@ bash install.sh
 
 Wymaga Python 3.10+. Brak zewnętrznych zależności.
 
+## Aktualizacja
+
+Samego `git pull` nie wystarczy: aktualizuje tylko **pro**. Lite i flash to zwykłe kopie `lite/*.md` i `flash/*.md`, a reguły flash zależą od bieżącego `lookup.py` — dlatego pro trzeba zaktualizować jako pierwsze.
+
+Najprostszy sposób to ponowne uruchomienie `install.sh` (ta sama komenda co wyżej): robi fast-forward istniejącego klonu pro, przebudowuje dane kart i odświeża kopie lite / flash. Twój bufor weryfikacji `pending_terms.md` zostaje. Przed ponownym uruchomieniem przeczytaj poniższą uwagę o kopiach zapasowych.
+
+Ręcznie:
+
+```bash
+cd ~/.claude/skills/gwent-translation-pro     # lub użyty wcześniej INSTALL_DIR
+git pull --ff-only                            # 1. najpierw pro: skrypty, dokumentacja, lookup.py
+mkdir -p ../gwent-translation-lite ../gwent-translation-flash
+cp lite/*.md ../gwent-translation-lite/       # 2. lite
+cp flash/*.md ../gwent-translation-flash/     # 3. flash
+```
+
+Te kroki nie przebudowują danych kart. Po aktualizacji gry z nowymi kartami uruchom ponownie `install.sh` albo wykonaj `python3 scripts/build_card_names_reference.py` i `python3 scripts/build_effect_reference.py` (czytają lokalną bazę kart; dodaj `--fetch`, aby pobrać dane z api.gwent.one).
+
+Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `install.sh` usuwa katalog pro i klonuje go ponownie z GitHuba. Przenoszone są tylko `pending_terms.md` i `pending_terms.auto.md` — inne lokalne zmiany wcześniej skopiuj w bezpieczne miejsce. Trzymaj tę kopię poza katalogiem skills albo przynajmniej nie pod nazwą zaczynającą się od `gwent-translation-`: przy każdym uruchomieniu `install.sh` usuwane są sąsiednie katalogi z tym prefiksem, które nie są jednym z trzech poziomów.
+
 ## Użycie
 
 ```bash
+# Kierunek jest wymagany: encn = EN→CN, cnen = CN→EN.
 # 1. Prepare — zbuduj pakiet tłumaczenia (zablokowane terminy, oficjalne efekty, reguły stylu)
 python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
 
@@ -95,9 +121,12 @@ python scripts/translate.py prepare source.md --date 2026-07 --type general --di
 
 # 3. Finish — twarda bramka; tłumaczenie nie jest ostateczne, dopóki to nie przejdzie (PASS)
 python scripts/translate.py finish translated.txt --source source.md --direction encn
+
+# Ponowne sprawdzenie gotowego tłumaczenia: prepare + finish jedną komendą
+python scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
-Dodaj `--json` do dowolnej komendy, aby uzyskać wyjście czytelne maszynowo. Pełny interfejs agenta: [AGENTS.md](AGENTS.md).
+Dla CN→EN przekaż `--direction cnen` obu komendom. Komenda bez `--direction` kończy się kodem 2 i nie wypisuje koperty JSON. Dodaj `--json` do `prepare` lub `finish`, aby uzyskać wyjście czytelne maszynowo (`run` nie ma `--json`). Pełny interfejs agenta: [AGENTS.md](AGENTS.md).
 
 ## Struktura plików
 
@@ -116,7 +145,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 200+ deck names + community slang
+│   ├── competitive_terms.md     # 58 deck names + 190 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -140,7 +169,7 @@ gwent-translation-pro/
 └── scripts/                 # 18 scripts + shared core
     ├── translate.py             # Main entry: prepare→translate→finish pipeline
     ├── auto_pipeline.py         # Pre-processing + residue scan (internal to translate.py)
-    ├── check_translation.py     # Residue + slang + structure checks
+    ├── check_translation.py     # Residue + untranslated output + slang + structure checks
     ├── completeness_guard.py    # Final gate
     ├── phase_c_check.py         # Self-check
     ├── term_enforcer.py         # Card data verification
@@ -177,9 +206,9 @@ Mała próbka — pełny zestaw znajduje się w `references/`.
 
 ## Użytkownicy Claude Code
 
-Zainstaluj w `~/.claude/skills/gwent-translation-pro/` i uruchom ponownie Claude Code. Wyzwalacze: `/gwent-translation-pro`, "translate Gwent article", "Gwent translation".
+Zainstaluj w `~/.claude/skills/gwent-translation-pro/` i uruchom ponownie Claude Code. Wyzwalacze: `/gwent-translation-pro`, "Gwent translation", "昆特牌翻译", "meta report translation", "平衡委员会". Jak zaktualizować zainstalowaną kopię — patrz [Aktualizacja](#aktualizacja).
 
-Skrypt `install.sh` instaluje **jednocześnie wszystkie trzy poziomy**: umiejętność główną (`gwent-translation-pro`), `gwent-translation-lite` i `gwent-translation-flash`. Wersja lite uruchamia się przy tłumaczeniu czatu / krótkich treści ("翻一下这句" / wyzwalacze tłumaczenia czatu); wersja flash — gdy liczy się szybkość czatu na żywo ("昆特秒翻").
+Skrypt `install.sh` instaluje **jednocześnie wszystkie trzy poziomy**: umiejętność główną (`gwent-translation-pro`), `gwent-translation-lite` i `gwent-translation-flash`. Wersja lite uruchamia się przy tłumaczeniu czatu / krótkich treści ("昆特聊天翻译", "Gwent chat translation" — np. prośby w stylu "翻一下这句"); wersja flash — gdy liczy się szybkość czatu na żywo ("昆特秒翻", "gwent flash translate").
 
 ## Współtworzenie
 
