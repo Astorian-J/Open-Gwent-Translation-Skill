@@ -50,6 +50,29 @@ def _contains_cjk(target: str) -> bool:
 # dictionary for every single-word CN->EN lock target that takes an ending.
 _NO_VERBAL_ENDING: frozenset[str] = frozenset({"unit", "stat", "rat"})
 
+# Separators inside Chinese names are typed several ways: the card table itself
+# writes Vernon Roche as 弗农·罗契 and Ivar Evil-Eye as 伊瓦‧邪眼, and a
+# translator may type either for either. They are one character here.
+_NAME_SEPARATORS = str.maketrans({"\u2027": "\u00b7", "\u2022": "\u00b7", "\u30fb": "\u00b7"})
+# An English gloss in brackets inside a Chinese name — 黄金孽鬼像（GN）卡组,
+# 大奖船长 (Jackpot Yago) 卡组 — is not part of the name. A bracketed group
+# without a single Han character is dropped, together with the space a
+# translator may set around it (黄金孽鬼像 (GN) 卡组: Chinese names hold no
+# space, so the two halves are the name once the gloss is gone); brackets
+# holding Chinese are the name itself (帝国构造体（战术决策领袖）, 赤诚黑市（带剧情）).
+_NON_CJK_BRACKETS = re.compile(r"\s*[(（][^()（）\u4e00-\u9fff]*[)）]\s*")
+
+
+def cjk_name_text(text: str) -> str:
+    """``text`` as the enforcer reads Chinese names in it.
+
+    Lowercased, with the name separators and the English glosses folded away
+    (see _NAME_SEPARATORS and _NON_CJK_BRACKETS). A dropped gloss shifts what
+    follows it, so spans are computed on this text, never on the original.
+    """
+    folded = text.lower().translate(_QUOTE_NORM).translate(_NAME_SEPARATORS)
+    return _NON_CJK_BRACKETS.sub("", folded)
+
 
 def _inflected_pattern(target: str) -> str:
     """``\b``-anchored pattern for a lowercase English target that also accepts
@@ -103,15 +126,25 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
     A single-CJK-character target is a plain substring match: it can only occur
     inside other words (雨 in 下雨岛), so there is no longer name to absorb
     against.
+
+    Chinese names are read on a folded text (see cjk_name_text): an English
+    gloss in brackets inside a name does not split it, and a name is found
+    whichever separator character it is typed with.
     """
     count = 0
     text_lower = text.lower().translate(_QUOTE_NORM)
-    suppress_norm = {n.lower().translate(_QUOTE_NORM) for n in (cjk_suppress or ())}
+    # Folded lazily: most calls pass no Chinese target at all.
+    text_cjk: str | None = None
+    suppress_norm: set[str] = set()
     for target in targets:
         target = target.strip().lower().translate(_QUOTE_NORM)
         if not target:
             continue
         if _contains_cjk(target):
+            if text_cjk is None:
+                text_cjk = cjk_name_text(text)
+                suppress_norm = {cjk_name_text(n) for n in (cjk_suppress or ())}
+            target = cjk_name_text(target)
             # A one-character target (rain → 雨, dragon → 龙, Cow → 牛) has no
             # longer name to be absorbed against: it only occurs inside other
             # words (雨 in 下雨岛). Skipping it, as this used to, made such a
@@ -121,16 +154,16 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
                 if len(target) >= 2 and len(n) > len(target) and target in n
             ]
             if not longer:
-                count += len(re.findall(re.escape(target), text_lower))
+                count += len(re.findall(re.escape(target), text_cjk))
                 continue
             # Spans of every longer known name actually present in the text.
             spans: list[tuple[int, int]] = []
             for n in longer:
-                if n in text_lower:
-                    for m in re.finditer(re.escape(n), text_lower):
+                if n in text_cjk:
+                    for m in re.finditer(re.escape(n), text_cjk):
                         spans.append((m.start(), m.end()))
             spans.sort()
-            for m in re.finditer(re.escape(target), text_lower):
+            for m in re.finditer(re.escape(target), text_cjk):
                 s, e = m.start(), m.end()
                 # Covered by some longer-name span [p, q) with p <= s and q >= e.
                 # spans are sorted by start; once p > s no earlier span remains.
@@ -211,7 +244,10 @@ def _locked_phrase_disambiguates(
     base = _longest_common_substring(ambiguous_variants)
     if not base:
         return False
-    return any(base in phrase and phrase in translation for phrase in locked_phrases)
+    # ``translation`` is already folded (cjk_name_text); the phrases must be
+    # read the same way or a separator typed differently hides the phrase.
+    return any(base in phrase and cjk_name_text(phrase) in translation
+               for phrase in locked_phrases)
 
 
 def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
@@ -304,9 +340,10 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
                 found = count_occurrences(translation, candidate_ens, inflect=True) > 0
                 expected = " / ".join(candidate_ens)
             else:
+                name_text = cjk_name_text(translation)
                 variant_cns = [v["cn"] for v in variants if v.get("cn")]
-                found = any(vcn in translation for vcn in variant_cns) or \
-                    _locked_phrase_disambiguates(variant_cns, locked_cn_phrases, translation)
+                found = any(cjk_name_text(vcn) in name_text for vcn in variant_cns) or \
+                    _locked_phrase_disambiguates(variant_cns, locked_cn_phrases, name_text)
                 expected = " / ".join(variant_cns)
             if found:
                 passed += 1

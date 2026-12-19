@@ -339,6 +339,41 @@ def _fold_ascii(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
+def _fold_words(s: str) -> str:
+    """Lowercase, accent-folded, one space between words.
+
+    A name is one word across its apostrophes ("Avallac'h" -> avallach); the
+    possessive 's is not part of the name ("Cleaver's Muscle" -> cleaver s
+    muscle, so Cleaver is still found in it). A hyphen separates words like
+    any punctuation does ("Half-Elf Hunter" -> half elf hunter): the table's
+    name and the article's fold alike, while "Zeal-driven" leaves zeal a word
+    of its own and "Rain Renfri Beasts-style" still holds the name. Everything
+    else that is not a letter or a digit separates words, however it is
+    written (line break, NBSP, punctuation). A term folded this way can only
+    be found where it stands as whole words — never inside another word
+    (border does not hold order) and never across two ("Red Haze a lot" does
+    not hold zeal).
+    """
+    import unicodedata
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    s = re.sub(r"['’]s(?![a-z])", " s", s)
+    s = re.sub(r"['’]", "", s)
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def _find_whole(folded: str, term: str) -> list[re.Match[str]]:
+    """Occurrences of `term` in `folded`, both already folded by _fold_words."""
+    return list(re.finditer(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", folded))
+
+
+def _at_word_edges(folded: str, m: "re.Match[str]") -> bool:
+    """True where the match `m` stands as whole words in a text folded by _fold_words."""
+    before = m.start() == 0 or not folded[m.start() - 1].isalnum()
+    after = m.end() == len(folded) or not folded[m.end()].isalnum()
+    return before and after
+
+
 def _drop_subsumed(
     results: list[dict], text: str, cover_only: list[str] = (),
 ) -> list[dict]:
@@ -359,18 +394,40 @@ def _drop_subsumed(
     (see get_all_for_text). Their words are still part of one name, not free
     mentions of a card.
 
-    Matching is done on apostrophe/accent-folded, lowercased text so spans are
-    consistent between term and covering name ("Avallac'H" vs "Avallac'h").
+    Matching is done on words: the text, the term and the covering name are all
+    folded by _fold_words, so apostrophes and accents do not split a name
+    ("Avallac'H" vs "Avallac'h"), and a term is only found where it stands as
+    whole words — not inside another word (border does not hold order) and not
+    across two ("Red Haze a lot" does not hold zeal). Matching on a text with
+    every separator removed kept a subsumed term whenever such a coincidence
+    existed anywhere in the article. Two shapes complete the picture. A term
+    may stand in the text with its last word pluralized ("Crimes" for the
+    category crime), so the plural is an occurrence too. And a word that a
+    dropped apostrophe glues into a name is part of that name, not a word of
+    the text on its own: it is an occurrence only where a covering name holds
+    it. A hyphen is no glue — it separates words in the name and in the text
+    alike — so "Inspired Zeal-heavy" is a mention of zeal and "Rain Renfri
+    Beasts-style" still holds the nickname.
     """
-    folded_text = _fold_ascii(text)
+    folded_text = _fold_words(text)
     canon_spans: dict[str, list[tuple[int, int]]] = {}
-    covering_names = [r["canonical_en"] for r in results if r.get("cn") and r.get("canonical_en")]
+    # An ambiguous base ("Gigascorpion Decoction", a card that carries a clue)
+    # is a covering name too: the words inside it are part of that name.
+    covering_names = [r["canonical_en"] for r in results
+                      if r.get("canonical_en") and (r.get("cn") or r.get("type") == "ambiguous")]
     for name in covering_names + list(cover_only):
-        f = _fold_ascii(name)
-        if len(f) >= 2:
-            canon_spans.setdefault(f, []).extend(
-                (m.start(), m.end()) for m in re.finditer(re.escape(f), folded_text)
-            )
+        f = _fold_words(name)
+        # The text may carry the name with its last word pluralized: the
+        # table says "Lippy deck", the article writes "Lippy decks".
+        for form in (f, f + "s"):
+            if len(form) >= 2:
+                canon_spans.setdefault(f, []).extend(
+                    (m.start(), m.end()) for m in _find_whole(folded_text, form)
+                )
+
+    def within(span: tuple[int, int], m: "re.Match[str]") -> bool:
+        p, q = span
+        return p <= m.start() and m.end() <= q
 
     kept: list[dict] = []
     for r in results:
@@ -382,29 +439,27 @@ def _drop_subsumed(
         if not r.get("canonical_en") or (not r.get("cn") and not is_ambiguous):
             kept.append(r)
             continue
-        term_f = _fold_ascii(r["term"])
-        canon_f = _fold_ascii(r["canonical_en"])
+        # The term may be a whole name in the possessive ("Mahakam Horn's"
+        # for "Traps with Mahakam Horn's worst matchup"): the 's is not part
+        # of the name, or the entry never lies inside its covering name.
+        term_f = _fold_words(re.sub(r"['’]s\Z", "", r["term"]))
+        canon_f = _fold_words(r["canonical_en"])
         if len(term_f) < 2:
             kept.append(r)
             continue
-        occ = list(re.finditer(re.escape(term_f), folded_text))
+        # Spans of every OTHER, longer name of the text.
+        covering: list[tuple[int, int]] = []
+        for f, spans in canon_spans.items():
+            if len(f) > len(term_f) and f != canon_f:
+                covering.extend(spans)
+        covering.sort()
+        occ = _find_whole(folded_text, term_f) + _find_whole(folded_text, term_f + "s")
+        occ += [m for m in re.finditer(re.escape(term_f), folded_text)
+                if not _at_word_edges(folded_text, m) and any(within(span, m) for span in covering)]
         if not occ:
             kept.append(r)
             continue
-        # Spans of OTHER results' canonical names that strictly contain the term.
-        covering: list[tuple[int, int]] = []
-        for f, spans in canon_spans.items():
-            if len(f) > len(term_f) and f != canon_f and term_f in f:
-                covering.extend(spans)
-        covering.sort()
-        covered = 0
-        for m in occ:
-            for p, q in covering:
-                if p > m.start():
-                    break
-                if q >= m.end():
-                    covered += 1
-                    break
+        covered = sum(1 for m in occ if any(within(span, m) for span in covering))
         if covered == len(occ):
             continue  # fully subsumed by longer locked names — drop this lock
         kept.append(r)
@@ -540,7 +595,14 @@ def extract_card_names_no_colon(
     )
     for match in pattern.finditer(text):
         name = match.group(1).strip()
-        if len(name) >= min_length:
+        # A name never ends in a function word. The pattern takes each run
+        # greedily, so "I like Avallac'h: Sage a lot" yielded "Sage a": the
+        # name plus the article of the sentence. Unresolved, that fragment
+        # reached the fuzzy matcher and locked the card Yaga (sage a -> yaga).
+        # What is left may be a single word, which is not a phrase.
+        while name.rsplit(" ", 1)[-1] in FUNCTION_WORDS:
+            name = name.rsplit(" ", 1)[0]
+        if " " in name and len(name) >= min_length:
             first = name.split()[0]
             if first not in skip_words:
                 yield name
@@ -573,14 +635,39 @@ def extract_terms_from_markdown(text: str) -> Iterator[str]:
                 yield name
 
 
-# Three or more consecutive title-case words. The phrase extractor takes each
-# such run greedily from its first word ("Because Rain Renfri Beasts" ->
-# "Because Rain Renfri"; "Inspired Zeal Viraxas" -> "Inspired Zeal Viraxas"),
-# so a name that sits at another offset of the run is never tried.
-_CAP_RUN_RE = re.compile(
-    rf"[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?"
-    rf"(?:\s+[{_ACC_UPPER}][{_ACC_LOWER}]+(?:['{_ACC_ANY}]+)?){{2,}}"
-)
+# A deck nickname is a name: every word capitalized, or the common noun "deck"
+# / "decks" ("GN deck", "Lippy decks"). It is locked wherever it occurs, like a
+# card. One that spells out a list instead ("Traps with Mahakam Horn", "Fruits
+# Thrive with Dandelion Poet") describes the deck in the article's own words:
+# it is translated as the article reads and never locked. Either way the cards
+# it names are not locked on their own inside it (see _drop_subsumed).
+_DECK_NOUNS = frozenset({"deck", "decks"})
+_HYPHENS = "-\u2010\u2011\u2012\u2013\u2014"
+
+
+def is_descriptive_deck_name(name: str) -> bool:
+    """True for a deck name that describes the deck in words rather than naming it."""
+    return any(word[:1].islower() and word not in _DECK_NOUNS for word in name.split())
+
+
+def _name_pattern(name: str) -> "re.Pattern[str]":
+    """Regex matching `name` as the table spells it, wherever it sits in a text.
+
+    Words may be separated by any whitespace, a hard-wrapped line break
+    included; a hyphen may be any dash; a colon may be followed by any
+    spacing; "deck" and "decks" are one word. The case is the table's: a card
+    name written in lowercase English is the ordinary phrase, not the card.
+    """
+    words = name.split(" ")
+    parts: list[str] = []
+    for i, word in enumerate(words):
+        core = re.escape(word.rstrip(":")).replace(r"\-", f"[{_HYPHENS}]")
+        parts.append(r"decks?" if word in _DECK_NOUNS else core)
+        if word.endswith(":"):
+            parts.append(r":\s*")
+        elif i < len(words) - 1:
+            parts.append(r"\s+")
+    return re.compile(r"(?<!\w)" + "".join(parts) + r"(?!\w)")
 
 
 def extract_capitalized_phrases(
@@ -921,6 +1008,10 @@ class TermAuthority:
         # extraction time (their first-word skip filter rejects "The"), so they
         # are scanned directly in get_all_for_text. Built once per instance.
         self._skip_first_terms: list[tuple[str, str]] | None = None
+        # Lazily-built lookup of every multi-word name of the table (see
+        # lookup_names): the letters a first word starts with -> [(pattern,
+        # canonical_en)]. Built once per instance.
+        self._name_index: dict[str, list[tuple["re.Pattern[str]", str]]] | None = None
 
         self._loaded = False
         self._load_all()
@@ -1002,8 +1093,9 @@ class TermAuthority:
         # the ones that recur inside card names and deck shorthands
         # ("PF Warriors", "Eist Warriors"), so a bare lock over-flags until
         # those longer forms are themselves reliably extracted. Deck names
-        # stay excluded too: loose archetype vocabulary where forcing one
-        # exact CN would over-flag legitimately paraphrased translations.
+        # are the business of lookup_names instead: a short nickname is
+        # locked wherever it sits, a descriptive name is left to the article
+        # (user ruling, see is_descriptive_deck_name).
         if term_type in ("keyword", "terminology") or (
             term_type == "competitive" and " " in en_lower
         ):
@@ -1548,6 +1640,39 @@ class TermAuthority:
             return None
         return self._effects.get(en_name.strip().lower())
 
+    def lookup_names(self, text: str) -> Iterator[str]:
+        """Yield the ``canonical_en`` of every card and deck name of the table in `text`.
+
+        The names are looked up, not guessed: each word of the text is tried
+        as the start of a name, and the name must follow as the table spells
+        it (see _name_pattern). So a name is found wherever it sits, however
+        the sentence continues, and nothing that is not in the table can be
+        found. A name may be yielded more than once (several occurrences, or
+        an alias next to its canonical name); callers collect the results.
+        The other terms of the table (keywords, community phrases) are not
+        names: they are found by the direct scans in get_all_for_text.
+
+        Single words are not looked up: a single-word deck name ("Aristocrats")
+        is an ordinary word whenever a sentence starts with it, and the
+        single-word cards are the business of _aggressive_card_matches.
+        """
+        index = self._name_index
+        if index is None:
+            index = self._name_index = {}
+            for entry in self._entries.values():
+                if entry["type"] not in ("card", "deck_name"):
+                    continue
+                for name in (entry["canonical_en"], *entry.get("aliases", [])):
+                    if " " not in name:
+                        continue
+                    first = re.match(r"\w+", name).group().lower()
+                    index.setdefault(first, []).append(
+                        (_name_pattern(name), entry["canonical_en"]))
+        for word in re.finditer(r"\w+", text):
+            for pattern, canonical_en in index.get(word.group().lower(), ()):
+                if pattern.match(text, word.start()):
+                    yield canonical_en
+
     def _aggressive_card_matches(
         self, text: str, unresolved: list[str] | None = None,
     ) -> list[tuple[str, str]]:
@@ -1699,29 +1824,17 @@ class TermAuthority:
         for abbrev in extract_abbreviations(text):
             candidates.add(abbrev.strip())
 
-        # The phrase extractor takes each run of capitalized words greedily from
-        # its first word ("Because Brokilon Sentinel" -> "Because Brokilon"), so
-        # a card name at another offset of the run is never tried and only its
-        # single words get locked. Try every window of the run. Only a window
-        # that is a card name is locked: a card's official Chinese is settled,
-        # while a deck nickname ("Cache Scenario") is community wording that is
-        # not worth enforcing more often than before. A nickname is still one
-        # name ("The Rain Renfri Beasts deck" does not mention Renfri on her
-        # own), so it covers the cards named inside it — see _drop_subsumed. A
-        # window that resolves to nothing adds nothing.
+        # The multi-word names of the table are looked up in the text directly.
+        # The extractors above guess names from capitalization, and a guess can
+        # only be as good as its pattern: each run of words is taken greedily
+        # from its first word, a hyphen ends a word, a function word cannot
+        # precede a colon. So "I like Call of Harmony a lot" yielded "Call of
+        # Harmony a", "Half-Elf Hunter" only "Elf Hunter", "Temple of Melitele:
+        # Congregation" only "Melitele: Congregation": the name itself was not
+        # locked and the words inside it were. A lookup is a membership test,
+        # so a name is found wherever it sits.
         covers: list[str] = []
-        for run in _CAP_RUN_RE.findall(text):
-            words = run.split()
-            for size in range(2, min(len(words), 5) + 1):
-                for start in range(0, len(words) - size + 1):
-                    window = " ".join(words[start:start + size])
-                    hit = self.resolve(window)
-                    if not hit:
-                        continue
-                    if hit.get("type") == "card":
-                        candidates.add(window)
-                    else:
-                        covers.append(hit["canonical_en"])
+        candidates.update(self.lookup_names(text))
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.
@@ -1783,6 +1896,12 @@ class TermAuthority:
             resolved = self.resolve(cand)
             if not resolved:
                 unresolved.append(cand)
+                continue
+            if (resolved["type"] == "deck_name"
+                    and is_descriptive_deck_name(resolved["canonical_en"])):
+                # A guess can hand over a descriptive name whole. It is not
+                # locked wherever it comes from (see lookup_names).
+                covers.append(resolved["canonical_en"])
                 continue
             seen_key = (resolved["canonical_en"].lower(), resolved["cn"])
             if seen_key in seen:

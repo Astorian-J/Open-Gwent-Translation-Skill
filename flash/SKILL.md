@@ -149,11 +149,11 @@ agent_created: true
 | 英文 | 中文 |
 |------|------|
 | no unit archetype | 气宗 |
-| Arachas Swarm | 蟹蜘蛛 |
+| Arachas Swarm | 不息虫群 |
 | Fruits / Fruits midrange | 蛆妈 / 破烂怪 |
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
-| enemy boost (NG) | 毒奶 |
+| Enemy Boost (NG) | 帝国毒奶 |
 | Golden Nekker / GN | 黄金孽鬼像（中立特殊卡，GN=Golden Nekker，别和 NG=Nilfgaard 搞混！） |
 | GN deck | 黄金孽鬼像卡组 |
 | GN Movement / Golden Nekker Movement | 孽鬼跳松 |

@@ -26,9 +26,9 @@ Systematic error patterns. Check this list before finalizing any translation.
 
 | Severity | Pattern | Example |
 |----------|---------|---------|
-| High | Population much higher than power | "9人口3战力" for "3 for 9" |
+| High | Power and provision swapped | "3人口9战力" for "3 for 9" (should be 9人口3战力) |
 
-**Rule**: Most cards have provision >= power, or close to it. If you see "20人口5战力", double-check the source.
+**Rule**: "X for Y" means X=power, Y=provision. Output "Y人口X战力" in that order. A provision far above the power is normal, not a sign of reversal: more than a quarter of the cards are built that way (Geralt: Igni is 2 power for 10 provisions). Only the order tells; the size of the gap does not.
 
 ## Category 2: Card Name Errors (卡名错误)
 
