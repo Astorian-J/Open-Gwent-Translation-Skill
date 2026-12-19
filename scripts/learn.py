@@ -5,8 +5,8 @@ Analyzes the source text to discover new terms not in references.
 Outputs suggested additions to pending_terms.md for verification.
 
 Usage:
-    python learn.py <source_file> [--auto] [--from-lock <lock.json>] [--json]
-    python learn.py --commit [--json]
+    python3 learn.py <source_file> [--auto] [--from-lock <lock.json>] [--json]
+    python3 learn.py --commit [--json]
 
     source_file:      English source text
     --auto:           Write discoveries to the gitignored auto buffer
@@ -27,7 +27,6 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
-from collections import Counter
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import (
@@ -326,7 +325,7 @@ def add_to_pending(terms: list[dict], buffer: bool = False) -> tuple[int, Path]:
         header = (
             "# Pending Terms — auto buffer (learn --auto)\n\n"
             "Collected automatically during finish; NOT tracked by git.\n"
-            "Run `python scripts/learn.py --commit` to merge into pending_terms.md "
+            "Run `python3 scripts/learn.py --commit` to merge into pending_terms.md "
             "for human review.\n\n"
             "---\n\n"
         )
@@ -483,7 +482,7 @@ def main():
 
     if args.auto:
         print(f"Added {added} term(s) to the auto buffer ({buffer_path.name})")
-        print("Review and merge into the review inbox with: python scripts/learn.py --commit")
+        print("Review and merge into the review inbox with: python3 scripts/learn.py --commit")
     else:
         print("Preview mode. Run with --auto to write to the auto buffer")
         print("Or manually add confirmed terms to the appropriate reference file.")

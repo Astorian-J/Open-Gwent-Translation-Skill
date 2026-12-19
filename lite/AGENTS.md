@@ -22,8 +22,8 @@ language. prepare and finish must receive the same direction.
 
 > For **full-article** translation (meta reports, BC proposals, card analysis),
 > use the main skill `gwent-translation-pro` instead — see the AGENTS.md in the
-> main skill directory (the sibling `gwent-translation-pro` directory, as
-> resolved in the "Locate the shared scripts" section below) for its
+> main skill directory (the `gwent-translation-pro` directory that the
+> commands below locate — see "Locate the shared scripts") for its
 > `translate.py` three-step pipeline with pre-injection and completeness guard.
 
 ## When to use lite
@@ -61,12 +61,16 @@ its `scripts/` and `references/` without copying them. Install both via
 
 ## Locate the shared scripts
 
-Lite ships no scripts of its own. The **main skill** sits as a sibling of this
-lite directory — `<this file's directory>/../gwent-translation-pro` (the
-standard install.sh layout; holds for `~/.claude`, `~/.kimi`, `~/.agents`
-or any custom `INSTALL_DIR`). If the `GWENT_SKILL_DIR` environment
-variable is set, it wins. In the commands below, replace `$SK` with the resolved
-absolute path of the main skill directory.
+Lite ships no scripts of its own; everything is reused from the **main skill**,
+installed at `~/.claude/skills/gwent-translation-pro` (or the same path under
+`~/.agents`, `~/.kimi`, `~/.zcode`, `~/.codex`, `~/.config/opencode`). If the
+`GWENT_SKILL_DIR` environment variable is set, it wins. Every command block
+below contains a line (`SK=…`) that finds that directory by itself and stores
+it in `$SK` — nothing to resolve or replace by hand. A "can't open file" error means
+the main skill was not found in those standard locations: run `install.sh`
+first if it is not installed; if it is installed elsewhere (`install.sh`
+accepts a custom `INSTALL_DIR`), set `GWENT_SKILL_DIR` or replace the `SK=`
+line with the actual path.
 
 ## Workflow (standard: 2 commands + 1 translation pass)
 
@@ -78,6 +82,7 @@ read needed. The commands show EN→CN (`--direction encn`); for CN→EN change
 
 ```bash
 printf '%s\n' "content to translate" > /tmp/gwent-lite-src.md && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -88,7 +93,8 @@ sections in the output (locked term table, ambiguous names with context clues).
 `lookup.py` remains available for one-off interactive queries:
 
 ```bash
-python3 "$SK/scripts/lookup.py" "Geralt" --plain
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
+python3 "$SK/scripts/lookup.py" "Geralt" --plain && \
 python3 "$SK/scripts/lookup.py" "siege" --fuzzy --plain  # rough spelling
 ```
 
@@ -117,6 +123,7 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
 
 ```bash
 printf '%s\n' "your translation" > /tmp/gwent-lite-out.md && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   --source /tmp/gwent-lite-src.md --direction encn --lite
 ```
@@ -145,6 +152,7 @@ command:
 ```bash
 printf '%s\n' "source text" > /tmp/gwent-lite-fast-src.md && \
 printf '%s\n' "your translation" > /tmp/gwent-lite-fast-out.md && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-fast-out.md \
   --source /tmp/gwent-lite-fast-src.md --direction encn --lite
 ```
@@ -160,8 +168,7 @@ These belong to the main skill's full-article pipeline:
 
 - `auto_pipeline.py` / `phase_c_check.py` / `term_enforcer.py` /
   `completeness_guard.py` — internal steps of prepare / finish; never run by hand
-- `learn.py`, `diff_review.py`, `backtranslate.py` — full-article pipeline tools
-- `format_skeleton.py` — standalone structure tool (not part of prepare/finish)
+- `learn.py` — full-article pipeline tool (finish without `--lite` runs it itself)
 - finish **without** `--lite` — runs the article-grade style check, which
   misfires on chat-length content
 
@@ -212,10 +219,10 @@ For anything not listed, run `lookup.py`.
 ## Notes for agent implementers
 
 - Lite is a **documentation-only** skill (this file + `SKILL.md`). It has no
-  scripts of its own — everything is reused from the main skill (`$SK`, the
-  sibling `gwent-translation-pro` directory).
-- If that sibling directory does not exist, the main skill is not installed;
-  run `install.sh` first.
+  scripts of its own — everything is reused from the main skill (the
+  `gwent-translation-pro` directory, found by the `$SK` line of each command).
+- If the main skill is not installed where the commands look, run
+  `install.sh` first (or set `GWENT_SKILL_DIR`).
 - All scripts' `--json` output follows the same envelope as the main skill
   (`{success, exit_code, data, errors}`), so lite composes cleanly into
   deterministic JSON tool pipelines. `finish --lite --json` reports the same

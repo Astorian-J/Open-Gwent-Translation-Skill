@@ -2,7 +2,7 @@
 """Shared utilities for gwent-translation-pro scripts.
 
 Extracted to eliminate duplication of proper-noun extraction logic
-across learn.py, context_lock.py, and diff_review.py.
+across the checkers (learn.py, context_lock.py, check_translation.py, …).
 """
 
 import json
@@ -171,7 +171,7 @@ FUNCTION_WORDS: frozenset[str] = frozenset({
 
 # --- Skip sets ---
 
-# Minimal skip words used by context_lock.py and diff_review.py.
+# Minimal skip words: the extractors below and check_translation.py use them.
 SKIP_WORDS_MINIMAL: frozenset[str] = frozenset({
     "The", "This", "That", "These", "Those", "They", "There", "Then",
     "When", "What", "Where", "Which", "While", "Although", "However",
@@ -542,7 +542,7 @@ def _best_fuzzy(norm: str, by_len: dict[int, list[str]], max_edit: int = CARD_FU
                 best_d, best = d, cand
     return best
 
-# Minimal abbreviations skip set (used by context_lock.py and diff_review.py).
+# Minimal abbreviations skip set, used by the extractors below.
 SKIP_ABBREVS_MINIMAL: frozenset[str] = frozenset({
     "THE", "AND", "FOR", "ARE", "BUT", "NOT", "YOU", "ALL", "ANY",
     "CAN", "HAD", "HER", "WAS", "ONE", "OUR", "OUT", "DAY", "GET",

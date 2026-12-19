@@ -7,7 +7,7 @@ If any check fails, outputs a BLOCKED message that MUST be
 resolved before the translation can be finalized.
 
 Usage:
-    python completeness_guard.py translated.txt --direction encn
+    python3 completeness_guard.py translated.txt --direction encn
 
 --direction (encn | cnen) is the task's translation direction and is required:
 it is passed unchanged to every downstream check, so the gate can never verify
@@ -64,17 +64,16 @@ def run_check_translation(file_path: Path, lock_path: Path | None, direction: st
     """Run check_translation.py; return (pass, issue_count, structured issues).
 
     Always speaks --json to the sub-script and parses its envelope — no
-    human-text scraping. Runs with --skip-ta: within the guard, term
-    authority is executed ONCE by check 5 (this used to run it three times
-    across checks 2/4/5); check_translation's own inline TA pass remains for
-    standalone invocations. source_path is forwarded when the caller has it so
-    the source-aware structural checks (protected tokens, bold-marker loss,
+    human-text scraping. Term authority is not its business: within the guard
+    it is executed ONCE, by check 5 (this used to run it three times across
+    checks 2/4/5). source_path is forwarded when the caller has it so the
+    source-aware structural checks (protected tokens, bold-marker loss,
     completeness) can run — with --lock alone those checks are unreachable.
     A failed parse is fail-closed — (False, 0, []) regardless of exit code:
     a checker asked for --json that produced no parseable envelope can never
     fake a PASS here (same discipline as check 5's parse_ta_envelope).
     """
-    args = [str(file_path), "--direction", direction, "--skip-ta"]
+    args = [str(file_path), "--direction", direction]
     if lock_path:
         args.extend(["--lock", str(lock_path)])
     if source_path:
@@ -90,9 +89,8 @@ def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str,
                       source_path: Path | None = None) -> tuple[bool, int, list]:
     """Run phase_c_check.py; return (pass, automated_failed, failed checks).
 
-    Runs with --skip-ta: encn-10's term-enforcement is covered by the
-    guard's single check-5 execution (see run_check_translation); without
-    the flag, phase_c would spawn term_enforcer a second time.
+    The style and residue rules only — encn-10's term enforcement is the
+    guard's single check-5 execution (see run_term_authority_check).
     source_path is forwarded when the caller has it, for the same reason as
     in run_check_translation: the style rules read the translation without
     the preserved spans the SOURCE contains, so only those are exempt — a
@@ -106,7 +104,7 @@ def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str,
         # except guard as passed=False (same semantics as the M9 lock guard).
         raise FileNotFoundError(f"scripts/phase_c_check.py missing — check cannot run")
 
-    args = [str(file_path), "--direction", direction, "--skip-ta"]
+    args = [str(file_path), "--direction", direction]
     if lock_path:
         args.extend(["--lock", str(lock_path)])
     if source_path:
@@ -119,14 +117,11 @@ def run_phase_c_check(file_path: Path, lock_path: Path | None, direction: str,
 
 
 def run_term_authority_check(file_path: Path, lock_path: Path | None, direction: str) -> tuple[bool, int, str, list[dict]]:
-    """Run term_enforcer.py — the guard's SINGLE term-authority execution.
+    """Run term_enforcer.py — the pipeline's SINGLE term-authority execution.
 
-    check_translation and phase_c run with --skip-ta inside the guard (their
-    own TA passes exist for standalone use); this check owns the one
-    execution, and every consumer of term_enforcer output interprets the
-    envelope through _shared.parse_ta_envelope so the fail-closed rules
-    (value-not-key data check, degraded-warnings-count-as-violations) can
-    never drift between checkers.
+    This check owns the one execution, and the envelope is interpreted
+    through _shared.parse_ta_envelope, where the fail-closed rules live
+    (value-not-key data check, degraded-warnings-count-as-violations).
 
     status is one of:
       "skipped" — no lock file provided; not run
@@ -253,8 +248,8 @@ def main() -> None:
 
     # Check 3: Residue (English residue for EN->CN, Chinese residue for CN->EN)
     # — derived from check 2's structured issues: check_translation already
-    # runs the same residue detectors, so spawning auto_pipeline scan just
-    # re-ran the whole checker to filter one category back out. "Found other
+    # runs the same residue detectors, so a second run to filter one category
+    # back out would just repeat the whole checker. "Found other
     # terminology issues" (terminology_ok False, list populated) is NOT a
     # crash — residue still derives from the issues check 2 did return.
     # ok=False with zero issues and an empty list means the checker's OUTPUT
@@ -365,7 +360,7 @@ def main() -> None:
                     print(f"      - {format_issue(issue)}")
         print("")
         print("Fix all issues above, then re-run the gate via translate.py:")
-        print(f"  python scripts/translate.py finish {file_path} --source <source.md> --direction {direction}"
+        print(f"  python3 scripts/translate.py finish {file_path} --source <source.md> --direction {direction}"
               + (" --lite" if args.lite else ""))
         print("")
         print("[BLOCKED] Do not finalize the translation while BLOCKED.")

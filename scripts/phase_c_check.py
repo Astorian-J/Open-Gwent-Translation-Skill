@@ -6,21 +6,24 @@ Loads the structured Phase C checklist from references/phase_c_checklist.md
 and runs the machine-checkable rules against a translated file.
 
 Usage:
-    python phase_c_check.py <translated_file> --direction encn|cnen
+    python3 phase_c_check.py <translated_file> --direction encn|cnen
 
 Exit code:
     0 = all automated checks passed (manual checks may still need review)
     1 = one or more automated checks failed
+
+Locked-term enforcement (rule encn-10) is not run here: completeness_guard runs
+term_enforcer.py once, in its own term_authority check, and calls this script
+for the style and residue rules only.
 """
 
 import argparse
-import json
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _shared import DIRECTIONS, json_output, parse_markdown_table, parse_ta_envelope, run_utf8
+from _shared import DIRECTIONS, json_output, parse_markdown_table
 from check_translation import (
     _style_surface,
     check_chinese_residue,
@@ -119,74 +122,12 @@ def check_ambiguous_names(
     return [issue for issue in all_issues if "ambiguous name:" in issue]
 
 
-def check_context_lock_terms(
-    translated_path: Path,
-    source_path: Path | None = None,
-    lock_path: Path | None = None,
-    *,
-    direction: str,
-) -> list[str]:
-    """Delegate context-lock term enforcement to term_enforcer.py.
-
-    Reuse a pre-built lock via lock_path (--lock); otherwise build from
-    source_path (--source). If neither is provided, the check is skipped.
-    direction is forwarded to term_enforcer so its lock and its enforcement
-    match the task.
-    """
-    if source_path is None and lock_path is None:
-        return []
-
-    script = Path(__file__).parent / "term_enforcer.py"
-    if not script.exists():
-        # Fail-closed, same semantics as the crash guard below: a missing
-        # sibling checker must NOT read as "no violations".
-        return ["[checker error] scripts/term_enforcer.py missing — term authority check cannot run"]
-
-    if lock_path:
-        flag, ref = "--lock", str(lock_path)
-    else:
-        flag, ref = "--source", str(source_path)
-    result = run_utf8(
-        [sys.executable, str(script), str(translated_path), flag, ref,
-         "--direction", direction, "--json"],
-        timeout=60,
-    )
-    # No early-return on returncode==0: the envelope can still carry degraded
-    # warnings (a rc-0 degraded run would silently read as "no violations").
-
-    try:
-        parsed = json.loads(result.stdout)
-    except (json.JSONDecodeError, ValueError):
-        parsed = None
-    # Single-point envelope interpretation (fail-closed rules live there:
-    # value-not-key data check, degraded warnings count as violations).
-    _ok, _count, violations, err = parse_ta_envelope(parsed)
-    if err is not None:
-        detail = err
-        if not (isinstance(parsed, dict) and parsed.get("errors")):
-            detail = (result.stderr or "").strip()[-200:] or err
-        return [f"[checker error] term_enforcer crashed (exit {result.returncode}): {detail}"]
-
-    issues: list[str] = []
-    for v in violations:
-        if v.get("term") == "[checker warning]":
-            issues.append(f"[checker warning] term_enforcer degraded: {v.get('offending_quote', '')}")
-        else:
-            msg = f"{v['issue_type']}: 「{v['term']}」expected 「{v['expected_cn']}」"
-            if v.get("found_in_translation"):
-                msg += f", found 「{v['found_in_translation']}」"
-            issues.append(msg)
-    return issues
-
-
 def run_phase_c_check(
     text: str,
     direction: str,
     ref_dir: Path,
-    translated_path: Path | None = None,
     source_path: Path | None = None,
     lock_path: Path | None = None,
-    skip_ta: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Run Phase C rules against text.
 
@@ -194,9 +135,10 @@ def run_phase_c_check(
         text: Translated text content.
         direction: "encn" or "cnen".
         ref_dir: References directory.
-        translated_path: Path to translated file (needed for term_enforcer).
-        source_path: Path to source file (term_enforcer; also decides which
-            preserved spans the forbidden-pattern rules leave alone).
+        source_path: Path to source file (decides which preserved spans the
+            forbidden-pattern rules leave alone, and supplies the locked
+            phrases for the ambiguous-name check when no lock is given).
+        lock_path: Pre-built context lock (supplies those locked phrases).
 
     Returns:
         (automated_issues, manual_warnings)
@@ -273,16 +215,9 @@ def run_phase_c_check(
                 for issue in check_ambiguous_names(text, ref_dir, source_path, lock_path, direction=direction):
                     automated_issues.append(f"[{rid}] {issue}")
             elif rid == "encn-10":
-                if skip_ta:
-                    # The caller runs term_enforcer itself (completeness_guard's
-                    # single check-5 execution) — keep this rule visible as a
-                    # manual note instead of spawning a second TA run.
-                    manual_warnings.append(f"[{rid}] {rule['description']} — normally covered by the guard's term_authority check (which itself needs a --source/--lock)")
-                elif translated_path and (source_path or lock_path):
-                    for issue in check_context_lock_terms(translated_path, source_path, lock_path, direction=direction):
-                        automated_issues.append(f"[{rid}] {issue}")
-                else:
-                    manual_warnings.append(f"[{rid}] {rule['description']} — {message}")
+                # Enforced by the guard's single term_authority check, not
+                # here: keep the rule visible as a manual note.
+                manual_warnings.append(f"[{rid}] {rule['description']} — covered by the guard's term_authority check (which itself needs a --source/--lock)")
             elif rid == "cnen-03":
                 for issue in check_chinese_residue(text):
                     automated_issues.append(f"[{rid}] {issue}")
@@ -321,13 +256,10 @@ def main() -> None:
         required=True,
         help="Translation direction (EN->CN or CN->EN): selects which half of the checklist runs",
     )
-    parser.add_argument("--source", help="Source file: for the term authority check, "
-                        "and for telling the source's preserved spans from the translator's")
+    parser.add_argument("--source", help="Source file: tells the source's preserved spans from the "
+                        "translator's, and supplies the locked phrases for the ambiguous-name check")
     parser.add_argument("--lock", help="Pre-built context lock JSON (reuse, do not rebuild)")
     parser.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
-    parser.add_argument("--skip-ta", action="store_true",
-                        help="Skip the encn-10 term-enforcement rule (for callers that run "
-                             "term_enforcer separately, e.g. completeness_guard)")
     args = parser.parse_args()
 
     file_path = Path(args.file)
@@ -344,8 +276,7 @@ def main() -> None:
     lock_path = Path(args.lock) if args.lock else None
 
     automated_issues, manual_warnings = run_phase_c_check(
-        text, direction, ref_dir, translated_path=file_path, source_path=source_path,
-        lock_path=lock_path, skip_ta=args.skip_ta,
+        text, direction, ref_dir, source_path=source_path, lock_path=lock_path,
     )
 
     if args.json:

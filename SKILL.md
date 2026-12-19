@@ -59,12 +59,12 @@ and reads like a native Gwent player wrote it. Casual but not stiff.
 > ```bash
 > # 0. Optional one-shot wrapper: runs prepare, then prints the exact finish
 > #    command with paths pre-resolved (or, with --translated, gates in one go)
-> python scripts/translate.py run source.md --direction encn
+> python3 scripts/translate.py run source.md --direction encn
 > # 1. Prepare — build and print the translation pack (locked terms, official effects, style rules)
-> python scripts/translate.py prepare source.md --date YYYY-MM --type general --direction encn
+> python3 scripts/translate.py prepare source.md --direction encn
 > # 2. Translate using the printed pack (also saved as source.pack.md)  (the only LLM step)
 > # 3. Finish — hard gate; the translation is NOT final until this PASSes
-> python scripts/translate.py finish translated.txt --source source.md --direction encn
+> python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 > ```
 
 Step 2 (translate) is the only place judgment is applied. Steps 1 and 3 are
@@ -79,7 +79,7 @@ or the final gate.
 **Run this FIRST, before translating:**
 
 ```bash
-python scripts/translate.py prepare source.md --date YYYY-MM --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 ```
 
 This runs all preprocessing and **prints the translation pack** (also saved as
@@ -95,7 +95,7 @@ article — read it before translating; you do not need to open the file. It con
 - **Term rule (pack top)** — any proper noun that could be a Gwent term uses the official
   rendering from [COPY] sections or `lookup.py`; **never coin one from memory**. Words you
   suspect are card names but that the lock missed: verify with
-  `python scripts/lookup.py "<word>" --plain` before translating, batched into one command.
+  `python3 scripts/lookup.py "<word>" --plain` before translating, batched into one command.
 - **Ambiguous names [COPY]** — EN → CN: each candidate carries a context clue (e.g. "Shield/protection
   context" → "Geralt: Quen"). Pick the version the source context indicates and use its
   full subtitle form (not just "Geralt"). CN → EN: one Chinese name has several official
@@ -164,7 +164,7 @@ Optional background only — you need nothing from it to translate:
 **Run AFTER saving your translation — this is the ONLY finalization gate:**
 
 ```bash
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 ```
 
 - **`PASS`** = all checks passed (terminology, residue, Phase C, term authority); new terms
@@ -238,7 +238,7 @@ rewrite rather than a spot fix, re-run with `--fresh` to start a new baseline.
 ## Quick Reference
 
 The pack's **Term Lock Table** lists the terms `prepare` found in this article, and
-`python scripts/lookup.py "<word>" --plain` answers anything else. The reference
+`python3 scripts/lookup.py "<word>" --plain` answers anything else. The reference
 tables under `references/` are what `prepare` reads; you do not need to open them.
 
 Two sayings the lock table misses, so `finish` does not check them: `disloyal`

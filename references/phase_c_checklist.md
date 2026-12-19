@@ -26,7 +26,7 @@ Manual rules are surfaced as warnings that a human must confirm.
 | encn-07 | Abbreviations expanded on first use | manual | competitive_terms.md | abbreviation used — confirm it is expanded on first use | Requires semantic/contextual judgment |
 | encn-08 | Chinese parentheses used, not English () | regex_forbidden | `\([^）]*\)` | English parentheses: 「{match}」— use Chinese brackets 「（）」 | English parens in Chinese text |
 | encn-09 | Chinese colon "：" in card names | regex_forbidden | `[一-鿿][A-Za-z]+:` | English colon after Chinese: 「{match}」— use Chinese colon "：" | e.g. "杰洛特:Igni" |
-| encn-10 | Context lock terms used consistently | reference | context_lock.json | context lock violation: {issue} | Requires --source to run term_enforcer.py |
+| encn-10 | Context lock terms used consistently | reference | context_lock.json | (reported by the gate's term_authority check) | Enforced once by the gate (`completeness_guard.py` term_authority check); reported here as a manual note |
 | encn-11 | Figurative language intent preserved | manual | style_reference.md | rhetoric — confirm metaphor/sarcasm/hyperbole was translated by intent, not literally (no flattened irony) | See 修辞与语气判断 section |
 | encn-12 | Quoted card effects match official text | manual | effect_text.json | effect — when quoting a card's ability, confirm it matches the official CN ability verbatim (from pre-translation OFFICIAL EFFECT TEXT table) | Long sentences can't be term-locked; injection + manual |
 

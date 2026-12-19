@@ -4,15 +4,14 @@ Gwent Terminology Lookup.
 Quick search across all reference files.
 
 Usage:
-    python lookup.py <query> [--fuzzy] [--plain] [--json]
-    python lookup.py "Provision"
-    python lookup.py "杰洛特" --fuzzy
-    python lookup.py "部署"
+    python3 lookup.py <query> [--fuzzy] [--plain] [--json]
+    python3 lookup.py "Provision"
+    python3 lookup.py "杰洛特" --fuzzy
+    python3 lookup.py "部署"
 """
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 from difflib import SequenceMatcher
