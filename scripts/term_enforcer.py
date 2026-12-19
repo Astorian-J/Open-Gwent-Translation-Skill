@@ -258,12 +258,6 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     lock's own CN / variant phrases. Stops a short official CN from falsely
     matching inside a different, longer known name (false positive -> false pass).
 
-    Deck nicknames are left out. A nickname is built from the names of the
-    cards it plays (黄金孽鬼像卡组, 军备罪行), so a card's Chinese inside a
-    nickname is a mention of that card, not of a different one — absorbing it
-    made a lock on the card unpassable whenever the translation used the
-    nickname.
-
     Returns ``(suppress, degraded)``: ``degraded`` lists human-readable warnings
     when the suppress set could not be built completely (TermAuthority load
     failure). Degradation can flip a BLOCKED into a false PASS, so callers must
@@ -273,8 +267,7 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     degraded: list[str] = []
     try:
         ta = get_term_authority()
-        suppress.update(cn.lower() for cn, entry in ta.cn_entries.items()
-                        if entry.get("type") != "deck_name")
+        suppress.update(cn.lower() for cn in ta.cn_entries)
     except Exception as e:
         # A failed TermAuthority load leaves the suppress set incomplete, so a
         # short official CN may be falsely counted inside a longer known name
@@ -284,8 +277,6 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
         degraded.append(msg)
         print(f"[WARN] {msg}", file=sys.stderr)
     for info in lock.get("terms", {}).values():
-        if info.get("type") == "deck_name":
-            continue
         cn = info.get("cn", "")
         if cn:
             for v in cn.split("/"):

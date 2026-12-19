@@ -342,11 +342,14 @@ def _fold_ascii(s: str) -> str:
 def _fold_words(s: str) -> str:
     """Lowercase, accent-folded, one space between words.
 
-    A name is one word across its apostrophes and hyphens ("Avallac'h" ->
-    avallach, "Half-Elf" -> halfelf); the possessive 's is not part of the name
-    ("Cleaver's Muscle" -> cleaver s muscle, so Cleaver is still found in it).
-    Everything else that is not a letter or a digit separates words, however it
-    is written (line break, NBSP, punctuation). A term folded this way can only
+    A name is one word across its apostrophes ("Avallac'h" -> avallach); the
+    possessive 's is not part of the name ("Cleaver's Muscle" -> cleaver s
+    muscle, so Cleaver is still found in it). A hyphen separates words like
+    any punctuation does ("Half-Elf Hunter" -> half elf hunter): the table's
+    name and the article's fold alike, while "Zeal-driven" leaves zeal a word
+    of its own and "Rain Renfri Beasts-style" still holds the name. Everything
+    else that is not a letter or a digit separates words, however it is
+    written (line break, NBSP, punctuation). A term folded this way can only
     be found where it stands as whole words — never inside another word
     (border does not hold order) and never across two ("Red Haze a lot" does
     not hold zeal).
@@ -355,7 +358,7 @@ def _fold_words(s: str) -> str:
     s = unicodedata.normalize("NFKD", s)
     s = "".join(c for c in s if not unicodedata.combining(c)).lower()
     s = re.sub(r"['’]s(?![a-z])", " s", s)
-    s = re.sub(r"['’\-]", "", s)
+    s = re.sub(r"['’]", "", s)
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
@@ -400,13 +403,18 @@ def _drop_subsumed(
     existed anywhere in the article. Two shapes complete the picture. A term
     may stand in the text with its last word pluralized ("Crimes" for the
     category crime), so the plural is an occurrence too. And a word that a
-    hyphen glues into a name ("elf" in "Half-Elf Hunter") is part of that name,
-    not a word of the text on its own: it is an occurrence only where a
-    covering name holds it.
+    dropped apostrophe glues into a name is part of that name, not a word of
+    the text on its own: it is an occurrence only where a covering name holds
+    it. A hyphen is no glue — it separates words in the name and in the text
+    alike — so "Inspired Zeal-heavy" is a mention of zeal and "Rain Renfri
+    Beasts-style" still holds the nickname.
     """
     folded_text = _fold_words(text)
     canon_spans: dict[str, list[tuple[int, int]]] = {}
-    covering_names = [r["canonical_en"] for r in results if r.get("cn") and r.get("canonical_en")]
+    # An ambiguous base ("Gigascorpion Decoction", a card that carries a clue)
+    # is a covering name too: the words inside it are part of that name.
+    covering_names = [r["canonical_en"] for r in results
+                      if r.get("canonical_en") and (r.get("cn") or r.get("type") == "ambiguous")]
     for name in covering_names + list(cover_only):
         f = _fold_words(name)
         # The text may carry the name with its last word pluralized: the
@@ -999,7 +1007,7 @@ class TermAuthority:
         self._skip_first_terms: list[tuple[str, str]] | None = None
         # Lazily-built lookup of every multi-word name of the table (see
         # lookup_names): the letters a first word starts with -> [(pattern,
-        # canonical_en, cover_only)]. Built once per instance.
+        # canonical_en)]. Built once per instance.
         self._name_index: dict[str, list[tuple["re.Pattern[str]", str, bool]]] | None = None
 
         self._loaded = False
@@ -1629,8 +1637,8 @@ class TermAuthority:
             return None
         return self._effects.get(en_name.strip().lower())
 
-    def lookup_names(self, text: str) -> Iterator[tuple[str, bool]]:
-        """Yield ``(canonical_en, cover_only)`` for the table's card and deck names in `text`.
+    def lookup_names(self, text: str) -> Iterator[str]:
+        """Yield the ``canonical_en`` of every card and deck name of the table in `text`.
 
         The names are looked up, not guessed: each word of the text is tried
         as the start of a name, and the name must follow as the table spells
@@ -1641,10 +1649,6 @@ class TermAuthority:
         The other terms of the table (keywords, community phrases) are not
         names: they are found by the direct scans in get_all_for_text.
 
-        ``cover_only`` is True for a descriptive deck name: it is reported so
-        that the cards named inside it are not locked on their own, and is not
-        a term itself (see is_descriptive_deck_name).
-
         Single words are not looked up: a single-word deck name ("Aristocrats")
         is an ordinary word whenever a sentence starts with it, and the
         single-word cards are the business of _aggressive_card_matches.
@@ -1653,22 +1657,18 @@ class TermAuthority:
         if index is None:
             index = self._name_index = {}
             for entry in self._entries.values():
-                if entry["type"] == "card":
-                    cover_only = False
-                elif entry["type"] == "deck_name":
-                    cover_only = is_descriptive_deck_name(entry["canonical_en"])
-                else:
+                if entry["type"] not in ("card", "deck_name"):
                     continue
                 for name in (entry["canonical_en"], *entry.get("aliases", [])):
                     if " " not in name:
                         continue
                     first = re.match(r"\w+", name).group().lower()
                     index.setdefault(first, []).append(
-                        (_name_pattern(name), entry["canonical_en"], cover_only))
+                        (_name_pattern(name), entry["canonical_en"]))
         for word in re.finditer(r"\w+", text):
-            for pattern, canonical_en, cover_only in index.get(word.group().lower(), ()):
+            for pattern, canonical_en in index.get(word.group().lower(), ()):
                 if pattern.match(text, word.start()):
-                    yield canonical_en, cover_only
+                    yield canonical_en
 
     def _aggressive_card_matches(
         self, text: str, unresolved: list[str] | None = None,
@@ -1829,15 +1829,9 @@ class TermAuthority:
         # Harmony a", "Half-Elf Hunter" only "Elf Hunter", "Temple of Melitele:
         # Congregation" only "Melitele: Congregation": the name itself was not
         # locked and the words inside it were. A lookup is a membership test,
-        # so a name is found wherever it sits. A descriptive deck name is
-        # reported for covering only: the cards named inside it are not locked
-        # on their own (see _drop_subsumed).
+        # so a name is found wherever it sits.
         covers: list[str] = []
-        for canonical_en, cover_only in self.lookup_names(text):
-            if cover_only:
-                covers.append(canonical_en)
-            else:
-                candidates.add(canonical_en)
+        candidates.update(self.lookup_names(text))
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.

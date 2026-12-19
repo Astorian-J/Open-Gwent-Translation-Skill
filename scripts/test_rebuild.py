@@ -1122,6 +1122,30 @@ def _t_names_are_looked_up() -> tuple[str, str]:
                         "sits inside the locked name Inspired Zeal")
     if locked("I won with Brokilon\nSentinel on the ladder.").get("Brokilon Sentinel") != ta.resolve("Brokilon Sentinel")["cn"]:
         return ("FAIL", "a card name split by a line break is no longer found")
+    # The nine cards main blocked when their official Chinese was copied, each
+    # gated on its own: a stray lock inside one name must not be satisfied by
+    # the Chinese of another sentence. And the name is the whole lock.
+    for card in ("Alzur's Double-Cross", "Avallac'h: Sage", "Call of Harmony", "Dandelion: Poet",
+                 "Half-Elf Hunter", "Shupe: Mage", "Temple of Melitele: Congregation",
+                 "Terror Crew Axe-wielder", "Toussaintois Knight-Errant"):
+        source = f"I like {card} a lot."
+        if set(locked(source)) != {card}:
+            return ("FAIL", f"{card!r} is not locked whole: {sorted(locked(source))}")
+        violations = _gate(source, f"我很喜欢{ta.resolve(card)['cn']}。", "encn")
+        if violations:
+            return ("FAIL", f"the official Chinese of {card!r} is blocked on its own: {violations}")
+    # A hyphen is written several ways, and a line break may be the only thing
+    # the old extractors could not cross: only the lookup finds these.
+    for hyphenated in ("I like Half-Elf\nHunter a lot.", "I like Half\u2010Elf Hunter a lot."):
+        if "Half-Elf Hunter" not in locked(hyphenated):
+            return ("FAIL", f"a hyphenated name is no longer found: {hyphenated!r}")
+    # An ambiguous base name is a name too: the words inside it are not locked
+    # on their own ("treant" in "Because Treant Mantis").
+    for source, name in (("Because Treant Mantis is strong.", "Treant Mantis"),
+                         ("Because Gigascorpion Decoction is strong.", "Gigascorpion Decoction")):
+        if set(locked(source)) != {name}:
+            return ("FAIL", f"words inside the ambiguous name {name!r} are locked on their own: "
+                            f"{sorted(locked(source))}")
 
     # A short nickname is locked wherever it sits; the card named inside it
     # ("Lippy" in "Lippy decks") is not locked on its own.
@@ -1176,6 +1200,27 @@ def _t_subsume_matches_whole_words() -> tuple[str, str]:
         return ("FAIL", "the card inside the nickname is locked on its own when the text writes GN decks")
     if "crime" not in locked("SY crimes are strong this patch."):
         return ("FAIL", "the category crime is no longer locked when it is mentioned on its own")
+    # A hyphen separates words in the text as it does in the name; it is no
+    # glue. "Zeal-driven" is a mention of zeal, and a "-style" after a nickname
+    # neither hides the nickname nor leaves the cards inside it locked.
+    source = "Inspired Zeal is strong. Zeal-driven builds are fun."
+    if "zeal" not in locked(source):
+        return ("FAIL", "zeal mentioned on its own in Zeal-driven is no longer locked")
+    violations = _gate(source, "灼心狂热很强。热情驱动的构筑很好玩。", "encn")
+    if not any(v.startswith("zeal ->") for v in violations):
+        return ("FAIL", f"a wrong rendering of zeal in Zeal-driven is not blocked: {violations}")
+    if _gate(source, "灼心狂热很强。狂热驱动的构筑很好玩。", "encn"):
+        return ("FAIL", "a correct rendering of Zeal-driven is blocked: "
+                        f"{_gate(source, '灼心狂热很强。狂热驱动的构筑很好玩。', 'encn')}")
+    for source, translation in (("I played a Rain Renfri Beasts-style deck.", "我玩了一套下雨野兽岛风格的卡组。"),
+                                ("It is anti-Rain Renfri Beasts tech.", "这是针对下雨野兽岛的手段。")):
+        violations = _gate(source, translation, "encn")
+        if violations:
+            return ("FAIL", f"a nickname followed by a hyphen is blocked: {source!r}: {violations}")
+    # The word may stand in the text in the plural outside the name: "It
+    # rains" is a mention of rain even though the nickname holds "Rain".
+    if "rain" not in locked("Rain Renfri Beasts is strong. It rains in round three."):
+        return ("FAIL", "rain mentioned in the plural outside the nickname is no longer locked")
     return ("PASS", "subsumption reads whole words: a coincidence inside another word or across two "
                     "no longer keeps the covered word locked; a possessive still holds the name")
 
@@ -1274,9 +1319,10 @@ def _t_chinese_name_matching() -> tuple[str, str]:
     黄金孽鬼像 (GN) 卡组 was blocked although main, which did not lock the
     nickname, let it through. Brackets holding Chinese are part of a name
     (赤诚黑市（带剧情）) and stay; a name written without its dot is not the name.
-    The absorb guard is unchanged (冒牌希里 is not 希里), with one exception: a
-    deck nickname is built from its cards' names, so it does not absorb them —
-    黄金孽鬼像 inside 黄金孽鬼像卡组 is the card mentioned."""
+    The absorb guard is unchanged (冒牌希里 is not 希里), and a deck nickname
+    absorbs the card it is built from like any longer name: 黄金孽鬼像 inside
+    黄金孽鬼像卡组 alone does not render a GN mentioned on its own — the
+    abbreviation has to be written out there, as on main."""
     for source, translation in (
             ("I faced GN decks twice.", "我碰了两次黄金孽鬼像（GN）卡组。"),
             ("I faced GN decks twice.", "我碰了两次黄金孽鬼像 (GN) 卡组。"),
@@ -1285,17 +1331,18 @@ def _t_chinese_name_matching() -> tuple[str, str]:
             ("I faced the Jackpot Yago list.", "大奖船长（Jackpot Yago）卡组很好玩。"),
             ("Ivar Evil-Eye got buffed.", "伊瓦·邪眼增强了。"),
             ("I played Cache Devo Scenario.", "我玩了赤诚黑市（带剧情）。"),
-            # A nickname is built from its cards' names, so it does not absorb
-            # them: with the card locked on its own as well, 黄金孽鬼像 inside
-            # 黄金孽鬼像（GN）卡组 is the card mentioned.
+            # GN is locked on its own by the second sentence; the first may
+            # carry it as the nickname, with or without the gloss.
             ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像（GN）卡组不带它。它也在黄金孽鬼像的范围内。"),
-            ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像卡组不带它。它也在 GN 的范围内。")):
+            ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像卡组不带它。它也在黄金孽鬼像的范围内。")):
         if _gate(source, translation, "encn"):
             return ("FAIL", f"a correct translation is blocked: {source!r} -> {translation!r}: "
                             f"{_gate(source, translation, 'encn')}")
     for source, translation in (
             ("Ivar Evil-Eye got buffed.", "伊瓦邪眼增强了。"),
-            ("I played Cache Devo Scenario.", "我玩了赤诚黑市。")):
+            ("I played Cache Devo Scenario.", "我玩了赤诚黑市。"),
+            ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像卡组不带它。它也在 GN 的范围内。"),
+            ("Devotion Knights is back. Devotion matters.", "赤诚骑士北回来了。忠诚度很关键。")):
         if not _gate(source, translation, "encn"):
             return ("FAIL", f"a name written differently is no longer blocked: {translation!r}")
     sup, degraded = _build_cjk_suppress({})
@@ -1305,11 +1352,10 @@ def _t_chinese_name_matching() -> tuple[str, str]:
               count_occurrences("赤诚黑市（带剧情）", ["赤诚黑市（带剧情）"]),
               count_occurrences("玩家用了冒牌希里解场", ["希里"], cjk_suppress=sup),
               count_occurrences("黄金孽鬼像卡组很强。", ["黄金孽鬼像"], cjk_suppress=sup))
-    if degraded or counts != (1, 1, 1, 1, 0, 1):
+    if degraded or counts != (1, 1, 1, 1, 0, 0):
         return ("FAIL", f"name matching counts {counts} (degraded: {degraded})")
     return ("PASS", "Chinese name matching: an English gloss in brackets and either separator dot "
-                    "keep the name readable; brackets holding Chinese stay; absorb unchanged except "
-                    "that a nickname does not absorb its own card")
+                    "keep the name readable; brackets holding Chinese stay; absorb unchanged")
 
 
 def _t_provision_above_power_is_normal() -> tuple[str, str]:
@@ -1328,7 +1374,13 @@ def _t_provision_above_power_is_normal() -> tuple[str, str]:
         issues, _ = check_translation(text, direction="encn", source_text=source)
         if issues:
             return ("FAIL", f"a real stat is still flagged: {text!r}: {issues}")
-    return ("PASS", "provision above power: 10人口2战力 and 20人口5战力 pass as the cards' real stats")
+    # The rule that remains: a figure the source does not state, with the two
+    # numbers equal, is still reported.
+    issues, _ = check_translation("这张卡是10人口10战力。", set(), direction="encn")
+    if not any(issue.startswith("identical numbers:") for issue in issues):
+        return ("FAIL", f"10人口10战力 is no longer caught by the identical-numbers rule: {issues}")
+    return ("PASS", "provision above power: 10人口2战力 and 20人口5战力 pass as the cards' real stats; "
+                    "10人口10战力 is still caught")
 
 
 def _t_slang_table_merge() -> tuple[str, str]:
@@ -1524,7 +1576,15 @@ def _t_cjk_absorb() -> tuple[str, str]:
     real = count_occurrences("我用希里解场", ["希里"], cjk_suppress=sup)
     if not (bare == 1 and fixed == 0 and real == 1):
         return ("FAIL", f"CJK absorb broken: bare={bare} fixed={fixed} real={real}")
-    return ("PASS", "CJK absorb: 希里 in 冒牌希里 -> NOT-present; real adjacency stays")
+    # A deck nickname absorbs the keywords it is built from, like any longer
+    # name: 赤诚 inside 赤诚骑士北 is not a rendering of a Devotion mentioned
+    # on its own. Leaving nicknames out let "Devotion matters" pass as 忠诚度.
+    if count_occurrences("赤诚骑士北回来了。", ["赤诚"], cjk_suppress=sup) != 0:
+        return ("FAIL", "a deck nickname no longer absorbs the keyword inside it")
+    if count_occurrences("赤诚骑士北回来了。赤诚很关键。", ["赤诚"], cjk_suppress=sup) != 1:
+        return ("FAIL", "a keyword mentioned on its own next to the nickname is no longer found")
+    return ("PASS", "CJK absorb: 希里 in 冒牌希里 -> NOT-present; real adjacency stays; "
+                    "a nickname absorbs its keyword the same way")
 
 
 def _t_true_unknown() -> tuple[str, str]:
