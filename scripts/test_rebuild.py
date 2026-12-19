@@ -1135,10 +1135,14 @@ def _t_names_are_looked_up() -> tuple[str, str]:
         if violations:
             return ("FAIL", f"the official Chinese of {card!r} is blocked on its own: {violations}")
     # A hyphen is written several ways, and a line break may be the only thing
-    # the old extractors could not cross: only the lookup finds these.
-    for hyphenated in ("I like Half-Elf\nHunter a lot.", "I like Half\u2010Elf Hunter a lot."):
-        if "Half-Elf Hunter" not in locked(hyphenated):
-            return ("FAIL", f"a hyphenated name is no longer found: {hyphenated!r}")
+    # the old extractors could not cross: only the lookup finds these. (With a
+    # typographic dash, "Half-Elf Hunter" is still found by the old matching,
+    # so it would not show whether the lookup accepts the dash.)
+    for source, name in (("I like Half-Elf\nHunter a lot.", "Half-Elf Hunter"),
+                         ("I like Alzur\u2019s Double\u2013Cross a lot.", "Alzur's Double-Cross")):
+        if set(locked(source)) != {name}:
+            return ("FAIL", f"a name with a line break or a typographic dash is not locked whole: "
+                            f"{source!r}: {sorted(locked(source))}")
     # An ambiguous base name is a name too: the words inside it are not locked
     # on their own ("treant" in "Because Treant Mantis").
     for source, name in (("Because Treant Mantis is strong.", "Treant Mantis"),
@@ -1164,6 +1168,18 @@ def _t_names_are_looked_up() -> tuple[str, str]:
     # Mentioned on its own next to the descriptive name, the card is locked as before.
     if "Mahakam Horn" not in locked("I played Traps with Mahakam Horn. Mahakam Horn is a good card."):
         return ("FAIL", "Mahakam Horn mentioned on its own next to the descriptive name is no longer locked")
+    # The descriptive name may stand in the possessive as a whole: the cards
+    # inside it are still not locked on their own. The entry used to keep the
+    # 's ("Mahakam Horn's"), never lay inside its covering name, and blocked a
+    # translation that named the deck without the card ("号角陷阱…").
+    possessive = "Traps with Mahakam Horn's worst matchup is Soldiers."
+    if locked(possessive):
+        return ("FAIL", f"a descriptive name in the possessive leaves its cards locked: {sorted(locked(possessive))}")
+    violations = _gate(possessive, "号角陷阱最怕的对手是士兵。", "encn")
+    if violations:
+        return ("FAIL", f"a translation that names the deck without the card is blocked: {violations}")
+    if "Mahakam Horn" not in locked("Traps with Mahakam Horn's worst matchup is Mahakam Horn itself."):
+        return ("FAIL", "Mahakam Horn mentioned on its own after the possessive is no longer locked")
     return ("PASS", "extraction: card names found wherever they sit (function words, hyphen, colon, "
                     "line break); short deck nicknames locked, descriptive names and the cards inside "
                     "them not locked")
@@ -1217,10 +1233,10 @@ def _t_subsume_matches_whole_words() -> tuple[str, str]:
         violations = _gate(source, translation, "encn")
         if violations:
             return ("FAIL", f"a nickname followed by a hyphen is blocked: {source!r}: {violations}")
-    # The word may stand in the text in the plural outside the name: "It
+    # The word may stand in the text with an -s ending outside the name: "It
     # rains" is a mention of rain even though the nickname holds "Rain".
     if "rain" not in locked("Rain Renfri Beasts is strong. It rains in round three."):
-        return ("FAIL", "rain mentioned in the plural outside the nickname is no longer locked")
+        return ("FAIL", "rain mentioned with an -s ending outside the nickname is no longer locked")
     return ("PASS", "subsumption reads whole words: a coincidence inside another word or across two "
                     "no longer keeps the covered word locked; a possessive still holds the name")
 

@@ -439,7 +439,10 @@ def _drop_subsumed(
         if not r.get("canonical_en") or (not r.get("cn") and not is_ambiguous):
             kept.append(r)
             continue
-        term_f = _fold_words(r["term"])
+        # The term may be a whole name in the possessive ("Mahakam Horn's"
+        # for "Traps with Mahakam Horn's worst matchup"): the 's is not part
+        # of the name, or the entry never lies inside its covering name.
+        term_f = _fold_words(re.sub(r"['’]s\Z", "", r["term"]))
         canon_f = _fold_words(r["canonical_en"])
         if len(term_f) < 2:
             kept.append(r)
@@ -1008,7 +1011,7 @@ class TermAuthority:
         # Lazily-built lookup of every multi-word name of the table (see
         # lookup_names): the letters a first word starts with -> [(pattern,
         # canonical_en)]. Built once per instance.
-        self._name_index: dict[str, list[tuple["re.Pattern[str]", str, bool]]] | None = None
+        self._name_index: dict[str, list[tuple["re.Pattern[str]", str]]] | None = None
 
         self._loaded = False
         self._load_all()
