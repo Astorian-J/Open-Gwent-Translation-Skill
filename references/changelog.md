@@ -12,11 +12,13 @@
   - 删除 `agent.json`（844 行的命令清单）：仓库里只有健康检查读它。以后改命令不用再手工同步
   - `auto_pipeline.py`：删掉 `scan` 子命令和人读报告。门禁的残留检查本来就取自术语检查的结果，`scan` 只是
     把同一个检查器再跑一遍、筛出一个类目。`pre` 现在只输出 JSON 信封，没有 `--json` 开关
+    （原来不带 `--json` 时会在 JSON 后面再打一份人读报告）
   - `context_lock.py`：删掉 `add` / `check` 子命令，只留 `build`。锁表由 `prepare` 生成、由门禁核对。
     12-01 那次要靠 `add` 手动修的问题（全名卡被截断）已在同日的行为改动里从根上修掉：同一篇原文现在自动锁对
   - `check_translation.py`、`phase_c_check.py`：删掉各自重复的术语核对（内联跑 `term_enforcer`，用 `--skip-ta`
     关闭）。术语核对只由门禁 `completeness_guard.py` 的 `term_authority` 跑一次，prepare / finish 流程本来就
-    只走这一处。`check_translation.py` 单独运行时不再报术语违规，JSON 里不再有 `term_authority_violation` 类目
+    只走这一处。`check_translation.py` 单独运行时不再报术语违规，JSON 里不再有 `term_authority_violation` 类目；
+    `phase_c_check.py` 的 encn-10 只作为一条人工提示输出
   - `health_check.py`：随上面删掉 5 项——3 个脚本的存在性检查、格式骨架的空单元格测试、`agent.json` 清单无重复项。
     健康检查本体和其余检查项原样保留
   - `term_enforcer.py`：`term_missing_or_literal`（锁定的术语在译文里找不到）的 severity 由 `warning` 改成 `error`。
@@ -27,19 +29,24 @@
     默认只有 `python3`
   - `lite/SKILL.md`、`lite/AGENTS.md`、`flash/SKILL.md`：每条命令的第一行自动定位主 skill 目录（`GWENT_SKILL_DIR`
     优先，其次 `~/.claude`、`~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、`~/.config/opencode` 下的标准位置），
-    不再要求手动替换 `$SK`
+    不再要求手动替换 `$SK`。定位那一行不用管道，开了 pipefail 的 shell 里也不会让后面的命令静默中断；
+    每条命令都用 `&&` 串成一条。装在自定义目录（`install.sh` 的 `INSTALL_DIR`）时设 `GWENT_SKILL_DIR`
+    或改那一行，文档里写明了
   - 文档里教人用被删工具的段落一并删除：`translation_workflow.md` 的手动改锁表、格式骨架还原、差异审查脚本、
     回译验证；`AGENTS.md` 的 `scan` 一节和三个脚本的条目；四份 README 文件树里的对应行
   - 顺手删掉两个原来就没用的导入（`learn.py` 的 `Counter`、`lookup.py` 的 `re`）
 - **验证**（用户要求的三样）：
-  - 完整性检查 0 失败：110 → 106 PASS，少的 5 项见上
+  - 完整性检查 0 失败：110 → 106 PASS。账是：健康检查自身少 5 项（见上），它里面跑的回归用例少 1 项、
+    多 2 项
   - 回归 54 → 55 项全过
   - 用户自己译过的 17 组文章，同一份译文在精简前后各跑一遍真实的 `translate.py prepare` + `finish`
     （完整模式和 lite 模式各一遍），逐字段比对两边的退出码、JSON、翻译包和打印文字。除两类有意改动外完全相同：
     术语违规的 severity 标签（warning → error）和翻译包里印的命令（`python` → `python3`）
 - **用例**（新增 2 项，在精简前的代码上跑都报 FAIL）：退役的脚本、子命令、开关不得回来（都应是参数错误），
   `pre` 只输出 JSON，术语核对只由门禁跑一次；拦人的违规必须标 error。另有 3 项原来测的是被删的那两段包装
-  （失效保护、`--fix`、降级信号），改为直接测门禁上的同一行为；测 `diff_review` 和 `scan` 的断言随工具删除
+  （失效保护、`--fix`、降级信号），改为直接测门禁上的同一行为；测 `diff_review` 和 `scan` 的断言随工具删除。
+  独立审查指出两处覆盖变窄，已补：名字恰好以方向脚本结尾的别的脚本不算方向命令；门禁的失效保护
+  除了「锁文件损坏」，再测一支「锁文件能解析但形状不对」
 - **留给用户**：
   - 门禁报告里条目的先后顺序每次运行可能不同（内容相同）：有几处检查从集合里取结果，Python 每次启动时集合的
     遍历顺序不一样。原有行为，这次没有动（比对时固定了哈希种子才做到逐条、含顺序一致）。要不要改成固定顺序，

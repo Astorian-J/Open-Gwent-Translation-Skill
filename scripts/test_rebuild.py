@@ -1619,7 +1619,8 @@ def _t_true_unknown() -> tuple[str, str]:
 
 
 def _t_h1_guard_fail_closed() -> tuple[str, str]:
-    """A corrupted lock reaches the guard as [checker error], never as a PASS.
+    """An unusable lock (corrupted, or of the wrong shape) reaches the guard as
+    [checker error], never as a PASS.
 
     completeness_guard runs term_enforcer once, in its term_authority check
     (check 5). A lock term_enforcer cannot read makes it exit without a usable
@@ -1635,15 +1636,28 @@ def _t_h1_guard_fail_closed() -> tuple[str, str]:
             [sys.executable, str(SCRIPT_DIR / "completeness_guard.py"), str(tp),
              "--lock", str(bad), "--direction", "encn", "--json"],
             timeout=120)
+        # A lock that parses but has the wrong shape: no usable envelope from
+        # term_enforcer either — same clause, same verdict.
+        shaped = Path(td) / "shaped.json"
+        shaped.write_text("null", encoding="utf-8")
+        r2 = run_utf8(
+            [sys.executable, str(SCRIPT_DIR / "completeness_guard.py"), str(tp),
+             "--lock", str(shaped), "--direction", "encn", "--json"],
+            timeout=120)
+    verdicts = []
+    for run in (r, r2):
         try:
-            data = json.loads(r.stdout)["data"]
+            data = json.loads(run.stdout)["data"]
         except (json.JSONDecodeError, KeyError) as e:
-            return ("FAIL", f"guard stdout not clean JSON: {e}: {r.stdout[:200]}")
-    ta = next((c for c in data.get("checks", []) if c.get("name") == "term_authority"), {})
-    if (r.returncode != 1 or data.get("all_passed") is not False or ta.get("passed") is not False
-            or not any(v.get("term") == "[checker error]" for v in ta.get("violations", []))):
-        return ("FAIL", f"corrupted lock not fail-closed in the guard: ta={ta} exit={r.returncode}")
-    return ("PASS", "H1 fail-closed: corrupted lock -> guard term_authority [checker error], BLOCKED")
+            return ("FAIL", f"guard stdout not clean JSON: {e}: {run.stdout[:200]}")
+        ta = next((c for c in data.get("checks", []) if c.get("name") == "term_authority"), {})
+        verdicts.append((run.returncode, data.get("all_passed"), ta.get("passed"),
+                         [v.get("term") for v in ta.get("violations", [])]))
+    # (exit, all_passed, term_authority passed, violation terms)
+    if verdicts != [(1, False, False, ["[checker error]"])] * 2:
+        return ("FAIL", f"an unusable lock is not fail-closed in the guard: {verdicts}")
+    return ("PASS", "H1 fail-closed: a corrupted lock and a wrong-shaped lock -> guard term_authority "
+                    "[checker error], BLOCKED")
 
 
 def _t_h2_fix_applies() -> tuple[str, str]:
@@ -1888,8 +1902,11 @@ def _t_direction_required() -> tuple[str, str]:
         "Without --direction, python scripts/translate.py prepare exits with code 2.",
         "Before this fix, python scripts/translate.py prepare source.md guessed the direction.",
         "```\npython scripts/translate.py prepare \"my #1 deck.md\" --direction encn\n```",
-        # A script that takes no direction at all is not a direction command.
+        # A script that takes no direction at all is not a direction command,
+        # and a script whose name merely ends with a direction script's name
+        # is not that script.
         '```\npython3 scripts/lookup.py "Geralt" --plain\n```',
+        "```\npython3 scripts/retranslate.py source.md\n```",
         "run `translate.py finish` after translating",
         '```\npython3 "$SK/scripts/translate.py" prepare /tmp/a.md --direction encn --lite && \\\n'
         "cat /tmp/a.pack.md\n```",

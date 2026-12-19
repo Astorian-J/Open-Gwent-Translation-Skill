@@ -50,7 +50,9 @@ agent_created: true
 lite 没有自己的脚本，复用主 skill。主 skill 装在 `~/.claude/skills/gwent-translation-pro`
 （或 `~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、`~/.config/opencode` 下的同名位置）；
 设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。下文每条命令的第一行都会自动找到它，
-不用手动定位、不用替换路径。报「找不到文件」说明主 skill 没装，先跑仓库的 `install.sh`。
+不用手动定位、不用替换路径。报「找不到文件」说明在这几个位置都没找到主 skill：没装就先跑仓库的
+`install.sh`；装在了别的位置（`install.sh` 支持自定义 `INSTALL_DIR`），就设 `GWENT_SKILL_DIR`，
+或把命令里 `SK=` 那一行换成实际路径。
 
 ## 流程（标准 3 步 = 2 条命令 + 1 次翻译）
 
@@ -60,7 +62,7 @@ lite 没有自己的脚本，复用主 skill。主 skill 装在 `~/.claude/skill
 
 ```bash
 printf '%s\n' "要翻译的内容" > /tmp/gwent-lite-src.md && \
-SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -70,7 +72,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 cat > /tmp/gwent-lite-src.md <<'EOF'
 要翻译的内容（可多行）
 EOF
-SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}"
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -97,7 +99,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 
 ```bash
 printf '%s\n' "你的译文" > /tmp/gwent-lite-out.md && \
-SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   --source /tmp/gwent-lite-src.md --direction encn --lite
 ```
@@ -120,7 +122,7 @@ python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
 ```bash
 printf '%s\n' "原文" > /tmp/gwent-lite-fast-src.md && \
 printf '%s\n' "你的译文" > /tmp/gwent-lite-fast-out.md && \
-SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
+SK="${GWENT_SKILL_DIR:-$(for d in .claude .agents .kimi .zcode .codex .config/opencode; do if [ -d "$HOME/$d/skills/gwent-translation-pro" ]; then echo "$HOME/$d/skills/gwent-translation-pro"; break; fi; done)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-fast-out.md \
   --source /tmp/gwent-lite-fast-src.md --direction encn --lite
 ```
