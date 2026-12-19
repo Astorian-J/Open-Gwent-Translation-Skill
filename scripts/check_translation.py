@@ -280,8 +280,6 @@ def load_fuzzy_fixes():
 
 # --- Tunable thresholds ---
 
-# Provision 顺序检查：人口高出战力超过此容差视为可疑「X for Y」反转
-SUSPICIOUS_ORDER_MARGIN = 5
 # 中文残留名最短长度，跳过单字避免「的/了」等误匹配
 MIN_CN_RESIDUE_LEN = 2
 # 「译文仍是源语言」的优势判定门槛（英→中）：英文词超过汉字两倍且多于这个数才判
@@ -296,9 +294,6 @@ PROVISION_FEE_PARALLEL = re.compile(r'(\d+)\s*费\s*(\d+)\s*点?\s*战力')
 
 # Identical numbers (likely reversed)
 IDENTICAL_NUMBERS = re.compile(r'(\d+)\s*人口\s*\1\s*战力')
-
-# Suspicious order: pop much higher than power
-POWER_PROVISION_ORDER = re.compile(r'(\d+)\s*人口\s*(\d+)\s*战力')
 
 # Chinese numerals. 「一点」 is a numeral only in front of a stat noun and not
 # right after 多 / 差 / 早 / …: 有一点强, 多一点增益, 差一点伤害 are ordinary
@@ -668,17 +663,7 @@ def check_translation(
             f"check if 'X for Y' was reversed"
         )
 
-    # 3. Check suspicious population/power order
-    order_matches = POWER_PROVISION_ORDER.findall(text)
-    for match in order_matches:
-        pop, pwr = int(match[0]), int(match[1])
-        if pop > pwr + SUSPICIOUS_ORDER_MARGIN:
-            issues.append(
-                f"suspicious order: 「{pop}人口{pwr}战力」— population much higher than power, "
-                f"verify source 'X for Y' format"
-            )
-
-    # 4. Check forbidden terms
+    # 3. Check forbidden terms
     for forbid, replace in forbidden_terms.items():
         for match in re.finditer(re.escape(forbid), text):
             idx = match.start()
@@ -1051,7 +1036,6 @@ def check_term_authority_violations(
 ISSUE_CATEGORIES = {
     "provision mix:": "provision_mix",
     "identical numbers:": "identical_numbers",
-    "suspicious order:": "suspicious_order",
     "forbidden term:": "forbidden_term",
     "outdated card name:": "outdated_card_name",
     "ambiguous name:": "ambiguous_name",

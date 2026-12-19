@@ -25,6 +25,9 @@
 | braindead deck | 轮椅、轮椅卡组、无脑卡组 | | Easy to play, low skill ceiling |
 | Nerf | 削弱 | | Reduce card strength |
 | Buff / Boost | 增强 | | Increase card strength |
+| Compass | 罗盘 | | Magic Compass, as the deck is called |
+| Constructs | 构造体 | | Construct archetype |
+| Sesame | 芝麻开门 | | Open, Sesame! |
 
 ### 卡牌信息 (Card Info)
 
@@ -184,6 +187,7 @@
 | discard sk | 弃牌岛 | SK archetype | Bran discard |
 | self-wound sk | 自残岛 | SK archetype | Self-damage |
 | armor sk | 互口岛 | SK archetype | Armor abuse |
+| armor spam | 互口岛 | SK archetype | Armor abuse |
 | soldiers nr | 士兵北 | NR archetype | Soldier synergy |
 | mages nr | 法师北 | NR archetype | Mage synergy |
 | siege nr | 攻城北 | NR archetype | Machine focus |
@@ -287,6 +291,11 @@
 
 ### 已知社区别称
 优先使用本文件及 `cn_fuzzy_fixes.md` 中记录的社区别称。
+
+门禁只强制**短的俗称**：每个词首字母大写，或只带 deck / decks（GN deck、Eist Warriors、
+Lippy decks）。它出现在任何位置都按上表锁。**带小写词的描述性名字**（Traps with Mahakam
+Horn、Fruits Thrive with Dandelion Poet）是文章自己的措辞，不锁，按语境译；它里面的卡名
+也不单独锁，除非这张卡的名字在别处单独出现（裁决见 term_decisions 2026-12-19）。
 
 ### 未知卡组名（无社区别称时）
 若原文为 **领袖 + 卡牌/机制** 的组合形式，按以下规则直译：

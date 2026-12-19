@@ -14,7 +14,7 @@ Tłumaczenie maszynowe treści o Gwincie zawodzi w przewidywalny sposób: oficja
 
 - **Dwukierunkowe i świadome kierunku** — EN→CN z tonem społeczności graczy Bilibili (krótkie, dosadne zdania, strona czynna); CN→EN w naturalny angielski zachowujący terminy społeczności i nie oflagujący angielskich nazw kart we własnym wyniku jako resztek. Kierunek to wymagany argument każdej komendy potoku (`--direction encn` / `cnen`); od niego zależą pakiet tłumaczenia, blokada terminów i bramka. Skrypty nie zgadują kierunku po tekście.
 - **1381 kart zablokowanych dosłownie** — Oficjalna nazwa EN/CN każdej karty, kategoria, atrybuty (rzadkość / frakcja) i tekst zdolności są ładowane z oficjalnych danych CDPR i egzekwowane dosłownie. Dane kart nigdy nie są ponownie tłumaczone. Dane kart są pobierane w czasie instalacji (uruchom `install.sh` lub `scripts/build_effect_reference.py --fetch`); nie są commitowane do repozytorium — patrz NOTICE.
-- **58 nazw talii społeczności + 190 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
+- **58 nazw talii społeczności + 194 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
 - **Nieprzetłumaczone wyniki są blokowane** — `finish` odrzuca wynik, który nie jest tłumaczeniem: chiński tekst zostawiony w tłumaczeniu CN→EN, wynik EN→CN, który w większości pozostaje angielski (oceniane proporcjonalnie; znane luki patrz [AGENTS.md](AGENTS.md)), albo dosłowna kopia źródła. Sprawdzają to pełna bramka i bramka lite.
 - **Wstrzykiwanie slangu i żargonu** — Angielski slang (op, brick, tutor, mulligan, on steroids, sweet spot...) jest wykrywany w źródle i wstępnie wstrzykiwany z docelowym tłumaczeniem, więc przestaje być bełkotem.
 - **Zachowanie retoryki i tonu** — Metafory, hiperbola i sarkazm są tłumaczone przez *intencję*, nie słowo w słowo. "Loud design" nie stanie się "zbyt głośnym". Pakiet każe też tłumaczowi przeczytać cały tekst, zanim zacznie pisać, wyjaśnić, do czego odnosi się każda wzmianka, i pisać dla czytelnika w języku docelowym.
@@ -145,7 +145,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 58 deck names + 190 competitive terms / slang
+│   ├── competitive_terms.md     # 58 deck names + 194 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -183,8 +183,8 @@ gwent-translation-pro/
     ├── backtranslate.py         # Back-translation check
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (105 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (49 tests)
+    ├── health_check.py          # Integrity check (110 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (54 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 

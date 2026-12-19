@@ -312,7 +312,7 @@ JSON data:
 ```
 
 Issue categories include: `provision_mix`, `identical_numbers`,
-`suspicious_order`, `forbidden_term`, `outdated_card_name`, `ambiguous_name`,
+`forbidden_term`, `outdated_card_name`, `ambiguous_name`,
 `chinese_numerals`, `passive_voice`, `english_parentheses`, `english_colon`,
 `abbreviation`, `typo`, `homophone`, `deck_abbreviation`, `english_residue`,
 `chinese_residue`, `term_authority_violation`, `untranslated`.
@@ -431,6 +431,12 @@ Issue types:
 - `term_missing_or_literal`: Locked term is absent or possibly translated with an unrecognized phrase.
 - `ambiguous_not_disambiguated`: Ambiguous base name used without specifying the variant.
 
+A locked Chinese name counts as present when the translation reads it as one
+string. Two things do not break that reading: an English gloss in brackets
+inside the name (黄金孽鬼像（GN）卡组 reads as 黄金孽鬼像卡组) and the separator
+dot typed either way (弗农·罗契, 伊瓦‧邪眼). Brackets holding Chinese are part
+of the name (赤诚黑市（带剧情）).
+
 ### `health_check.py`
 
 Verifies that the skill installation is complete and functional.
@@ -476,7 +482,10 @@ All translation rules and data live in `references/`:
 - `card_names_4lang.json` — Verified English↔Chinese card name mappings (build-time generated; see `card_overrides.md` for hand-maintained aliases/renamed).
 - `terminology_map.md` — Core concept translations.
 - `keywords_map.md` — Game keyword translations.
-- `competitive_terms.md` — Community slang and deck names.
+- `competitive_terms.md` — Community slang and deck names. A short deck nickname
+  (GN deck, Eist Warriors) is locked wherever it sits in the source; a descriptive
+  name (Traps with Mahakam Horn) is not locked and covers the cards named inside
+  it.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.

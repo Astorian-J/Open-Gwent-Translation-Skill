@@ -201,11 +201,11 @@ High-frequency items the agent can use without lookup:
 | English | Chinese |
 |---------|---------|
 | no unit archetype | 气宗 |
-| Arachas Swarm | 蟹蜘蛛 |
+| Arachas Swarm | 不息虫群 |
 | Fruits / Fruits midrange | 蛆妈 / 破烂怪 |
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
-| enemy boost (NG) | 毒奶 |
+| Enemy Boost (NG) | 帝国毒奶 |
 
 For anything not listed, run `lookup.py`.
 

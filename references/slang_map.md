@@ -52,3 +52,5 @@ the hard-layer (enforced) / soft-layer (register hint) split clean.
 |---|---|---|---|
 | point slam | 砸分/裸堆战力 | 点数重击 | raw points play |
 | win condition | 制胜条件/赢牌核心 | 胜利条件 | often abbreviated wincon |
+| poison spam | 毒奶 | 毒药刷屏 | NG poison archetype; 帝国毒奶 when the deck is named |
+| placeholder | 占位牌/占位式 | 占位符 | a card or change that only holds a slot; 占位符 is the software term |

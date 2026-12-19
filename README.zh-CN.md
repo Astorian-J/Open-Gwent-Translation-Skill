@@ -12,7 +12,7 @@
 
 - **双向 + 方向感知** —— EN→CN 用 Bilibili 玩家社区口吻（短句、主动语态）；CN→EN 译成自然英文并保留社区术语，也不会把译文里的英文卡名误判为"未翻译残留"。方向是每条流水线命令的必填参数（`--direction encn` / `cnen`），翻译包、术语锁和门禁都跟着它走；脚本不会从文本猜方向。
 - **1381 张卡逐字锁定** —— 每张卡的官方中英文名、类别、属性（稀有度/阵营）、效果文本从 CDPR 官方数据加载并逐字强制，卡牌信息绝不"再翻译"。卡牌数据在安装时拉取（运行 `install.sh` 或 `scripts/build_effect_reference.py --fetch`），不入库——见 NOTICE。
-- **58 个社区卡组名 + 190 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
+- **58 个社区卡组名 + 194 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
 - **拦住没翻的译文** —— `finish` 拒收还算不上翻译的输出：中→英译文里留着中文、英→中译文仍以英文为主（按占比判断，已知漏洞见 [AGENTS.md](AGENTS.md)）、或与原文一字不差。完整门禁和精简版门禁都查。
 - **黑话/行话注入** —— 源文里的英文黑话（op、brick、tutor、mulligan、on steroids、sweet spot……）会被检测并预注入意向译法，不再翻成看不懂的东西。
 - **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。翻译包还会提醒译者先通读全文再动笔、把指代理清、按目标语言读者的读感来写。
@@ -141,7 +141,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # 关键词翻译
 │   ├── category_map.md          # 卡牌类别（遗物、构造体……）
 │   ├── card_attributes_map.md   # 稀有度 + 阵营名/缩写
-│   ├── competitive_terms.md     # 58 个卡组名 + 190 条比赛术语/黑话
+│   ├── competitive_terms.md     # 58 个卡组名 + 194 条比赛术语/黑话
 │   ├── slang_map.md             # 黑话/行话提示（op、brick、tutor……）
 │   ├── effect_text.json         # 官方效果文本（构建期生成，由 build_effect_reference.py 拉取；见 NOTICE）
 │   ├── cn_fuzzy_fixes.md        # 中文错字/缩写修正
@@ -174,8 +174,8 @@ gwent-translation-pro/
 │   ├── backtranslate.py         # 回译检查
 │   ├── lookup.py                # 术语/卡牌查询（词表 + 1381 卡全库）
 │   ├── learn.py                 # 学习新术语
-│   ├── health_check.py          # 完整性检查（105 PASS）
-│   ├── test_rebuild.py          # 行为回归套件（49 用例）
+│   ├── health_check.py          # 完整性检查（110 PASS）
+│   ├── test_rebuild.py          # 行为回归套件（54 用例）
 │   └── _shared.py               # 共享逻辑（TermAuthority、run_utf8）
 ├── lite/                    # 精简版 skill（聊天翻译）
 │   ├── SKILL.md                 # 精简版 skill 工作流（聊天翻译）

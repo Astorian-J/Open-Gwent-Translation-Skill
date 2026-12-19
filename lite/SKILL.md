@@ -171,10 +171,10 @@ finish 会从源文现算术语锁兜底，翻错的名词照样被拦（违规�
 | 英文 | 中文 |
 |------|------|
 | no unit archetype | 气宗 |
-| Arachas Swarm | 蟹蜘蛛 |
+| Arachas Swarm | 不息虫群 |
 | Fruits / Fruits midrange | 蛆妈 / 破烂怪 |
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
-| enemy boost (NG) | 毒奶 |
+| Enemy Boost (NG) | 帝国毒奶 |
 
 > 表里没有的具体卡名 / 冷门术语，调 `lookup.py` 查（第 1 步 prepare 的锁表通常已覆盖）。

@@ -1081,49 +1081,129 @@ def _t_single_char_official_cn() -> tuple[str, str]:
                      "its absence still blocks)")
 
 
-def _t_name_inside_capitalized_run() -> tuple[str, str]:
-    """EN->CN extraction: a card name is found even when it sits inside a longer
-    run of capitalized words; a deck nickname is not.
+def _t_names_are_looked_up() -> tuple[str, str]:
+    """EN->CN extraction: card and deck names are looked up in the table, not
+    guessed from the shape of the sentence.
 
-    The phrase extractor takes a run greedily from its first word, so
-    "Because Brokilon Sentinel" yielded "Because Brokilon" and
-    "Inspired Zeal Viraxas" yielded nothing usable: the card name was never
-    locked, only its single word (inspired) was — a lock the translation could
-    not satisfy. Only card names are rescued: their official Chinese is settled,
-    while deck nicknames ("Cache Scenario" -> 剧情黑市) are community wording
-    that must not start being enforced mid-sentence. A nickname that is not
-    locked is still one name, so the cards named inside it ("Renfri" in "Rain
-    Renfri Beasts") are not locked on their own."""
+    The phrase extractors guess a name from capitalization, and a guess is
+    only as good as its pattern: each run was taken greedily from its first
+    word ("Because Brokilon Sentinel" -> "Because Brokilon", "Call of Harmony
+    a"), a hyphen ended a word ("Half-Elf Hunter" -> "Elf Hunter"), a function
+    word could not precede a colon ("Temple of Melitele: Congregation" ->
+    "Melitele: Congregation"). The name itself was not locked and the words
+    inside it were, so a translation that carried the official Chinese was
+    blocked. A lookup is a membership test: a name is found wherever it sits,
+    however the sentence continues and over a line break, and nothing that is
+    not in the table can be found.
+
+    Deck names follow the user's ruling (term_decisions 2026-12-19). A short
+    nickname — every word capitalized, or only deck / decks in lowercase — is
+    locked wherever it sits. A descriptive name, one carrying a lowercase
+    word, is the article's own wording and is not locked. Either way the cards
+    named inside a deck name are not locked on their own, unless the card is
+    also mentioned on its own."""
     ta = TermAuthority()
 
     def locked(text: str) -> dict[str, str]:
         return {r["canonical_en"]: r["cn"] for r in ta.get_all_for_text(text)}
 
-    got = locked("Because Brokilon Sentinel is strong, NR | Inspired Zeal Viraxas (a.k.a. Homelander). "
-                 "Because Cache Scenario is strong.")
-    for need, cn in (("Brokilon Sentinel", "布洛克莱昂哨兵"), ("Inspired Zeal", "灼心狂热")):
-        if got.get(need) != cn:
-            return ("FAIL", f"extraction missed the card {need!r} inside a capitalized run (got {got.get(need)!r})")
+    cards = ("Brokilon Sentinel", "Inspired Zeal", "Call of Harmony", "Half-Elf Hunter",
+             "Alzur's Double-Cross", "Temple of Melitele: Congregation")
+    text = ("Because Brokilon Sentinel is strong, NR | Inspired Zeal Viraxas (a.k.a. Homelander). "
+            "I like Call of Harmony a lot. Half-Elf Hunter and Alzur’s Double-Cross saw play. "
+            "Temple of Melitele: Congregation is the deck.")
+    got = locked(text)
+    for card in cards:
+        if got.get(card) != ta.resolve(card)["cn"]:
+            return ("FAIL", f"the card {card!r} is not locked with its official Chinese "
+                            f"(got {got.get(card)!r})")
     if "inspired" in {k.lower() for k in got}:
         return ("FAIL", "inspired is still locked on its own although every occurrence "
                         "sits inside the locked name Inspired Zeal")
-    if "Cache Scenario" in got:
-        return ("FAIL", "a deck nickname is now locked from the middle of a capitalized run")
-    # A nickname is still one name: "The Rain Renfri Beasts deck" does not
-    # mention Renfri on her own, so she is not locked alone inside it — the
-    # translation says 下雨野兽岛 and has no 伦芙芮 to give. Mentioned on her
-    # own next to the nickname, she is locked as before.
-    if "Renfri" in locked("The Rain Renfri Beasts deck is strong this patch."):
-        return ("FAIL", "Renfri is locked on its own inside the nickname Rain Renfri Beasts")
-    if "Renfri" not in locked("I faced the Rain Renfri Beasts deck twice. Renfri is the engine."):
-        return ("FAIL", "Renfri mentioned on her own next to the nickname is no longer locked")
-    # A run may continue over a line break: a card name split by hard-wrapping is
-    # still found ("I won with Brokilon\\nSentinel on the ladder.").
-    if locked("I won with Brokilon\nSentinel on the ladder.").get("Brokilon Sentinel") != "布洛克莱昂哨兵":
+    if locked("I won with Brokilon\nSentinel on the ladder.").get("Brokilon Sentinel") != ta.resolve("Brokilon Sentinel")["cn"]:
         return ("FAIL", "a card name split by a line break is no longer found")
-    return ("PASS", "extraction: card names found inside capitalized runs and across a line break; "
-                     "the covered single word is not locked alone; deck nicknames are left as "
-                     "before and cover the cards named inside them")
+
+    # A short nickname is locked wherever it sits; the card named inside it
+    # ("Lippy" in "Lippy decks") is not locked on its own.
+    short = locked("Because Cache Scenario is strong, I faced the Eist Warriors build and two Lippy decks.")
+    for nickname, cn in (("Cache Scenario", "剧情黑市"), ("Eist Warriors", "埃斯特征战"), ("Lippy decks", "现冥卡组")):
+        if short.get(nickname) != cn:
+            return ("FAIL", f"the short deck nickname {nickname!r} is not locked (got {short.get(nickname)!r})")
+    if "Lippy Gudmund" in short:
+        return ("FAIL", "the card inside the nickname Lippy decks is locked on its own")
+
+    # A descriptive name is not locked, and neither are the cards inside it.
+    descriptive = locked("Blaze of Glory Eist Warriors and Traps with Mahakam Horn are strong.")
+    for name in ("Blaze of Glory Eist Warriors", "Traps with Mahakam Horn", "Eist Warriors", "Mahakam Horn"):
+        if name in descriptive:
+            return ("FAIL", f"{name!r} is locked although it only occurs inside a descriptive deck name")
+    # Mentioned on its own next to the descriptive name, the card is locked as before.
+    if "Mahakam Horn" not in locked("I played Traps with Mahakam Horn. Mahakam Horn is a good card."):
+        return ("FAIL", "Mahakam Horn mentioned on its own next to the descriptive name is no longer locked")
+    return ("PASS", "extraction: card names found wherever they sit (function words, hyphen, colon, "
+                    "line break); short deck nicknames locked, descriptive names and the cards inside "
+                    "them not locked")
+
+
+def _t_subsume_matches_whole_words() -> tuple[str, str]:
+    """EN->CN extraction: a word that only occurs inside a longer locked name
+    is not locked on its own, and the check reads whole words.
+
+    The occurrence scan removed every separator from the text before looking
+    for the term, so "zeal" was also found inside "Red Haze a lot" and "rain"
+    inside "train". One such coincidence anywhere in the article kept the
+    subsumed word locked, and with it the false block it causes: the official
+    Chinese of the long name (灼心狂热) does not count as the short one's
+    (狂热), so the translation could never satisfy the leftover lock. A
+    possessive is still the name ("Cleaver's Muscle" holds Cleaver); a word on
+    its own next to the long name is locked as before."""
+    ta = TermAuthority()
+
+    def locked(text: str) -> set[str]:
+        return {r["canonical_en"].lower() for r in ta.get_all_for_text(text)}
+
+    for text, word in (("Inspired Zeal is strong. I love the blaze a lot, and Red Haze sees play.", "zeal"),
+                       ("Torrential Rain is strong. I take the train home.", "rain"),
+                       ("I won with Cleaver's Muscle.", "cleaver"),
+                       ("Top SY is Lined Pockets Crimes, then Pockets Crimes.", "crime"),
+                       ("Half-Elf Hunter is a good card.", "elf")):
+        if word in locked(text):
+            return ("FAIL", f"{word!r} is still locked although it only occurs inside a longer name: {text!r}")
+    if "cleaver" not in locked("I won with Cleaver's Muscle. Cleaver is the engine."):
+        return ("FAIL", "Cleaver mentioned on its own next to Cleaver's Muscle is no longer locked")
+    # The name may stand in the text with its last word pluralized.
+    if "golden nekker" in locked("I faced GN decks twice."):
+        return ("FAIL", "the card inside the nickname is locked on its own when the text writes GN decks")
+    if "crime" not in locked("SY crimes are strong this patch."):
+        return ("FAIL", "the category crime is no longer locked when it is mentioned on its own")
+    return ("PASS", "subsumption reads whole words: a coincidence inside another word or across two "
+                    "no longer keeps the covered word locked; a possessive still holds the name")
+
+
+def _t_every_official_card_name_passes() -> tuple[str, str]:
+    """EN->CN: every official card name passes the gate when its official
+    Chinese is copied verbatim.
+
+    The whole card table is gated in one lock: each name in a sentence of its
+    own ("I like … a lot." — the shape that made the old extractors greedy),
+    the translation carrying the official Chinese. Nine names used to be
+    blocked with nothing missing (Alzur's Double-Cross, Call of Harmony,
+    Temple of Melitele: Congregation, …). Ambiguous base names are left out:
+    a bare base is blocked by design until a full name is chosen
+    (see _t_ambiguous_rebuild)."""
+    ta = TermAuthority()
+    names = sorted({(e["canonical_en"], e["cn"]) for e in ta._entries.values()
+                    if e["type"] == "card" and e["cn"] and e["canonical_en"].lower() not in ta._ambiguous},
+                   key=lambda x: x[0].lower())
+    if len(names) < 1300:
+        return ("FAIL", f"card table incomplete: {len(names)} names")
+    source = "\n".join(f"I like {en} a lot." for en, _ in names)
+    translation = "\n".join(f"我很喜欢{cn}。" for _, cn in names)
+    violations = _gate(source, translation, "encn")
+    if violations:
+        return ("FAIL", f"{len(violations)} of {len(names)} official card names are blocked although the "
+                        f"translation carries their official Chinese: {violations[:5]}")
+    return ("PASS", f"official card names: all {len(names)} pass the gate with their official Chinese")
 
 
 def _t_official_keyword_data() -> tuple[str, str]:
@@ -1178,6 +1258,132 @@ def _t_official_keyword_data() -> tuple[str, str]:
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
                      "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
                      "but neither the bare word fruits nor capitalized Fruits / Tutor as cards")
+
+
+def _t_chinese_name_matching() -> tuple[str, str]:
+    """EN->CN: a Chinese name is read as one string. An English gloss set in
+    brackets inside it, or the separator dot typed the other way, does not
+    hide the name.
+
+    A translator may set the English abbreviation inside a name
+    (黄金孽鬼像（GN）卡组), as the user's own November translation does; with the
+    nickname locked as a whole, that rendering no longer read as
+    黄金孽鬼像卡组. And the card table itself writes the dot two ways (弗农·罗契,
+    伊瓦‧邪眼): a translation that typed the other character was blocked for a
+    name it carried. Brackets holding Chinese are part of a name
+    (赤诚黑市（带剧情）) and stay; a name written without its dot is not the name.
+    The absorb guard is unchanged (冒牌希里 is not 希里), with one exception: a
+    deck nickname is built from its cards' names, so it does not absorb them —
+    黄金孽鬼像 inside 黄金孽鬼像卡组 is the card mentioned."""
+    for source, translation in (
+            ("I faced GN decks twice.", "我碰了两次黄金孽鬼像（GN）卡组。"),
+            ("I faced the Jackpot Yago list.", "大奖船长 (Jackpot Yago) 卡组很好玩。"),
+            ("Ivar Evil-Eye got buffed.", "伊瓦·邪眼增强了。"),
+            ("I played Cache Devo Scenario.", "我玩了赤诚黑市（带剧情）。"),
+            # A nickname is built from its cards' names, so it does not absorb
+            # them: with the card locked on its own as well, 黄金孽鬼像 inside
+            # 黄金孽鬼像（GN）卡组 is the card mentioned.
+            ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像（GN）卡组不带它。它也在黄金孽鬼像的范围内。"),
+            ("GN decks don't run it. It fits GN range too.", "黄金孽鬼像卡组不带它。它也在 GN 的范围内。")):
+        if _gate(source, translation, "encn"):
+            return ("FAIL", f"a correct translation is blocked: {source!r} -> {translation!r}: "
+                            f"{_gate(source, translation, 'encn')}")
+    for source, translation in (
+            ("Ivar Evil-Eye got buffed.", "伊瓦邪眼增强了。"),
+            ("I played Cache Devo Scenario.", "我玩了赤诚黑市。")):
+        if not _gate(source, translation, "encn"):
+            return ("FAIL", f"a name written differently is no longer blocked: {translation!r}")
+    sup, degraded = _build_cjk_suppress({})
+    counts = (count_occurrences("黄金孽鬼像（GN）卡组", ["黄金孽鬼像卡组"]),
+              count_occurrences("伊瓦‧邪眼增强了。", ["伊瓦·邪眼"]),
+              count_occurrences("赤诚黑市（带剧情）", ["赤诚黑市（带剧情）"]),
+              count_occurrences("玩家用了冒牌希里解场", ["希里"], cjk_suppress=sup),
+              count_occurrences("黄金孽鬼像卡组很强。", ["黄金孽鬼像"], cjk_suppress=sup))
+    if degraded or counts != (1, 1, 1, 0, 1):
+        return ("FAIL", f"name matching counts {counts} (degraded: {degraded})")
+    return ("PASS", "Chinese name matching: an English gloss in brackets and either separator dot "
+                    "keep the name readable; brackets holding Chinese stay; absorb unchanged except "
+                    "that a nickname does not absorb its own card")
+
+
+def _t_provision_above_power_is_normal() -> tuple[str, str]:
+    """EN->CN: a provision far above the power is a card's real stat, not a
+    reversed "X for Y".
+
+    check_translation flagged every "X人口Y战力" whose provision exceeded the
+    power by more than 5 as a suspicious order. 373 of the 1381 cards are built
+    that way (Geralt: Igni is 2 power for 10 provisions), so the rule blocked
+    the correct figure and asked for a reversal. The order is still checked
+    where a reversal shows: an "N人口N战力" the source does not state is caught
+    by the identical-numbers rule (see _t_style_rules_spare_correct_text)."""
+    from check_translation import check_translation
+    for source, text in (("Geralt: Igni is 2 for 10.", "杰洛特：伊格尼法印是10人口2战力。"),
+                         ("It is a 5 for 20 unit.", "它是20人口5战力的单位。")):
+        issues, _ = check_translation(text, direction="encn", source_text=source)
+        if issues:
+            return ("FAIL", f"a real stat is still flagged: {text!r}: {issues}")
+    return ("PASS", "provision above power: 10人口2战力 and 20人口5战力 pass as the cards' real stats")
+
+
+def _t_slang_table_merge() -> tuple[str, str]:
+    """The Community Slang table that was never loaded is gone; what it alone
+    knew lives in the loaded tables (user ruling, term_decisions 2026-12-19).
+
+    competitive_terms takes armor spam and the three single-word community
+    names (Compass, Constructs, Sesame); slang_map takes poison spam and
+    placeholder as hints. Not taken: PTS (the table already uses pts for the
+    test server — `ptr / pts`), and two phrases that are ordinary Chinese once
+    written down (full-fledged buff, two-step change), because a slang row's
+    Chinese is also registered as a CN->EN lock. The quick tables of the three
+    SKILL / AGENTS documents now agree with the gate: Arachas Swarm is the card
+    不息虫群, and with the nickname locked the source's Enemy Boost needs
+    帝国毒奶, not the bare 毒奶."""
+    ta = TermAuthority()
+    refs = SCRIPT_DIR.parent / "references"
+    if "Community Slang" in (refs / "terminology_map.md").read_text(encoding="utf-8"):
+        return ("FAIL", "terminology_map.md still carries the unloaded Community Slang table")
+    for row, cn in (("poison spam", "毒奶"), ("placeholder", "占位牌/占位式")):
+        if ta._slang.get(row, {}).get("intended_cn") != cn:
+            return ("FAIL", f"slang_map lacks {row!r} -> {cn!r}")
+    for row in ("full-fledged buff", "two-step change", "pts"):
+        if row in ta._slang:
+            return ("FAIL", f"slang_map carries {row!r} although it was ruled out")
+    if ta.resolve("PTS") is not None:
+        return ("FAIL", "PTS is registered although the table uses pts for the test server")
+    if ta.resolve("Cache Scenario")["cn"] != "剧情黑市":
+        return ("FAIL", "the deck-name row Cache Scenario -> 剧情黑市 is gone")
+    if _gate("Armor spam got nerfed.", "互口岛被削了。", "encn"):
+        return ("FAIL", f"armor spam locked to something else: {_gate('Armor spam got nerfed.', '互口岛被削了。', 'encn')}")
+    if not [v for v in _gate("Armor spam got nerfed.", "护甲堆砌被削了。", "encn") if v.lower().startswith("armor spam")]:
+        return ("FAIL", "armor spam is no longer locked to 互口岛")
+    for row in ("Compass", "Constructs", "Sesame"):
+        if not ta.resolve(row):
+            return ("FAIL", f"competitive_terms lacks the community name {row!r}")
+
+    from check_translation import check_translation
+    for source, text, warned in (("This is just a placeholder nerf.", "这只是占位式削弱。", False),
+                                 ("This is just a placeholder nerf.", "这只是占位符削弱。", True)):
+        # A slang miss is a warning: it never blocks.
+        _, warnings = check_translation(text, direction="encn", source_text=source)
+        if any("placeholder" in w for w in warnings) != warned:
+            return ("FAIL", f"placeholder hint wrong for {text!r}: {warnings}")
+
+    for doc in ("lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md"):
+        rows = [line for line in (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8").split("\n")
+                if line.startswith("|")]
+        for en, cn in (("Arachas Swarm", "不息虫群"), ("Enemy Boost (NG)", "帝国毒奶")):
+            if f"| {en} | {cn} |" not in rows:
+                return ("FAIL", f"{doc}: the quick table does not say {en!r} -> {cn!r}")
+    if _gate("Arachas Swarm is a good leader.", "不息虫群是个好领袖。", "encn"):
+        return ("FAIL", f"the official card name Arachas Swarm is blocked: "
+                        f"{_gate('Arachas Swarm is a good leader.', '不息虫群是个好领袖。', 'encn')}")
+    if _gate("I faced Enemy Boost twice.", "我碰了两次帝国毒奶。", "encn"):
+        return ("FAIL", f"the quick table's 帝国毒奶 is blocked: {_gate('I faced Enemy Boost twice.', '我碰了两次帝国毒奶。', 'encn')}")
+    if not [v for v in _gate("I faced Enemy Boost twice.", "我碰了两次毒奶。", "encn") if v.startswith("Enemy Boost")]:
+        return ("FAIL", "Enemy Boost is no longer locked to 帝国毒奶")
+    return ("PASS", "slang table merged: armor spam / Compass / Constructs / Sesame enforced or listed, "
+                    "poison spam / placeholder hinted, PTS and two ordinary phrases not taken; "
+                    "quick tables of lite / flash agree with the gate")
 
 
 def _t_extraction_is_seed_independent() -> tuple[str, str]:
@@ -1271,7 +1477,7 @@ def _t_style_rules_spare_correct_text() -> tuple[str, str]:
         ("It is a gold card.", "它是一张金色卡。", "gold」 -> 金卡"),
         ("Order NR took a nerf.", "命令北被削了。", "order」 -> 指令"),
         ("It costs too many provisions.", "它的费用太高。", "forbidden provision"),
-        ("Shilard Fitz-Oesterlen sees play.", "夏拉德·费兹·奥斯特伦能上场。", "Shilard」 -> 希拉德·费兹奥耶斯泰兰"),
+        ("Shilard Fitz-Oesterlen sees play.", "夏拉德·费兹·奥斯特伦能上场。", "Shilard Fitz-Oesterlen」 -> 希拉德·费兹奥耶斯泰兰"),
         ("See https://example.com/x for more.", "更多见(https://example.com/x)。", "「(https://example.com/x)」"),
     ]
     with tempfile.TemporaryDirectory() as td:
@@ -2261,8 +2467,13 @@ _TESTS = [
     _t_pack_and_gate_agree_on_collisions,
     _t_pack_skips_repeated_cards_and_empty_advice,
     _t_single_char_official_cn,
-    _t_name_inside_capitalized_run,
+    _t_names_are_looked_up,
+    _t_subsume_matches_whole_words,
+    _t_every_official_card_name_passes,
     _t_official_keyword_data,
+    _t_chinese_name_matching,
+    _t_provision_above_power_is_normal,
+    _t_slang_table_merge,
     _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
     _t_repair_tracking,

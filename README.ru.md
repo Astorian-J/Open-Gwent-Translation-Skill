@@ -14,7 +14,7 @@
 
 - **Двунаправленный и направленно-осознанный** — EN→CN с тоном сообщества игроков Bilibili (короткие рубленые фразы, активный залог); CN→EN в естественный английский, сохраняющий термины сообщества и не помечающий английские названия карт в собственном выводе как непереведённые остатки. Направление — обязательный аргумент каждой команды конвейера (`--direction encn` / `cnen`); от него зависят пакет перевода, блокировка терминов и шлюз. Скрипты не выводят направление из текста.
 - **1381 карта, заблокированная дословно** — Официальное EN/CN-название каждой карты, категория, атрибуты (редкость / фракция) и текст способности загружаются из официальных данных CDPR и исполняются дословно. Данные карт никогда не переводятся заново. Данные карт загружаются при установке (запустите `install.sh` или `scripts/build_effect_reference.py --fetch`); они не коммитятся в репозиторий — см. NOTICE.
-- **58 названий колод сообщества + 190 соревновательных терминов** — Прозвища, которые реально используют китайские игроки (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), а не дословные переводы.
+- **58 названий колод сообщества + 194 соревновательных терминов** — Прозвища, которые реально используют китайские игроки (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), а не дословные переводы.
 - **Непереведённый вывод блокируется** — `finish` отклоняет вывод, который не стал переводом: китайский текст, оставшийся в переводе CN→EN, результат EN→CN, который в основном остаётся английским (оценивается по доле; известные пробелы см. в [AGENTS.md](AGENTS.md)), или дословную копию исходника. Проверяется и полным шлюзом, и шлюзом lite.
 - **Инъекция сленга и жаргона** — Английский сленг (op, brick, tutor, mulligan, on steroids, sweet spot...) обнаруживается в исходнике и предварительно наполняется целевым переводом, чтобы перестать быть абракадаброй.
 - **Сохранение риторики и тона** — Метафоры, гипербола и сарказм переводятся по *намерению*, а не слово в слово. "Loud design" не станет "слишком громким". Пакет также велит переводчику прочесть весь текст до того, как писать, разобраться, к чему относится каждая ссылка, и писать для читателя на целевом языке.
@@ -145,7 +145,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 58 deck names + 190 competitive terms / slang
+│   ├── competitive_terms.md     # 58 deck names + 194 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -178,8 +178,8 @@ gwent-translation-pro/
 │   ├── backtranslate.py         # Back-translation check
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (105 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (49 tests)
+│   ├── health_check.py          # Integrity check (110 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (54 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Облегчённый навык (перевод чата, 3 шага)
 │   ├── SKILL.md                 # Определение навыка lite (перевод чата)
