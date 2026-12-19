@@ -27,7 +27,7 @@
   - 文档和脚本打印的命令统一写 `python3`：四份 README、`SKILL.md`、`AGENTS.md`、`translation_workflow.md`、
     `pending_terms.template.md`，以及 `translate.py` 打印的命令和翻译包里印的命令。现在的 macOS 和新版 Linux
     默认只有 `python3`
-  - `lite/SKILL.md`、`lite/AGENTS.md`、`flash/SKILL.md`：每条命令的第一行自动定位主 skill 目录（`GWENT_SKILL_DIR`
+  - `lite/SKILL.md`、`lite/AGENTS.md`、`flash/SKILL.md`：每条命令里 `SK=` 那一行自动定位主 skill 目录（`GWENT_SKILL_DIR`
     优先，其次 `~/.claude`、`~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、`~/.config/opencode` 下的标准位置），
     不再要求手动替换 `$SK`。定位那一行不用管道，开了 pipefail 的 shell 里也不会让后面的命令静默中断；
     每条命令都用 `&&` 串成一条。装在自定义目录（`install.sh` 的 `INSTALL_DIR`）时设 `GWENT_SKILL_DIR`

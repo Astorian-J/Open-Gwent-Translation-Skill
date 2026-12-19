@@ -45,7 +45,7 @@ agent_created: true
 本 skill 唯一可能用到的脚本是主 skill 的 `lookup.py`。主 skill 装在
 `~/.claude/skills/gwent-translation-pro`（或 `~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、
 `~/.config/opencode` 下的同名位置）；设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。
-下文的查库命令第一行会自动找到它，不用手动定位、不用替换路径。报「找不到文件」说明在这几个位置
+下文的查库命令里 `SK=` 那一行会自动找到它，不用手动定位、不用替换路径。报「找不到文件」说明在这几个位置
 都没找到主 skill：没装就先跑仓库的 `install.sh`；装在别的位置就设 `GWENT_SKILL_DIR`，
 或把 `SK=` 那一行换成实际路径。
 

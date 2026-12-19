@@ -49,7 +49,7 @@ agent_created: true
 
 lite 没有自己的脚本，复用主 skill。主 skill 装在 `~/.claude/skills/gwent-translation-pro`
 （或 `~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、`~/.config/opencode` 下的同名位置）；
-设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。下文每条命令的第一行都会自动找到它，
+设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。下文每条命令里 `SK=` 那一行都会自动找到它，
 不用手动定位、不用替换路径。报「找不到文件」说明在这几个位置都没找到主 skill：没装就先跑仓库的
 `install.sh`；装在了别的位置（`install.sh` 支持自定义 `INSTALL_DIR`），就设 `GWENT_SKILL_DIR`，
 或把命令里 `SK=` 那一行换成实际路径。

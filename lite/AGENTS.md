@@ -65,8 +65,8 @@ Lite ships no scripts of its own; everything is reused from the **main skill**,
 installed at `~/.claude/skills/gwent-translation-pro` (or the same path under
 `~/.agents`, `~/.kimi`, `~/.zcode`, `~/.codex`, `~/.config/opencode`). If the
 `GWENT_SKILL_DIR` environment variable is set, it wins. Every command block
-below starts with a line that finds that directory by itself and stores it in
-`$SK` — nothing to resolve or replace by hand. A "can't open file" error means
+below contains a line (`SK=…`) that finds that directory by itself and stores
+it in `$SK` — nothing to resolve or replace by hand. A "can't open file" error means
 the main skill was not found in those standard locations: run `install.sh`
 first if it is not installed; if it is installed elsewhere (`install.sh`
 accepts a custom `INSTALL_DIR`), set `GWENT_SKILL_DIR` or replace the `SK=`

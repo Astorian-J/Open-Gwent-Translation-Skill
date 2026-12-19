@@ -1906,7 +1906,7 @@ def _t_direction_required() -> tuple[str, str]:
         # and a script whose name merely ends with a direction script's name
         # is not that script.
         '```\npython3 scripts/lookup.py "Geralt" --plain\n```',
-        "```\npython3 scripts/retranslate.py source.md\n```",
+        "```\npython3 scripts/retranslate.py source.md translated.md\n```",
         "run `translate.py finish` after translating",
         '```\npython3 "$SK/scripts/translate.py" prepare /tmp/a.md --direction encn --lite && \\\n'
         "cat /tmp/a.pack.md\n```",
