@@ -1270,14 +1270,19 @@ def _t_chinese_name_matching() -> tuple[str, str]:
     nickname locked as a whole, that rendering no longer read as
     黄金孽鬼像卡组. And the card table itself writes the dot two ways (弗农·罗契,
     伊瓦‧邪眼): a translation that typed the other character was blocked for a
-    name it carried. Brackets holding Chinese are part of a name
+    name it carried. The gloss may be set off with spaces, which go with it:
+    黄金孽鬼像 (GN) 卡组 was blocked although main, which did not lock the
+    nickname, let it through. Brackets holding Chinese are part of a name
     (赤诚黑市（带剧情）) and stay; a name written without its dot is not the name.
     The absorb guard is unchanged (冒牌希里 is not 希里), with one exception: a
     deck nickname is built from its cards' names, so it does not absorb them —
     黄金孽鬼像 inside 黄金孽鬼像卡组 is the card mentioned."""
     for source, translation in (
             ("I faced GN decks twice.", "我碰了两次黄金孽鬼像（GN）卡组。"),
+            ("I faced GN decks twice.", "我碰了两次黄金孽鬼像 (GN) 卡组。"),
+            ("I faced GN decks twice.", "我碰了两次黄金孽鬼像(GN)卡组。"),
             ("I faced the Jackpot Yago list.", "大奖船长 (Jackpot Yago) 卡组很好玩。"),
+            ("I faced the Jackpot Yago list.", "大奖船长（Jackpot Yago）卡组很好玩。"),
             ("Ivar Evil-Eye got buffed.", "伊瓦·邪眼增强了。"),
             ("I played Cache Devo Scenario.", "我玩了赤诚黑市（带剧情）。"),
             # A nickname is built from its cards' names, so it does not absorb
@@ -1295,11 +1300,12 @@ def _t_chinese_name_matching() -> tuple[str, str]:
             return ("FAIL", f"a name written differently is no longer blocked: {translation!r}")
     sup, degraded = _build_cjk_suppress({})
     counts = (count_occurrences("黄金孽鬼像（GN）卡组", ["黄金孽鬼像卡组"]),
+              count_occurrences("黄金孽鬼像 (GN) 卡组", ["黄金孽鬼像卡组"]),
               count_occurrences("伊瓦‧邪眼增强了。", ["伊瓦·邪眼"]),
               count_occurrences("赤诚黑市（带剧情）", ["赤诚黑市（带剧情）"]),
               count_occurrences("玩家用了冒牌希里解场", ["希里"], cjk_suppress=sup),
               count_occurrences("黄金孽鬼像卡组很强。", ["黄金孽鬼像"], cjk_suppress=sup))
-    if degraded or counts != (1, 1, 1, 0, 1):
+    if degraded or counts != (1, 1, 1, 1, 0, 1):
         return ("FAIL", f"name matching counts {counts} (degraded: {degraded})")
     return ("PASS", "Chinese name matching: an English gloss in brackets and either separator dot "
                     "keep the name readable; brackets holding Chinese stay; absorb unchanged except "

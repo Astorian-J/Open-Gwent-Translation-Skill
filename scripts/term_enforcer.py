@@ -56,9 +56,11 @@ _NO_VERBAL_ENDING: frozenset[str] = frozenset({"unit", "stat", "rat"})
 _NAME_SEPARATORS = str.maketrans({"\u2027": "\u00b7", "\u2022": "\u00b7", "\u30fb": "\u00b7"})
 # An English gloss in brackets inside a Chinese name — 黄金孽鬼像（GN）卡组,
 # 大奖船长 (Jackpot Yago) 卡组 — is not part of the name. A bracketed group
-# without a single Han character is dropped; brackets holding Chinese are the
-# name itself (帝国构造体（战术决策领袖）, 赤诚黑市（带剧情）).
-_NON_CJK_BRACKETS = re.compile(r"[(（][^()（）\u4e00-\u9fff]*[)）]")
+# without a single Han character is dropped, together with the space a
+# translator may set around it (黄金孽鬼像 (GN) 卡组: Chinese names hold no
+# space, so the two halves are the name once the gloss is gone); brackets
+# holding Chinese are the name itself (帝国构造体（战术决策领袖）, 赤诚黑市（带剧情）).
+_NON_CJK_BRACKETS = re.compile(r"\s*[(（][^()（）\u4e00-\u9fff]*[)）]\s*")
 
 
 def cjk_name_text(text: str) -> str:

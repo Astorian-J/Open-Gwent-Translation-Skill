@@ -433,7 +433,8 @@ Issue types:
 
 A locked Chinese name counts as present when the translation reads it as one
 string. Two things do not break that reading: an English gloss in brackets
-inside the name (黄金孽鬼像（GN）卡组 reads as 黄金孽鬼像卡组) and the separator
+inside the name, with or without spaces around it (黄金孽鬼像（GN）卡组 and
+黄金孽鬼像 (GN) 卡组 read as 黄金孽鬼像卡组) and the separator
 dot typed either way (弗农·罗契, 伊瓦‧邪眼). Brackets holding Chinese are part
 of the name (赤诚黑市（带剧情）).
 
