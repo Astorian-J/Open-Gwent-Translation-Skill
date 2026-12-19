@@ -36,7 +36,7 @@ of the rules, not something to load up front: `common_pitfalls.md`,
 `style_reference.md`, `style_fingerprint.md`. Open one only when you need an
 example for a rule.
 
-A name the pack does not cover: `python scripts/lookup.py "<name>" --plain`
+A name the pack does not cover: `python3 scripts/lookup.py "<name>" --plain`
 (what the pack's term rule says). Nothing else to load.
 
 ## Step 2: Build Context Lock (for long articles)
@@ -53,10 +53,6 @@ Pass the task's direction as `--direction encn` (EN→CN) or `--direction cnen` 
 required on every command and selects which side of the source is extracted (English card
 names vs. Chinese ones). It is never inferred from the text, so a Chinese source full of
 English card names is still locked from the Chinese side for a CN→EN task.
-If you need to manually edit the lock table:
-```bash
-python scripts/context_lock.py add "English Term" "中文翻译" --lock /tmp/lock.json
-```
 
 ## Step 3: Preserve Formatting (for formatted articles)
 
@@ -64,14 +60,6 @@ If the source has Markdown/HTML formatting, follow the pack's
 **Markdown Format Preservation** section: translate line-by-line keeping
 headings/lists/tables/quotes and their markers 1:1 — only translate the text
 inside the markers.
-
-`format_skeleton.py` is a **standalone** structure extract/restore tool
-(it is no longer run by `translate.py prepare`). Use it only when you
-manually extracted a skeleton and need to restore translated chunks back
-into the original structure:
-```bash
-python scripts/format_skeleton.py restore /tmp/skeleton.json translated_chunks.txt --output result.md
-```
 
 ## Step 4: Terminology Check
 
@@ -132,7 +120,7 @@ scan the source or search the reference files for them yourself.
 1. **Record to pending buffer**:
    - `learn.py --auto` writes discoveries to the gitignored auto buffer
      `references/pending_terms.auto.md` (never the review inbox directly)
-   - `python scripts/learn.py --commit` merges the buffer into the local
+   - `python3 scripts/learn.py --commit` merges the buffer into the local
      `references/pending_terms.md` review inbox (gitignored runtime data;
      installs/updates never touch it)
    - Format: the entry template in that file's header
@@ -148,8 +136,8 @@ into the confirmed reference files.
 
 Only run the learning script manually if the pipeline was skipped:
 ```bash
-python scripts/learn.py source.txt --auto   # discover → auto buffer
-python scripts/learn.py --commit            # buffer → local review inbox
+python3 scripts/learn.py source.txt --auto   # discover → auto buffer
+python3 scripts/learn.py --commit            # buffer → local review inbox
 ```
 
 ## Special Modes
@@ -166,26 +154,3 @@ When user provides their own translation for review:
    - Check for additions (information not in source)
    - Check tone consistency
 
-To use the diff review script (`--direction` is the direction of the reviewed
-pair and is required; the built-in checks above are written for EN→CN, for
-CN→EN the terminology checker's result carries the review):
-```bash
-python scripts/diff_review.py source.txt user_translation.txt --direction encn --output report.md
-```
-
-Output format: grouped by severity (high/medium/low), with specific suggestions.
-
-### Back-Translation Validation (回译验证)
-
-For critical translations (e.g., official announcements):
-
-1. After finalizing Chinese translation, translate it back to English
-2. Compare back-translation with original for semantic drift
-3. Flag: missing key information, wrong numbers, reversed causality
-
-To use the back-translation script:
-```bash
-# Step 1: Back-translate Chinese to English (via LLM)
-# Step 2: Compare
-python scripts/backtranslate.py source.txt translated.txt backtranslated.txt
-```

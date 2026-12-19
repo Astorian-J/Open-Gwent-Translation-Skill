@@ -61,12 +61,13 @@ its `scripts/` and `references/` without copying them. Install both via
 
 ## Locate the shared scripts
 
-Lite ships no scripts of its own. The **main skill** sits as a sibling of this
-lite directory — `<this file's directory>/../gwent-translation-pro` (the
-standard install.sh layout; holds for `~/.claude`, `~/.kimi`, `~/.agents`
-or any custom `INSTALL_DIR`). If the `GWENT_SKILL_DIR` environment
-variable is set, it wins. In the commands below, replace `$SK` with the resolved
-absolute path of the main skill directory.
+Lite ships no scripts of its own; everything is reused from the **main skill**,
+installed at `~/.claude/skills/gwent-translation-pro` (or the same path under
+`~/.agents`, `~/.kimi`, `~/.zcode`, `~/.codex`, `~/.config/opencode`). If the
+`GWENT_SKILL_DIR` environment variable is set, it wins. Every command block
+below starts with a line that finds that directory by itself and stores it in
+`$SK` — nothing to resolve or replace by hand. A "can't open file" error means
+the main skill is not installed: run `install.sh` first.
 
 ## Workflow (standard: 2 commands + 1 translation pass)
 
@@ -78,6 +79,7 @@ read needed. The commands show EN→CN (`--direction encn`); for CN→EN change
 
 ```bash
 printf '%s\n' "content to translate" > /tmp/gwent-lite-src.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -88,6 +90,7 @@ sections in the output (locked term table, ambiguous names with context clues).
 `lookup.py` remains available for one-off interactive queries:
 
 ```bash
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}"
 python3 "$SK/scripts/lookup.py" "Geralt" --plain
 python3 "$SK/scripts/lookup.py" "siege" --fuzzy --plain  # rough spelling
 ```
@@ -117,6 +120,7 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
 
 ```bash
 printf '%s\n' "your translation" > /tmp/gwent-lite-out.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   --source /tmp/gwent-lite-src.md --direction encn --lite
 ```
@@ -145,6 +149,7 @@ command:
 ```bash
 printf '%s\n' "source text" > /tmp/gwent-lite-fast-src.md && \
 printf '%s\n' "your translation" > /tmp/gwent-lite-fast-out.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-fast-out.md \
   --source /tmp/gwent-lite-fast-src.md --direction encn --lite
 ```
@@ -160,8 +165,7 @@ These belong to the main skill's full-article pipeline:
 
 - `auto_pipeline.py` / `phase_c_check.py` / `term_enforcer.py` /
   `completeness_guard.py` — internal steps of prepare / finish; never run by hand
-- `learn.py`, `diff_review.py`, `backtranslate.py` — full-article pipeline tools
-- `format_skeleton.py` — standalone structure tool (not part of prepare/finish)
+- `learn.py` — full-article pipeline tool (finish without `--lite` runs it itself)
 - finish **without** `--lite` — runs the article-grade style check, which
   misfires on chat-length content
 
@@ -212,8 +216,8 @@ For anything not listed, run `lookup.py`.
 ## Notes for agent implementers
 
 - Lite is a **documentation-only** skill (this file + `SKILL.md`). It has no
-  scripts of its own — everything is reused from the main skill (`$SK`, the
-  sibling `gwent-translation-pro` directory).
+  scripts of its own — everything is reused from the main skill (the
+  `gwent-translation-pro` directory, found by the `$SK` line of each command).
 - If that sibling directory does not exist, the main skill is not installed;
   run `install.sh` first.
 - All scripts' `--json` output follows the same envelope as the main skill

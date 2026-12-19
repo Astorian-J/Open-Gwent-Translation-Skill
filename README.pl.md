@@ -115,15 +115,15 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 ```bash
 # Kierunek jest wymagany: encn = EN→CN, cnen = CN→EN.
 # 1. Prepare — zbuduj pakiet tłumaczenia (zablokowane terminy, oficjalne efekty, reguły stylu)
-python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 
 # 2. Przetłumacz używając wygenerowanego source.pack.md (jedyny krok LLM), zapisz do translated.txt
 
 # 3. Finish — twarda bramka; tłumaczenie nie jest ostateczne, dopóki to nie przejdzie (PASS)
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 
 # Ponowne sprawdzenie gotowego tłumaczenia: prepare + finish jedną komendą
-python scripts/translate.py run source.md --translated translated.txt --direction encn
+python3 scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
 Dla CN→EN przekaż `--direction cnen` obu komendom. Komenda bez `--direction` kończy się kodem 2 i nie wypisuje koperty JSON. Dodaj `--json` do `prepare` lub `finish`, aby uzyskać wyjście czytelne maszynowo (`run` nie ma `--json`). Pełny interfejs agenta: [AGENTS.md](AGENTS.md).
@@ -134,7 +134,6 @@ Dla CN→EN przekaż `--direction cnen` obu komendom. Komenda bez `--direction` 
 gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
-├── agent.json               # Machine-readable command manifest
 ├── install.sh               # One-line installer
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
@@ -166,9 +165,9 @@ gwent-translation-pro/
 │   └── AGENTS.md                # Interfejs niezależny od agenta
 ├── flash/                   # Wersja flash — czat na żywo (jedno przejście)
 │   └── SKILL.md                 # Umiejętność flash
-└── scripts/                 # 18 scripts + shared core
+└── scripts/                 # 15 scripts + shared core
     ├── translate.py             # Main entry: prepare→translate→finish pipeline
-    ├── auto_pipeline.py         # Pre-processing + residue scan (internal to translate.py)
+    ├── auto_pipeline.py         # Pre-processing (internal to translate.py)
     ├── check_translation.py     # Residue + untranslated output + slang + structure checks
     ├── completeness_guard.py    # Final gate
     ├── phase_c_check.py         # Self-check
@@ -178,13 +177,10 @@ gwent-translation-pro/
     ├── build_effect_reference.py      # Build effect_text.json (fetch-at-build: online/offline)
     ├── build_card_names_reference.py  # Build card_names_4lang.json (--check: patch diff mode)
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
-    ├── format_skeleton.py       # Format preservation
-    ├── diff_review.py           # Diff review
-    ├── backtranslate.py         # Back-translation check
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (110 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (54 tests)
+    ├── health_check.py          # Integrity check (106 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (55 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 
@@ -215,7 +211,7 @@ Skrypt `install.sh` instaluje **jednocześnie wszystkie trzy poziomy**: umiejęt
 1. Sforkuj repozytorium
 2. Dodaj lub zaktualizuj terminy w `references/`
 3. Nowe terminy społeczności muszą przejść przez `pending_terms.md`
-4. Uruchom `python scripts/health_check.py` przed przesłaniem
+4. Uruchom `python3 scripts/health_check.py` przed przesłaniem
 5. Otwórz pull request
 
 ## Licencja

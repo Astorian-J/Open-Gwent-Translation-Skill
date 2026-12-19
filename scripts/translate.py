@@ -21,8 +21,8 @@ never calls an LLM API. It is a pure stdlib shell that reuses auto_pipeline.py
 (pre) and completeness_guard.py (gate). No check logic is reimplemented here.
 
 Usage:
-    python scripts/translate.py prepare <source> --direction encn|cnen [--date YYYY-MM] [--type general] [--lite] [--json]
-    python scripts/translate.py finish  <translated> --source <source> --direction encn|cnen [--json]
+    python3 scripts/translate.py prepare <source> --direction encn|cnen [--lite] [--json]
+    python3 scripts/translate.py finish  <translated> --source <source> --direction encn|cnen [--json]
 
 --direction is the task's translation direction and is required on every
 stage: the agent decides it from the request (EN->CN or CN->EN) and states it
@@ -222,11 +222,14 @@ def _aggregate_violations(checks: list[dict]) -> list[dict]:
 
 
 def run_script_json(script_name: str, args: list[str], timeout: int) -> tuple[bool, dict | None, str]:
-    """Run a sibling script with --json appended; return (returncode_zero, parsed_envelope, raw).
+    """Run a sibling script that prints a JSON envelope; return (returncode_zero, parsed_envelope, raw).
 
-    ok=False is NOT always fatal — a gate legitimately exits 1 with valid JSON when
-    it BLOCKS. Callers must inspect parsed["data"], not ok, to decide pass/fail.
-    parsed is None only when the script crashed without emitting JSON.
+    How the script is asked for its JSON is the caller's business, stated in
+    `args`: most scripts take --json; auto_pipeline.py pre prints JSON and
+    nothing else. ok=False is NOT always fatal — a gate legitimately exits 1
+    with valid JSON when it BLOCKS. Callers must inspect parsed["data"], not
+    ok, to decide pass/fail. parsed is None only when the script crashed
+    without emitting JSON.
     """
     script = SCRIPTS_DIR / script_name
     if not script.exists():
@@ -234,7 +237,7 @@ def run_script_json(script_name: str, args: list[str], timeout: int) -> tuple[bo
 
     try:
         result = run_utf8(
-            [sys.executable, str(script), *args, "--json"],
+            [sys.executable, str(script), *args],
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as e:
@@ -403,12 +406,12 @@ def _ensure_card_db() -> tuple[int, bool]:
         )
     except subprocess.TimeoutExpired:
         print("[WARN] Auto-build timed out (5 min). Build manually:", file=sys.stderr)
-        print("       python scripts/build_card_names_reference.py --fetch", file=sys.stderr)
+        print("       python3 scripts/build_card_names_reference.py --fetch", file=sys.stderr)
         return _card_db_status()
     if result.returncode != 0:
         msg = (result.stderr or result.stdout or "").strip()[:200]
         print(f"[WARN] Auto-build failed: {msg}", file=sys.stderr)
-        print("[WARN] Build manually: python scripts/build_card_names_reference.py --fetch", file=sys.stderr)
+        print("[WARN] Build manually: python3 scripts/build_card_names_reference.py --fetch", file=sys.stderr)
         return _card_db_status()
     print("[AUTO] Card database built.", file=sys.stderr)
     global _CARD_DB_CACHE
@@ -475,7 +478,7 @@ def build_pack(source_path: Path, direction: str, date: str | None,
     if lock_built and cards_ready:
         L.append("> `prepare` 已把全篇查过一遍：锁表和歧义名就是查得到的结果，待定词一节是查不到的 — 这三处有的词不用再查。")
         L.append("> 三处都没有、你又怀疑是专名的词，先查证再翻，别赌记忆；攒成一批，一条命令查完：")
-        L.append(f">   python {SCRIPTS_DIR / 'lookup.py'} \"<词>\" --plain")
+        L.append(f">   python3 {SCRIPTS_DIR / 'lookup.py'} \"<词>\" --plain")
     L.append("")
 
     if not lock_built:
@@ -488,7 +491,7 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         L.append(f"> {card_db_count} cards (expected ~1381). The lock table below is INCOMPLETE")
         L.append("> — card names will NOT be extracted/locked, so they will be translated")
         L.append("> freely (unverified). Build it FIRST, then re-run prepare:")
-        L.append(">   python scripts/build_card_names_reference.py   # then re-run prepare")
+        L.append(">   python3 scripts/build_card_names_reference.py   # then re-run prepare")
         L.append("")
 
     # Style rules
@@ -635,7 +638,7 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         L.append("")
         L.append("   ```bash")
         L.append(
-            f"   python {(SCRIPTS_DIR / 'translate.py').resolve()} finish <translated> "
+            f"   python3 {(SCRIPTS_DIR / 'translate.py').resolve()} finish <translated> "
             f"--source {source_path.resolve()} --direction {direction} --lite"
         )
         L.append("   ```")
@@ -652,7 +655,7 @@ def build_pack(source_path: Path, direction: str, date: str | None,
         L.append("")
         L.append("   ```bash")
         L.append(
-            f"   python {(SCRIPTS_DIR / 'translate.py').resolve()} finish translated.txt "
+            f"   python3 {(SCRIPTS_DIR / 'translate.py').resolve()} finish translated.txt "
             f"--source {source_path.resolve()} --direction {direction}"
         )
         L.append("   ```")
@@ -686,12 +689,13 @@ def cmd_prepare(args: argparse.Namespace) -> None:
     # missing, translation still works — just warn, don't auto-build (slow fetch).
     if not (SCRIPTS_DIR.parent / "references" / "effect_text.json").exists():
         print("[INFO] effect_text.json 缺失（官方效果逐字注入不可用，翻译照跑）。", file=sys.stderr)
-        print("       想补跑: python scripts/build_effect_reference.py --fetch  (约 3 分钟)", file=sys.stderr)
+        print("       想补跑: python3 scripts/build_effect_reference.py --fetch  (约 3 分钟)", file=sys.stderr)
 
     # Run auto_pipeline pre (Phase A, reused wholesale). --verbose-terms: the pack
     # renders the ambiguous / pending / card-reference lists as they come back,
     # and finish enforces the complete lock — a top-5 sample had the agent
-    # translate names it never saw listed.
+    # translate names it never saw listed. `pre` prints JSON and nothing else,
+    # so it takes no --json.
     pre_args = ["pre", str(source_path), "--type", article_type, "--direction", direction,
                 "--verbose-terms"]
     if args.date:
@@ -788,7 +792,7 @@ def cmd_prepare(args: argparse.Namespace) -> None:
         if not cards_ready:
             print(f"[WARN] Card database NOT ready ({card_db_count} cards). Lock table is INCOMPLETE")
             print("       — card names will not be verified. Build it, then re-run prepare:")
-            print("           python scripts/build_card_names_reference.py")
+            print("           python3 scripts/build_card_names_reference.py")
         else:
             print("[WARN] Pack written but incomplete (see above). Translate cautiously,")
             print("       and investigate the failed pre-step before finalizing.")
@@ -926,7 +930,7 @@ def cmd_finish(args: argparse.Namespace) -> None:
         print("")
         print(f"[BLOCKED] {block_before_guard}")
         sys.exit(1)
-    _ok, parsed, raw = run_script_json("completeness_guard.py", guard_args, GUARD_TIMEOUT)
+    _ok, parsed, raw = run_script_json("completeness_guard.py", [*guard_args, "--json"], GUARD_TIMEOUT)
 
     if not parsed or "data" not in parsed:
         data = {
@@ -1080,7 +1084,7 @@ def cmd_finish(args: argparse.Namespace) -> None:
         if lock_reused:
             learn_args.extend(["--from-lock", str(lock_sidecar)])
         _lok, lparsed, _lraw = run_script_json(
-            "learn.py", learn_args, LEARN_TIMEOUT
+            "learn.py", [*learn_args, "--json"], LEARN_TIMEOUT
         )
         if lparsed and "data" in lparsed:
             learn_result = lparsed["data"]
@@ -1093,7 +1097,7 @@ def cmd_finish(args: argparse.Namespace) -> None:
     effect_check = None
     if not args.lite:
         _eok, eparsed, _eraw = run_script_json(
-            "effect_verifier.py", [str(source_path), str(translated_path)], EFFECT_TIMEOUT
+            "effect_verifier.py", [str(source_path), str(translated_path), "--json"], EFFECT_TIMEOUT
         )
         if eparsed and isinstance(eparsed.get("data"), dict):
             ed = eparsed["data"]
@@ -1147,7 +1151,7 @@ def cmd_finish(args: argparse.Namespace) -> None:
         if learn_result is not None:
             learned = learn_result.get("added_to_buffer", 0) if isinstance(learn_result, dict) else 0
             print(f"       Learn: recorded {learned} new term(s) to the auto buffer"
-                  " (merge with: python scripts/learn.py --commit).")
+                  " (merge with: python3 scripts/learn.py --commit).")
         elif args.lite:
             print("       Learn: skipped (--lite: chat-length content).")
         # effect_check stays JSON-only: it counts cards the source mentions
@@ -1196,7 +1200,7 @@ def cmd_finish(args: argparse.Namespace) -> None:
         print("[BLOCKED] DO NOT FINALIZE. Fix the issue(s) above and re-run:")
         # The same gate again: without --lite the copied command would run the
         # full check set on chat content, learn included.
-        print(f"  python {(SCRIPTS_DIR / 'translate.py').resolve()} finish {translated_path} "
+        print(f"  python3 {(SCRIPTS_DIR / 'translate.py').resolve()} finish {translated_path} "
               f"--source {source_path.resolve()} --direction {direction}"
               + (" --lite" if args.lite else ""))
 
@@ -1252,10 +1256,10 @@ def cmd_run(args: argparse.Namespace) -> None:
         print("then run EXACTLY this command (paths pre-resolved):")
         print("")
         lite_flag = " --lite" if args.lite else ""
-        print(f"  python {self_py} finish <translated> --source {source_path.resolve()} --direction {direction}{lite_flag}")
+        print(f"  python3 {self_py} finish <translated> --source {source_path.resolve()} --direction {direction}{lite_flag}")
         print("")
         print("With the translation already saved, the whole gate in one command:")
-        print(f"  python {self_py} run {source_path.resolve()} --translated <translated> --direction {direction}{lite_flag}")
+        print(f"  python3 {self_py} run {source_path.resolve()} --translated <translated> --direction {direction}{lite_flag}")
         sys.exit(0)
 
     if not translated_path.exists():

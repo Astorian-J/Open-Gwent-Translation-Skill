@@ -6,9 +6,9 @@ pre-processing. Catches terms left untranslated (including abbreviations and
 aliases) and ambiguous names that were not disambiguated.
 
 Usage:
-    python term_enforcer.py translated.txt --lock lock.json --direction encn
-    python term_enforcer.py translated.txt --source source.md --direction cnen
-    python term_enforcer.py translated.txt --lock lock.json --direction encn --json
+    python3 term_enforcer.py translated.txt --lock lock.json --direction encn
+    python3 term_enforcer.py translated.txt --source source.md --direction cnen
+    python3 term_enforcer.py translated.txt --lock lock.json --direction encn --json
 """
 
 import argparse
@@ -415,7 +415,7 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
                     "found_in_translation": "",
                     "issue_type": "term_missing_or_literal",
                     "context": get_context_snippet(translation, canonical_en),
-                    "severity": "warning",
+                    "severity": "error",
                 })
             continue
 
@@ -464,7 +464,7 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
                 "found_in_translation": "",
                 "issue_type": "term_missing_or_literal",
                 "context": get_context_snippet(translation, term),
-                "severity": "warning",
+                "severity": "error",
             })
 
     # Additive: precise, agent-actionable fields so a BLOCKED report tells the

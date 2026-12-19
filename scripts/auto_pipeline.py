@@ -1,25 +1,21 @@
 #!/usr/bin/env python3
 """
-Gwent Translation Auto-Pipeline.
+Gwent Translation Auto-Pipeline: pre-translation preprocessing (`pre`).
 
-Two sub-commands: pre-translation preprocessing (pre) and post-translation
-residue scanning (scan). The full translation workflow is driven by
-translate.py (prepare/finish); this script provides the building blocks.
+The full translation workflow is driven by translate.py (prepare/finish);
+`pre` is the building block `prepare` runs. It prints a JSON envelope and
+nothing else: there is no human-readable mode and no --json flag.
 
-Usage (Pre-translation):
-    python auto_pipeline.py pre source.md --date 2026-05 --type meta --direction encn
-
-Usage (Residue scan, after you have translated.txt):
-    python auto_pipeline.py scan translated.txt --direction encn
+Usage:
+    python3 auto_pipeline.py pre source.md --direction encn
 
 --direction (encn | cnen) is the task's translation direction and is required:
-`pre` needs it to extract the source's terms from the right language, `scan`
-to know which language counts as residue. It is never inferred from the text.
+`pre` needs it to extract the source's terms from the right language. It is
+never inferred from the text.
 """
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -30,19 +26,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, run_utf8, terms_summary, TermAuthority
 
 
-# Scripts that already support --json in Phase 1.
-JSON_CAPABLE_SCRIPTS = {
-    "check_translation.py",
-    "health_check.py",
-    "phase_c_check.py",
-    "learn.py",
-    "context_lock.py",
-    "format_skeleton.py",
-}
-
-# Cap on how many official card effects the pre-translation report injects
-# (both human and JSON output). The full set lives in references/effect_text.json
-# for on-demand lookup; capping bounds agent context for card-heavy articles.
+# Cap on how many official card effects the pre-translation report injects.
+# The full set lives in references/effect_text.json for on-demand lookup;
+# capping bounds agent context for card-heavy articles.
 OFFICIAL_EFFECTS_CAP = 20
 
 # Cap on how many slang hints the pre-translation report injects. Slang density
@@ -61,7 +47,6 @@ def build_card_lookup_table(source_path: Path) -> list[tuple[str, str]]:
     Returns: list of (english_name, chinese_name) tuples.
     """
     from _shared import (
-        extract_abbreviations,
         extract_capitalized_phrases,
         extract_card_names,
         extract_card_names_no_colon,
@@ -196,43 +181,27 @@ def build_term_authority_report(lock_file: Path) -> dict:
     }
 
 
-def run_script(name: str, args: list[str], json_mode: bool = False) -> tuple[bool, str, dict | None]:
-    """Run a sub-script and return (success, output, parsed_json).
-
-    If json_mode is True and the script is in JSON_CAPABLE_SCRIPTS, --json is
-    appended and the stdout is parsed as JSON when possible.
-    """
+def run_script(name: str, args: list[str]) -> tuple[bool, str]:
+    """Run a sibling script; return (succeeded, combined output)."""
     script = get_script_dir() / name
     if not script.exists():
-        return False, f"Script not found: {script}", None
-    cmd = [sys.executable, str(script)] + args
-    if json_mode and name in JSON_CAPABLE_SCRIPTS:
-        cmd.append("--json")
+        return False, f"Script not found: {script}"
     try:
-        result = run_utf8(cmd, timeout=120)
+        result = run_utf8([sys.executable, str(script), *args], timeout=120)
     except subprocess.TimeoutExpired as e:
         output = e.stdout or ""
         if e.stderr:
             output += "\n[stderr] " + e.stderr
-        output += "\n[timeout] Script exceeded 120s and was terminated."
-        return False, output, None
+        return False, output + "\n[timeout] Script exceeded 120s and was terminated."
 
     output = result.stdout
     if result.stderr:
         output += "\n[stderr] " + result.stderr
-
-    parsed = None
-    if json_mode and name in JSON_CAPABLE_SCRIPTS and result.stdout:
-        try:
-            parsed = json.loads(result.stdout)
-        except json.JSONDecodeError:
-            pass
-
-    return result.returncode == 0, output, parsed
+    return result.returncode == 0, output
 
 
-def pre_translation(source_path: Path, date: str | None, article_type: str, direction: str, json_mode: bool = False, verbose_terms: bool = False) -> tuple[str | dict, bool]:
-    """Run all preprocessing steps. Returns a report and overall success."""
+def pre_translation(source_path: Path, date: str | None, article_type: str, direction: str, verbose_terms: bool = False) -> tuple[dict, bool]:
+    """Run all preprocessing steps. Returns the report and overall success."""
     all_ok = True
     # 清理上次 pre 遗留的陈旧临时文件（>1 小时），避免 /tmp 长期累积。不能清理本次/
     # 并发刚创建的：lock 路径会返回给调用方，供后续 completeness_guard
@@ -252,14 +221,15 @@ def pre_translation(source_path: Path, date: str | None, article_type: str, dire
         lock_file = Path(_tmp.name)
 
     # Step 1: Context lock — extracted for the task's direction.
-    ok, out, _ = run_script(
+    ok, out = run_script(
         "context_lock.py",
         ["build", str(source_path), "--direction", direction, "--output", str(lock_file)],
-        json_mode=json_mode,
     )
     lock_built = ok
     if not ok:
         all_ok = False
+        # Diagnostic, not report data — stderr keeps stdout pure JSON.
+        print(f"[WARN] context lock build failed: {out.strip()[-500:]}", file=sys.stderr)
 
     # Step 2: Build term authority report from lock file
     term_authority = build_term_authority_report(lock_file)
@@ -289,319 +259,60 @@ def pre_translation(source_path: Path, date: str | None, article_type: str, dire
     source_text = source_path.read_text(encoding="utf-8")
     slang_hits = authority.get_slang_for_text(source_text)
 
-    if json_mode:
-        card_refs = [{"english": en, "chinese": cn} for en, cn in quick_ref]
-        ta_report = term_authority
-        # Default --json emits COUNTS + a top-N sample of the big lists so a
-        # card-heavy article cannot flood agent context; --verbose-terms returns
-        # the full lists. Counts (card_references_found / *_count) stay complete.
-        if not verbose_terms:
-            card_refs = terms_summary(card_refs, False)
-            ta_report = {
-                **term_authority,
-                "locked_terms": terms_summary(term_authority["locked_terms"], False),
-                "ambiguous_terms": terms_summary(term_authority["ambiguous_terms"], False),
-                "pending_terms": terms_summary(term_authority["pending_terms"], False),
-            }
-        data = {
-            "command": "pre",
-            "source": str(source_path),
-            "date": date or "auto",
-            "type": article_type,
-            "direction": direction,
-            "lock_built": lock_built,
-            "lock_path": str(lock_file),
-            "card_references_found": len(quick_ref),
-            "card_references": card_refs,
-            "official_effects": official_effects[:OFFICIAL_EFFECTS_CAP],
-            "official_effects_total": len(official_effects),
-            "slang_hints": slang_hits[:SLANG_HINTS_CAP],
-            "slang_hints_total": len(slang_hits),
-            "term_authority": ta_report,
+    card_refs = [{"english": en, "chinese": cn} for en, cn in quick_ref]
+    ta_report = term_authority
+    # By default emit COUNTS + a top-N sample of the big lists so a card-heavy
+    # article cannot flood agent context; --verbose-terms returns the full
+    # lists. Counts (card_references_found / *_count) stay complete.
+    if not verbose_terms:
+        card_refs = terms_summary(card_refs, False)
+        ta_report = {
+            **term_authority,
+            "locked_terms": terms_summary(term_authority["locked_terms"], False),
+            "ambiguous_terms": terms_summary(term_authority["ambiguous_terms"], False),
+            "pending_terms": terms_summary(term_authority["pending_terms"], False),
         }
-        return data, all_ok
-
-    lines = [
-        "=" * 60,
-        "GWENT TRANSLATION PIPELINE — PRE-TRANSLATION",
-        "=" * 60,
-        "",
-        f"Source: {source_path}",
-        f"Date: {date or 'auto'}",
-        f"Type: {article_type}",
-        f"Direction: {'EN->CN' if direction == 'encn' else 'CN->EN'}",
-        "",
-    ]
-
-    lines.append("[1/5] Building context lock...")
-    if lock_built:
-        lines.append(f"    [OK] Lock table saved to: {lock_file}")
-        if "terms" in out:
-            lines.append(f"    {out.strip()}")
-    else:
-        lines.append(f"    [WARN] Context lock skipped or failed: {out.strip()}")
-    lines.append("")
-
-    lines.append("[2/5] Building mandatory term lock table...")
-    lines.append(f"    [OK] {term_authority['locked_count']} locked, "
-                 f"{term_authority['ambiguous_count']} ambiguous, "
-                 f"{term_authority['pending_count']} pending")
-    lines.append("")
-
-    if term_authority["locked_terms"]:
-        lines.append("    MANDATORY TERM LOCK TABLE")
-        lines.append("    Use these exact translations. Do not translate literally.")
-        lines.append("")
-        lines.append("    | Canonical EN | Chinese |")
-        lines.append("    |--------------|---------|")
-        for item in term_authority["locked_terms"][:30]:
-            extras = ""
-            if item.get("extracted"):
-                extras += f" (源文: {item['extracted']})"
-            aliases = ", ".join(item.get("aliases", []))
-            abbrevs = ", ".join(item.get("abbrevs", []))
-            if aliases:
-                extras += f" aliases={aliases}"
-            if abbrevs:
-                extras += f" abbrevs={abbrevs}"
-            lines.append(f"    | {item['canonical_en']} | {item['chinese']}{extras} |")
-        if len(term_authority["locked_terms"]) > 30:
-            lines.append(
-                f"    | ... ({len(term_authority['locked_terms']) - 30} more) | ... |"
-            )
-        lines.append("")
-
-    if term_authority["ambiguous_terms"]:
-        lines.append("    AMBIGUOUS NAMES — disambiguate with full subtitle")
-        for item in term_authority["ambiguous_terms"][:10]:
-            variants = " / ".join(v["cn"] for v in item.get("variants", []) if v.get("cn"))
-            lines.append(f"    - {item['extracted']} ({item['canonical_en']}): {variants}")
-        if len(term_authority["ambiguous_terms"]) > 10:
-            lines.append(f"    - ... ({len(term_authority['ambiguous_terms']) - 10} more)")
-        lines.append("")
-
-    if term_authority["pending_terms"]:
-        lines.append("    PENDING TERMS — not in reference database")
-        for item in term_authority["pending_terms"][:10]:
-            lines.append(f"    - {item['extracted']}")
-        if len(term_authority["pending_terms"]) > 10:
-            lines.append(f"    - ... ({len(term_authority['pending_terms']) - 10} more)")
-        lines.append("")
-
-    lines.append("[3/5] Scanning card name references...")
-    if quick_ref:
-        lines.append("    Card name quick reference:")
-        lines.append("    | English | Chinese |")
-        lines.append("    |---------|---------|")
-        for en, cn in quick_ref[:20]:
-            lines.append(f"    | {en} | {cn} |")
-        if len(quick_ref) > 20:
-            lines.append(f"    | ... ({len(quick_ref) - 20} more) | ... |")
-        lines.append("")
-    else:
-        lines.append("    [INFO] No additional card names detected in source")
-        lines.append("")
-
-    lines.append("[4/5] Loading official effect text...")
-    if official_effects:
-        lines.append("    OFFICIAL EFFECT TEXT (引用效果时逐字照抄，勿改写)")
-        lines.append("    | Card | Chinese | Official ability |")
-        lines.append("    |------|---------|------------------|")
-        for eff in official_effects[:OFFICIAL_EFFECTS_CAP]:
-            ability = " ".join(eff["official_ability"].split())
-            lines.append(f"    | {eff['english']} | {eff['chinese']} | {ability} |")
-        if len(official_effects) > OFFICIAL_EFFECTS_CAP:
-            lines.append(f"    | ... ({len(official_effects) - OFFICIAL_EFFECTS_CAP} more; "
-                         f"全部见 effect_text.json) | ... | ... |")
-        lines.append("")
-    else:
-        lines.append("    [INFO] No official effect text available for cards in source")
-        lines.append("")
-
-    lines.append("[5/5] Scanning slang/jargon...")
-    if slang_hits:
-        lines.append("    SLANG / JARGON HINTS (按意向译，勿字面硬译)")
-        lines.append("    | English | 意向译 | 字面禁译 |")
-        lines.append("    |---------|---------|---------|")
-        for rec in slang_hits[:SLANG_HINTS_CAP]:
-            lines.append(f"    | {rec['english']} | {rec['intended_cn']} | {rec['literal_forbidden']} |")
-        if len(slang_hits) > SLANG_HINTS_CAP:
-            lines.append(f"    | ... ({len(slang_hits) - SLANG_HINTS_CAP} more) | ... | ... |")
-        lines.append("")
-    else:
-        lines.append("    [INFO] No slang/jargon detected in source")
-        lines.append("")
-
-    lines.append("-" * 50)
-    lines.append("Pre-translation complete.")
-    lines.append("")
-
-    lines.append("=" * 60)
-    lines.append("MANDATORY NEXT STEP — DO NOT SKIP")
-    lines.append("")
-    lines.append("1. Perform the translation using the quick reference above")
-    lines.append("2. Save translation to a file (e.g., translated.txt)")
-    lines.append(f"3. Run: python scripts/translate.py finish translated.txt --source source.md --direction {direction}")
-    lines.append("")
-    lines.append("The translation is NOT final until finish reports PASS.")
-    lines.append("=" * 60)
-    lines.append("")
-
-    return "\n".join(lines), all_ok
-
-
-def scan_translation(
-    translated_path: Path,
-    direction: str,
-    json_mode: bool = False,
-) -> tuple[str | dict, bool]:
-    """Standalone scan mode: check a translated file for untranslated card names.
-
-    Direction-aware final defense line. For EN->CN output it reports English
-    card names left untranslated; for CN->EN output it reports Chinese
-    card names left untranslated. An output that is still in the source
-    language (the checker's `untranslated` findings) is reported alongside them.
-    The direction is the task's own ("encn" / "cnen") and is passed through to
-    check_translation.py so both sides agree.
-    """
-    ok, out, parsed = run_script(
-        "check_translation.py",
-        [str(translated_path), "--direction", direction],
-        json_mode=json_mode,
-    )
-
-    residue_categories = {"english_residue", "chinese_residue"}
-    residues = []
-    untranslated = []
-    if parsed and parsed.get("data"):
-        for issue in parsed["data"].get("issues", []):
-            if issue.get("category") in residue_categories:
-                residues.append(issue)
-            elif issue.get("category") == "untranslated":
-                untranslated.append(issue)
-    else:
-        # Fallback for non-JSON mode or parse failure.
-        residues = [
-            {"message": line.strip()}
-            for line in out.split("\n")
-            if "English residue" in line or "Chinese residue" in line
-        ]
-        untranslated = [
-            {"message": line.strip()}
-            for line in out.split("\n")
-            if "untranslated:" in line
-        ]
-    clean = not residues and not untranslated
-
-    if json_mode:
-        data = {
-            "command": "scan",
-            "translated": str(translated_path),
-            "direction": direction,
-            "residue_count": len(residues),
-            "residues": residues,
-            "untranslated_count": len(untranslated),
-            "untranslated": untranslated,
-        }
-        return data, clean
-
-    # Residues are always in the SOURCE language; the fix is to translate
-    # them into the target language of this direction.
-    source_lang = "English" if direction == "encn" else "Chinese"
-    target_lang = "Chinese" if direction == "encn" else "English"
-
-    lines = [
-        "=" * 60,
-        "GWENT TRANSLATION — RESIDUE SCAN",
-        "=" * 60,
-        "",
-        f"File:      {translated_path}",
-        f"Direction: {'EN->CN' if direction == 'encn' else 'CN->EN'}",
-        "",
-    ]
-
-    if residues:
-        lines.append(f"[WARN] Found {len(residues)} {source_lang} residue(s):")
-        lines.append("")
-        for issue in residues:
-            lines.append(f"  {issue.get('message', issue)}")
-        lines.append("")
-        lines.append("-" * 50)
-        lines.append(f"Action required: Replace the above {source_lang} card names")
-        lines.append(f"with their {target_lang} translations before finalizing.")
-        lines.append("")
-
-    if untranslated:
-        lines.append(f"[BLOCKED] The output is still in {source_lang} ({len(untranslated)} finding):")
-        lines.append("")
-        for issue in untranslated:
-            lines.append(f"  {issue.get('message', issue)}")
-        lines.append("")
-        lines.append(f"Action required: translate the whole text into {target_lang}.")
-        lines.append("")
-
-    if not clean:
-        lines.append(f"[BLOCKED] After fixing, re-run: python auto_pipeline.py scan translated.txt --direction {direction}")
-    else:
-        lines.append(f"[PASS] No {source_lang} residue found. Translation is clean.")
-        lines.append("")
-        lines.append("Next step — run the final gate:")
-        lines.append(f"  python scripts/translate.py finish translated.txt --source source.md --direction {direction}")
-
-    lines.append("")
-    return "\n".join(lines), clean
+    data = {
+        "command": "pre",
+        "source": str(source_path),
+        "date": date or "auto",
+        "type": article_type,
+        "direction": direction,
+        "lock_built": lock_built,
+        "lock_path": str(lock_file),
+        "card_references_found": len(quick_ref),
+        "card_references": card_refs,
+        "official_effects": official_effects[:OFFICIAL_EFFECTS_CAP],
+        "official_effects_total": len(official_effects),
+        "slang_hints": slang_hits[:SLANG_HINTS_CAP],
+        "slang_hints_total": len(slang_hits),
+        "term_authority": ta_report,
+    }
+    return data, all_ok
 
 
 def main():
     parser = argparse.ArgumentParser(description="Gwent Translation Auto-Pipeline")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    pre = subparsers.add_parser("pre", help="Pre-translation preprocessing")
+    pre = subparsers.add_parser("pre", help="Pre-translation preprocessing (prints a JSON envelope)")
     pre.add_argument("source", help="Source file to translate")
     pre.add_argument("--date", help="Article date (YYYY-MM)")
     pre.add_argument("--type", choices=["meta", "bc-proposal", "card-analysis", "patch-notes", "general"],
                      default="general", help="Article type")
     pre.add_argument("--direction", choices=DIRECTIONS, required=True,
                      help="Translation direction (EN->CN or CN->EN): selects how the source's terms are extracted")
-    pre.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
-    pre.add_argument("--verbose-terms", action="store_true", help="Emit full term/violation lists (default: counts + top 5)")
-
-    scan = subparsers.add_parser("scan", help="Scan translated file for untranslated card names and output still in the source language")
-    scan.add_argument("translated", help="Translated file to scan")
-    scan.add_argument("--direction", choices=DIRECTIONS, required=True,
-                      help="Translation direction (EN->CN or CN->EN): which language counts as residue")
-    scan.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
+    pre.add_argument("--verbose-terms", action="store_true", help="Emit full term lists (default: counts + top 5)")
 
     args = parser.parse_args()
-    json_mode = args.json
-
-    if args.command == "scan":
-        translated_path = Path(args.translated)
-        if not translated_path.exists():
-            if json_mode:
-                json_output(None, errors=[f"Translated file not found: {args.translated}"], exit_code=1)
-            print(f"Error: Translated file not found: {args.translated}")
-            sys.exit(1)
-        report, ok = scan_translation(translated_path, direction=args.direction, json_mode=json_mode)
-        if json_mode:
-            json_output(report, exit_code=0 if ok else 1)
-        print(report)
-        sys.exit(0 if ok else 1)
 
     source_path = Path(args.source)
     if not source_path.exists():
-        if json_mode:
-            json_output(None, errors=[f"Source file not found: {args.source}"], exit_code=1)
-        print(f"Error: Source file not found: {args.source}")
-        sys.exit(1)
+        json_output(None, errors=[f"Source file not found: {args.source}"], exit_code=1)
 
-    if args.command == "pre":
-        report, ok = pre_translation(source_path, args.date, args.type, args.direction,
-                                     json_mode=json_mode, verbose_terms=args.verbose_terms)
-        if json_mode:
-            json_output(report, exit_code=0 if ok else 1)
-        print(report)
-        sys.exit(0 if ok else 1)
+    report, ok = pre_translation(source_path, args.date, args.type, args.direction,
+                                 verbose_terms=args.verbose_terms)
+    json_output(report, exit_code=0 if ok else 1)
 
 
 if __name__ == "__main__":

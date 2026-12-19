@@ -42,10 +42,10 @@ agent_created: true
 
 ## 主 skill 目录（仅 lookup 查库时需要）
 
-本 skill 唯一可能用到的脚本是主 skill 的 `lookup.py`。主 skill 在**本文件
-所在目录的兄弟目录** `gwent-translation-pro`（标准 install 布局，适用于
-`~/.claude`、`~/.kimi`、`~/.agents` 等所有安装位置）；设过
-`GWENT_SKILL_DIR` 环境变量时以环境变量为准。下文 `$SK` 替换为解析出的实际路径。
+本 skill 唯一可能用到的脚本是主 skill 的 `lookup.py`。主 skill 装在
+`~/.claude/skills/gwent-translation-pro`（或 `~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、
+`~/.config/opencode` 下的同名位置）；设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。
+下文的查库命令第一行会自动找到它，不用手动定位、不用替换路径。
 
 ## 流程：表优先，命中硬触发必查库
 
@@ -62,6 +62,7 @@ agent_created: true
    - 兜底：疑似卡名/人名但拿不准是否命中上面模式的，仍按专名处理先查库
 
    ```bash
+   SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}"
    python3 "$SK/scripts/lookup.py" "<词>" --plain
    ```
 

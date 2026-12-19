@@ -17,7 +17,7 @@
 - **黑话/行话注入** —— 源文里的英文黑话（op、brick、tutor、mulligan、on steroids、sweet spot……）会被检测并预注入意向译法，不再翻成看不懂的东西。
 - **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。翻译包还会提醒译者先通读全文再动笔、把指代理清、按目标语言读者的读感来写。
 - **三层防御** —— 硬层逐字强制卡牌数据；软层引导修辞与风格；检测层在最后兜底捕捉残留和漏译。
-- **Agent 无关** —— 除三个卡牌数据构建脚本外，每个脚本都带 `--json` 和统一信封 `{success, exit_code, data, errors}`（`translate.py run` 也不带）。兼容 Claude Code、OpenClaw、Hermes 或任意 agent。Python 3.10+ 标准库，零依赖。
+- **Agent 无关** —— 除三个卡牌数据构建脚本外，每个脚本都带 `--json` 和统一信封 `{success, exit_code, data, errors}`（`translate.py run` 不带；`auto_pipeline.py pre` 只输出信封，没有这个开关）。兼容 Claude Code、OpenClaw、Hermes 或任意 agent。Python 3.10+ 标准库，零依赖。
 
 ## 翻译前后对比
 
@@ -111,15 +111,15 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 ```bash
 # 方向是必填参数：encn = 英→中，cnen = 中→英
 # 1. Prepare — 生成翻译包（锁定术语、官方效果、风格规则）
-python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 
 # 2. 按生成的 source.pack.md 翻译（唯一的 LLM 步骤），存成 translated.txt
 
 # 3. Finish — 硬门禁；不 PASS 就不算定稿
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 
 # 已有译文重新过门禁：prepare + finish 一次跑完
-python scripts/translate.py run source.md --translated translated.txt --direction encn
+python3 scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
 中→英时两条命令都传 `--direction cnen`。不带 `--direction` 的命令以退出码 2 结束，不输出 JSON 信封。`prepare` 或 `finish` 加 `--json` 获取机器可读输出（`run` 没有 `--json`）。完整 agent 接口见 [AGENTS.md](AGENTS.md)。
@@ -130,7 +130,6 @@ python scripts/translate.py run source.md --translated translated.txt --directio
 gwent-translation-pro/
 ├── SKILL.md                 # Claude Code 工作流 + 约束
 ├── AGENTS.md                # Agent 无关接口（命令/JSON/退出码）
-├── agent.json               # 机器可读命令清单
 ├── install.sh               # 一行安装器
 ├── references/              # 24 个 reference / 数据文件
 │   ├── card_overrides.md       # 卡牌别名/修正（人工维护，committed）
@@ -157,9 +156,9 @@ gwent-translation-pro/
 │   ├── pending_terms.md         # 待审核术语（运行时数据，不入库）
 │   ├── pending_terms.template.md # 模板（入库）；安装时由它初始化缓冲区
 │   └── changelog.md             # 更新历史
-├── scripts/                 # 18 个脚本 + 共享核心
+├── scripts/                 # 15 个脚本 + 共享核心
 │   ├── translate.py             # 主入口：prepare→翻译→finish 流水线
-│   ├── auto_pipeline.py         # 译前处理 + 残留扫描（translate.py 的内部步骤）
+│   ├── auto_pipeline.py         # 译前处理（translate.py 的内部步骤）
 │   ├── check_translation.py     # 残留 + 没翻的译文 + 黑话 + 结构检查
 │   ├── completeness_guard.py    # 最终门禁
 │   ├── phase_c_check.py         # 自检
@@ -169,13 +168,10 @@ gwent-translation-pro/
 │   ├── build_effect_reference.py      # 构建 effect_text.json（fetch-at-build：在线/离线）
 │   ├── build_card_names_reference.py  # 构建 card_names_4lang.json（--check：补丁 diff 模式）
 │   ├── build_card_meta.py       # 构建 card_meta.json（可复现，字节级一致）
-│   ├── format_skeleton.py       # 格式保留
-│   ├── diff_review.py           # diff 审查
-│   ├── backtranslate.py         # 回译检查
 │   ├── lookup.py                # 术语/卡牌查询（词表 + 1381 卡全库）
 │   ├── learn.py                 # 学习新术语
-│   ├── health_check.py          # 完整性检查（110 PASS）
-│   ├── test_rebuild.py          # 行为回归套件（54 用例）
+│   ├── health_check.py          # 完整性检查（106 PASS）
+│   ├── test_rebuild.py          # 行为回归套件（55 用例）
 │   └── _shared.py               # 共享逻辑（TermAuthority、run_utf8）
 ├── lite/                    # 精简版 skill（聊天翻译）
 │   ├── SKILL.md                 # 精简版 skill 工作流（聊天翻译）
@@ -211,7 +207,7 @@ gwent-translation-pro/
 1. Fork 仓库
 2. 在 `references/` 增改术语
 3. 新社区术语必须先经 `pending_terms.md`
-4. 提交前跑 `python scripts/health_check.py`
+4. 提交前跑 `python3 scripts/health_check.py`
 5. 发起 pull request
 
 ## 许可证

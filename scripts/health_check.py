@@ -4,7 +4,7 @@ Gwent Translation Skill Health Check.
 Verifies all components are present and functional.
 
 Usage:
-    python health_check.py [--verbose]
+    python3 health_check.py [--verbose]
 """
 
 import ast
@@ -87,9 +87,6 @@ def check_scripts(script_dir: Path) -> list[tuple[str, str]]:
         ("check_translation.py", "Terminology checker"),
         ("learn.py", "Learning system"),
         ("context_lock.py", "Context lock"),
-        ("format_skeleton.py", "Format skeleton"),
-        ("diff_review.py", "Diff review"),
-        ("backtranslate.py", "Back-translation"),
         ("term_enforcer.py", "Term authority enforcer"),
         ("auto_pipeline.py", "Auto pipeline"),
         ("completeness_guard.py", "Completeness guard"),
@@ -150,12 +147,6 @@ def check_skill_file(skill_path: Path) -> list[tuple[str, str]]:
         results.append(("FAIL", f"SKILL.md: Missing workflow steps {missing_steps}"))
     else:
         results.append(("PASS", "SKILL.md: 3 workflow steps (Prepare/Translate/Finish) defined"))
-
-    # Check for special modes
-    if "Diff Review Mode" in text:
-        results.append(("PASS", "SKILL.md: Diff Review Mode documented"))
-    if "Back-Translation" in text:
-        results.append(("PASS", "SKILL.md: Back-Translation documented"))
 
     return results
 
@@ -643,25 +634,6 @@ def run_test_cases(script_dir: Path) -> list[tuple[str, str]]:
     """Run basic test cases on scripts."""
     results = []
 
-    # H1 回归守护：表格空单元格必须保留（剥首尾空元素），旧的 [c for c in cells if c]
-    # 会删掉合法空单元格导致列错位 / restore 结构损坏。
-    fmt_path = script_dir / "format_skeleton.py"
-    if fmt_path.exists():
-        try:
-            import importlib.util
-            _spec = importlib.util.spec_from_file_location("_fmt_h1", fmt_path)
-            _mod = importlib.util.module_from_spec(_spec)
-            _spec.loader.exec_module(_mod)
-            _skel = _mod.extract_skeleton("| 1 |  | 3 |\n|---|---|---|\n| a | b | c |\n")
-            _tables = [b for b in _skel.get("blocks", []) if b.get("type") == "table"]
-            _row0 = _tables[0]["rows"][0] if _tables and _tables[0]["rows"] else []
-            if len(_row0) == 3 and _row0[1] == "":
-                results.append(("PASS", "format_skeleton: 空单元格保留（表格列不错位）"))
-            else:
-                results.append(("FAIL", f"H1 回归: 空单元格丢失，rows[0]={_row0}"))
-        except Exception as e:  # noqa: BLE001
-            results.append(("WARN", f"format_skeleton H1 测试失败 ({e})"))
-
     # Test check_translation.py with sample text
     check_script = script_dir / "check_translation.py"
     if check_script.exists():
@@ -803,17 +775,16 @@ _DIRECTION_INFERENCE_NAMES = ("detect_direction", "source_is_chinese")
 # 这两个文件会提到上述名字：本检查自己，以及断言它们不存在的回归用例。
 _DIRECTION_SCAN_SKIP = {"health_check.py", "test_rebuild.py"}
 
-# 展示命令用法的文档与清单。原始 bug 的直接诱因就是文档示例没带 --direction，
+# 展示命令用法的文档。原始 bug 的直接诱因就是文档示例没带 --direction，
 # 所以每一处写出来的命令调用都要查。
 _DIRECTION_DOC_FILES = (
     "SKILL.md", "lite/SKILL.md", "lite/AGENTS.md", "AGENTS.md",
-    "references/translation_workflow.md", "agent.json",
+    "references/translation_workflow.md",
 )
-# 需要方向的脚本。context_lock 只有 add 子命令不需要。前面的 lookbehind 把
-# backtranslate.py 这类恰好以同名结尾的脚本排除在外。
+# 需要方向的脚本。前面的 lookbehind 把恰好以同名结尾的其他脚本排除在外。
 _DIRECTION_SCRIPTS = (
     "translate", "auto_pipeline", "context_lock", "term_enforcer", "check_translation",
-    "phase_c_check", "completeness_guard", "diff_review",
+    "phase_c_check", "completeness_guard",
 )
 _SCRIPT_NAME = rf"(?<![A-Za-z_])(?:{'|'.join(_DIRECTION_SCRIPTS)})\.py"
 # 解释器的常见写法：python / python3 / python3.12 / py / python.exe，以及放在变量里的
@@ -875,12 +846,6 @@ def _strip_line_comment(segment: str) -> str:
     return segment if i < 0 else segment[:i]
 
 
-def _takes_direction(invocation: str) -> bool:
-    if re.search(_SCRIPT_NAME, invocation).group(0) != "context_lock.py":
-        return True
-    return re.search(r"context_lock\.py[\"']?\s+add(\s|$)", invocation) is None
-
-
 def _argument_span(invocation: str) -> str:
     """The invocation up to its first unquoted comma that ends the text or is followed by whitespace.
 
@@ -939,7 +904,7 @@ def _judge_command_line(line: str, anywhere: bool = False) -> tuple[list[str], i
         if len(args) < (2 if script in _SUBCOMMAND_SCRIPTS else 1):
             continue
         examined += 1
-        if _takes_direction(invocation) and "--direction" not in invocation:
+        if "--direction" not in invocation:
             missing.append(invocation.strip()[:70])
     return missing, examined
 
@@ -984,64 +949,6 @@ def _commands_lacking_direction(text: str) -> tuple[list[str], int]:
         missing += found
         examined += count
     return missing, examined
-
-
-def _manifest_commands(node) -> tuple[list[str], int]:
-    """Judge the commands stored as strings in a parsed agent.json."""
-    missing: list[str] = []
-    examined = 0
-    items = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
-    for value in items:
-        if isinstance(value, str):
-            found, count = _judge_command_line(value)
-            missing += found
-            examined += count
-        elif isinstance(value, (dict, list)):
-            found, count = _manifest_commands(value)
-            missing += found
-            examined += count
-    return missing, examined
-
-
-def _duplicate_manifest_fields(base_dir: Path) -> tuple[list[str], str | None]:
-    """Duplicate entries in agent.json's per-command `args` / `json_output` lists.
-
-    Returns (duplicates, error). `error` is set when the manifest cannot be
-    read, parsed or walked — a `commands` that is not a list of objects, an
-    `args` / `json_output` that is present but null or not a list, an entry
-    without a name — in which case `duplicates` is empty. A field a command
-    simply does not have (the `run` wrapper declares no `json_output`) is fine.
-    """
-    text = _read_doc(base_dir / "agent.json")
-    if text is None:
-        return [], "unreadable"
-    try:
-        manifest = json.loads(text)
-    except json.JSONDecodeError as e:
-        return [], f"not valid JSON ({e})"
-    commands = manifest.get("commands") if isinstance(manifest, dict) else None
-    if not isinstance(commands, list) or not all(isinstance(c, dict) for c in commands):
-        return [], '"commands" is not a list of objects'
-    duplicates = []
-    for command in commands:
-        label = command.get("name", "?")
-        for field in ("args", "json_output"):
-            if field not in command:
-                continue
-            items = command[field]
-            if not isinstance(items, list):
-                return [], f"{label}.{field} is not a list"
-            names = []
-            for item in items:
-                if isinstance(item, dict) and isinstance(item.get("name"), str):
-                    names.append(item["name"])
-                elif isinstance(item, str):
-                    names.append(item)
-                else:
-                    return [], f"{label}.{field} has an entry without a name"
-            repeated = sorted({name for name in names if names.count(name) > 1})
-            duplicates += [f"{label}.{field}: {name}" for name in repeated]
-    return duplicates, None
 
 
 def check_direction_contract(script_dir: Path) -> list[tuple[str, str]]:
@@ -1095,7 +1002,7 @@ def check_direction_contract(script_dir: Path) -> list[tuple[str, str]]:
 
 
 def check_direction_docs(base_dir: Path) -> list[tuple[str, str]]:
-    """文档与 agent.json 同步方向契约：无已删字段、无重复项，写出的命令调用一律带 --direction。"""
+    """文档同步方向契约：无已删字段，写出的命令调用一律带 --direction。"""
     results = []
     docs: dict[str, str] = {}
     unreadable: list[str] = []
@@ -1117,27 +1024,11 @@ def check_direction_docs(base_dir: Path) -> list[tuple[str, str]]:
     else:
         results.append(("PASS", "文档无已删字段残留 (direction_auto_detected / direction_warning)"))
 
-    duplicates, manifest_error = _duplicate_manifest_fields(base_dir)
-    if manifest_error:
-        results.append(("FAIL", f"agent.json 清单无法检查: {manifest_error}"))
-    elif duplicates:
-        results.append(("FAIL", f"agent.json 清单有重复项: {duplicates}"))
-    else:
-        results.append(("PASS", "agent.json 各命令的 args / json_output 无重复项"))
-
     missing: list[str] = []
     examined = 0
     for name, text in docs.items():
-        if name == "agent.json":
-            continue  # its commands are judged from the parsed manifest below
         found, count = _commands_lacking_direction(text)
         missing += [f"{name}: {invocation}" for invocation in found]
-        examined += count
-    # agent.json is a manifest, not prose: every string value in it is a
-    # command or a description, so each string is judged on its own.
-    if "agent.json" in docs and manifest_error is None:
-        found, count = _manifest_commands(json.loads(docs["agent.json"]))
-        missing += [f"agent.json: {invocation}" for invocation in found]
         examined += count
     if missing:
         results.append(("FAIL", f"文档里的命令调用缺 --direction: {missing}"))

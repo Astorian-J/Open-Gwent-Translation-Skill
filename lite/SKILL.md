@@ -45,12 +45,12 @@ agent_created: true
 
 ---
 
-## 主 skill 目录（先定位一次）
+## 主 skill 目录（命令自动定位）
 
-lite 没有自己的脚本，复用主 skill。主 skill 在**本文件所在目录的兄弟目录**
-`gwent-translation-pro`（标准 install 布局，适用于 `~/.claude`、`~/.kimi`、
-`~/.agents` 等所有安装位置）；设过 `GWENT_SKILL_DIR` 环境变量时以
-环境变量为准。下文命令里的 `$SK` 一律替换为你解析出的主 skill 绝对路径。
+lite 没有自己的脚本，复用主 skill。主 skill 装在 `~/.claude/skills/gwent-translation-pro`
+（或 `~/.agents`、`~/.kimi`、`~/.zcode`、`~/.codex`、`~/.config/opencode` 下的同名位置）；
+设过 `GWENT_SKILL_DIR` 环境变量时以环境变量为准。下文每条命令的第一行都会自动找到它，
+不用手动定位、不用替换路径。报「找不到文件」说明主 skill 没装，先跑仓库的 `install.sh`。
 
 ## 流程（标准 3 步 = 2 条命令 + 1 次翻译）
 
@@ -60,6 +60,7 @@ lite 没有自己的脚本，复用主 skill。主 skill 在**本文件所在目
 
 ```bash
 printf '%s\n' "要翻译的内容" > /tmp/gwent-lite-src.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -69,6 +70,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 cat > /tmp/gwent-lite-src.md <<'EOF'
 要翻译的内容（可多行）
 EOF
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}"
 python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction encn --lite
 ```
 
@@ -76,8 +78,8 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 
 - **[COPY] MANDATORY Term Lock Table** — 锁定术语，必须照抄这些译名；表里有的词不用再查库
 - **[COPY] Ambiguous Names** — 英→中：按语境线索选版本，用全名；中→英：一个中文名对应几个英文名，任选其一，不用再查库
-- **专有名词铁律**（pack 顶部）— 锁表没锁但疑似卡名的词，先查再翻：
-  `python3 "$SK/scripts/lookup.py" "<词>" --plain`
+- **专有名词铁律**（pack 顶部）— 锁表没锁但疑似卡名的词，先查再翻：pack 顶部印着一条
+  带完整路径的查库命令（`lookup.py`），照抄执行
 
 ### 第 2 步：翻译（不跑任何工具）
 
@@ -95,6 +97,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 
 ```bash
 printf '%s\n' "你的译文" > /tmp/gwent-lite-out.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
   --source /tmp/gwent-lite-src.md --direction encn --lite
 ```
@@ -117,6 +120,7 @@ python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-out.md \
 ```bash
 printf '%s\n' "原文" > /tmp/gwent-lite-fast-src.md && \
 printf '%s\n' "你的译文" > /tmp/gwent-lite-fast-out.md && \
+SK="${GWENT_SKILL_DIR:-$(ls -d "$HOME"/{.claude,.agents,.kimi,.zcode,.codex,.config/opencode}/skills/gwent-translation-pro 2>/dev/null | head -n 1)}" && \
 python3 "$SK/scripts/translate.py" finish /tmp/gwent-lite-fast-out.md \
   --source /tmp/gwent-lite-fast-src.md --direction encn --lite
 ```
@@ -130,7 +134,7 @@ finish 会从源文现算术语锁兜底，翻错的名词照样被拦（违规�
 ## 不要跑以下脚本（这些是完整文章用的）
 
 - `auto_pipeline.py` / `phase_c_check.py` / `term_enforcer.py` / `completeness_guard.py` — 已在 prepare / finish 内部运行，别手动跑
-- `learn.py` / `diff_review.py` / `backtranslate.py` / `format_skeleton.py` — 完整文章流程用
+- `learn.py` — 完整文章流程用（finish 不带 `--lite` 时会自己运行）
 - finish **不带** `--lite` — 会跑文章级风格检查，对聊天短句误报
 
 ---

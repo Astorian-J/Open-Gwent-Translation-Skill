@@ -5,7 +5,7 @@ Detects common errors: provision mixing, number reversal, forbidden terms,
 abbreviations, passive voice, Chinese numerals, English parentheses.
 
 Usage:
-    python check_translation.py <file> --direction encn|cnen [--fix]
+    python3 check_translation.py <file> --direction encn|cnen [--fix]
 
 --direction is the task's translation direction and is required: it selects
 which checks apply and which language counts as residue. It is never inferred
@@ -37,7 +37,6 @@ from _shared import (
     get_term_authority,
     json_output,
     load_lock_file,
-    parse_ta_envelope,
     run_utf8,
     validate_direction,
 )
@@ -972,67 +971,12 @@ def auto_fix(text: str) -> tuple[str, int]:
     return fixed, count
 
 
-def check_term_authority_violations(
-    translated_path: Path,
-    source_path: Path | None = None,
-    lock_path: Path | None = None,
-    *,
-    direction: str,
-) -> list[str]:
-    """Run term_enforcer.py and return formatted issue strings.
-
-    Pass lock_path to reuse a pre-built lock (--lock); otherwise pass
-    source_path and let term_enforcer build it (--source). direction is the
-    task's own and reaches term_enforcer verbatim, so its lock (when it builds
-    one) and its enforcement always match the caller's.
-    """
-    script = Path(__file__).parent / "term_enforcer.py"
-    if not script.exists():
-        # Fail-closed, same semantics as the crash guard below: a missing
-        # sibling checker must NOT read as "no violations".
-        return ["[checker error] scripts/term_enforcer.py missing — term authority check cannot run"]
-
-    if lock_path:
-        flag, ref = "--lock", str(lock_path)
-    else:
-        flag, ref = "--source", str(source_path)
-    result = run_utf8(
-        [sys.executable, str(script), str(translated_path), flag, ref,
-         "--direction", direction, "--json"],
-        timeout=60,
-    )
-    # No early-return on returncode==0: a rc-0 run can still carry degraded
-    # warnings. Single-point envelope interpretation (fail-closed rules live
-    # in parse_ta_envelope: value-not-key data check, degraded warnings count
-    # as violations).
-    try:
-        parsed = json.loads(result.stdout)
-    except (json.JSONDecodeError, ValueError):
-        parsed = None
-    _ok, _count, violations, err = parse_ta_envelope(parsed)
-    if err is not None:
-        detail = err
-        if not (isinstance(parsed, dict) and parsed.get("errors")):
-            detail = (result.stderr or "").strip()[-200:] or err
-        return [f"[checker error] term_enforcer crashed (exit {result.returncode}): {detail}"]
-
-    issues: list[str] = []
-    for v in violations:
-        if v.get("term") == "[checker warning]":
-            issues.append(f"[checker warning] term_enforcer degraded: {v.get('offending_quote', '')}")
-        else:
-            msg = f"term authority: 「{v['term']}」expected 「{v['expected_cn']}」"
-            if v.get("found_in_translation"):
-                msg += f", found 「{v['found_in_translation']}」"
-            issues.append(msg)
-    return issues
-
-
 # Issue prefixes used to derive structured categories for --json output.
 # Category taxonomy aligns with MQM (GEMBA-MQM): terminology/accuracy classes
-# (provision_mix, forbidden_term, residue, term_authority, ...) map to MQM
-# terminology-accuracy; format/protected_token/completeness map to MQM style/
-# omission. Severity stays the binary error/warning contract — see AGENTS.md.
+# (provision_mix, forbidden_term, residue, ...) map to MQM terminology-accuracy;
+# format/protected_token/completeness map to MQM style/omission. Severity stays
+# the binary error/warning contract — see AGENTS.md. Term authority is not among
+# them: it is enforced once, by completeness_guard's term_authority check.
 ISSUE_CATEGORIES = {
     "provision mix:": "provision_mix",
     "identical numbers:": "identical_numbers",
@@ -1048,7 +992,6 @@ ISSUE_CATEGORIES = {
     "homophone:": "homophone",
     "English residue:": "english_residue",
     "Chinese residue:": "chinese_residue",
-    "term authority:": "term_authority_violation",
     "slang not preserved:": "slang_not_preserved",
     "format:": "format",
     "protected token:": "protected_token",
@@ -1069,17 +1012,14 @@ def categorize_issue(issue: str) -> dict[str, str]:
 def main():
     parser = argparse.ArgumentParser(description="Gwent translation terminology checker")
     parser.add_argument("file", help="File to check")
-    parser.add_argument("--source", help="Source file for term authority enforcement")
+    parser.add_argument("--source", help="Source file: supplies the locked phrases for the ambiguous-name check "
+                        "and enables the source-aware structure checks")
     parser.add_argument("--lock", help="Pre-built context lock JSON (reuse, do not rebuild)")
     parser.add_argument("--fix", action="store_true", help="Auto-fix provision-terminology errors only (费→人口)")
     parser.add_argument("--direction", choices=DIRECTIONS, required=True,
                         help="Translation direction (EN->CN or CN->EN): selects which checks apply and which language counts as residue")
     parser.add_argument("--json", action="store_true", help="Output structured JSON for agent consumption")
     parser.add_argument("--quiet", action="store_true", help="Suppress stderr notes (e.g. --fix no-op on CN->EN)")
-    parser.add_argument("--skip-ta", action="store_true",
-                        help="Skip the inline term-authority pass (for callers that run "
-                             "term_enforcer separately, e.g. completeness_guard's single "
-                             "check-5 execution)")
     args = parser.parse_args()
 
     path = Path(args.file)
@@ -1110,29 +1050,6 @@ def main():
 
     issues, warnings = check_translation(text, locked_phrases, direction=direction, source_text=source_text)
 
-    # Term authority enforces that locked source terms appear with their
-    # official translation. This inline pass covers EN->CN only (English
-    # terms -> official Chinese); CN->EN enforcement is NOT lost — the
-    # guard's term_enforcer check runs for BOTH directions against the same
-    # lock, so running it here too would only duplicate work.
-    # Collected separately so a --fix re-check (which reassigns `issues`
-    # wholesale) cannot drop TA violations from the report; auto_fix only
-    # rewrites provision phrasing (费→人口), so it cannot add/remove TA hits.
-    ta_issues: list[str] = []
-    if direction == "encn" and not args.skip_ta:
-        if args.lock:
-            lock_path = Path(args.lock)
-            if lock_path.exists():
-                ta_issues.extend(check_term_authority_violations(path, lock_path=lock_path, direction=direction))
-            else:
-                ta_issues.append(f"term authority: lock file not found: {args.lock}")
-        elif args.source:
-            source_path = Path(args.source)
-            if source_path.exists():
-                ta_issues.extend(check_term_authority_violations(path, source_path=source_path, direction=direction))
-            else:
-                ta_issues.append(f"term authority: source file not found: {args.source}")
-
     # Apply auto-fix before emitting any output so JSON reports accurate counts.
     auto_fixed_count = 0
     if args.fix:
@@ -1147,8 +1064,6 @@ def main():
             if fix_count > 0:
                 path.write_text(fixed_text, encoding="utf-8")
                 issues, warnings = check_translation(fixed_text, locked_phrases, direction=direction, source_text=source_text)
-
-    issues.extend(ta_issues)
 
     if args.json:
         structured = [categorize_issue(i) for i in issues]

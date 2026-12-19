@@ -11,8 +11,8 @@ article discusses card effects. Exit code is always 0 (unless input is missing),
 so it never blocks finalization on its own.
 
 Usage:
-    python effect_verifier.py source.md translated.txt
-    python effect_verifier.py source.md translated.txt --json
+    python3 effect_verifier.py source.md translated.txt
+    python3 effect_verifier.py source.md translated.txt --json
 """
 
 import argparse

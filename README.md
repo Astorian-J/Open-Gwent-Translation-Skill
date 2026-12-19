@@ -17,7 +17,7 @@ Machine translation of Gwent content breaks in predictable ways: official card n
 - **Slang & jargon injection** — English slang (op, brick, tutor, mulligan, on steroids, sweet spot...) is detected in the source and pre-injected with the intended translation, so it stops coming out as gibberish.
 - **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud". The pack also tells the translator to read the whole text before writing, keep every reference clear, and write for the target-language reader.
 - **Three-layer defense** — Hard layer enforces card data verbatim; soft layer guides rhetoric and style; detection layer catches residue and missed terms at the end.
-- **Agent-agnostic** — `--json` on every script but the three card-data build scripts, with a unified envelope `{success, exit_code, data, errors}` (`translate.py run` takes none either). Works with Claude Code, OpenClaw, Hermes, or any agent. Python 3.10+ stdlib only, zero dependencies, and runs on macOS, Linux, and Windows.
+- **Agent-agnostic** — `--json` on every script but the three card-data build scripts, with a unified envelope `{success, exit_code, data, errors}` (`translate.py run` takes none, and `auto_pipeline.py pre` prints the envelope and nothing else). Works with Claude Code, OpenClaw, Hermes, or any agent. Python 3.10+ stdlib only, zero dependencies, and runs on macOS, Linux, and Windows.
 
 ## Before / After
 
@@ -111,15 +111,15 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 ```bash
 # The direction is required: encn = EN→CN, cnen = CN→EN.
 # 1. Prepare — build the translation pack (locked terms, official effects, style rules)
-python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 
 # 2. Translate using the generated source.pack.md (the only LLM step), save to translated.txt
 
 # 3. Finish — hard gate; the translation is NOT final until this PASSes
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 
 # Re-gating an existing translation: prepare + finish in one go
-python scripts/translate.py run source.md --translated translated.txt --direction encn
+python3 scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
 For CN→EN pass `--direction cnen` to both commands. A command without `--direction` stops with exit code 2 and prints no JSON envelope. Add `--json` to `prepare` or `finish` for machine-readable output (`run` has no `--json`). Full agent interface: [AGENTS.md](AGENTS.md).
@@ -130,7 +130,6 @@ For CN→EN pass `--direction cnen` to both commands. A command without `--direc
 gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
-├── agent.json               # Machine-readable command manifest
 ├── install.sh               # One-line installer
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
@@ -157,9 +156,9 @@ gwent-translation-pro/
 │   ├── pending_terms.md         # Terms awaiting review (runtime data, gitignored)
 │   ├── pending_terms.template.md # Tracked template; installs seed the buffer from it
 │   └── changelog.md             # Update history
-├── scripts/                 # 18 scripts + shared core
+├── scripts/                 # 15 scripts + shared core
 │   ├── translate.py             # Main entry: prepare→translate→finish pipeline
-│   ├── auto_pipeline.py         # Pre-processing + residue scan (internal to translate.py)
+│   ├── auto_pipeline.py         # Pre-processing (internal to translate.py)
 │   ├── check_translation.py     # Residue + untranslated output + slang + structure checks
 │   ├── completeness_guard.py    # Final gate
 │   ├── phase_c_check.py         # Self-check
@@ -169,13 +168,10 @@ gwent-translation-pro/
 │   ├── build_effect_reference.py      # Build effect_text.json (fetch-at-build: online/offline)
 │   ├── build_card_names_reference.py  # Build card_names_4lang.json (--check: diff mode for patches)
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
-│   ├── format_skeleton.py       # Format preservation
-│   ├── diff_review.py           # Diff review
-│   ├── backtranslate.py         # Back-translation check
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (110 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (54 tests)
+│   ├── health_check.py          # Integrity check (106 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (55 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow
@@ -209,7 +205,7 @@ Install to `~/.claude/skills/gwent-translation-pro/` and restart Claude Code. Th
 1. Fork the repository
 2. Add or update terms in `references/`
 3. New community terms must pass through `pending_terms.md`
-4. Run `python scripts/health_check.py` before submitting
+4. Run `python3 scripts/health_check.py` before submitting
 5. Open a pull request
 
 ## License

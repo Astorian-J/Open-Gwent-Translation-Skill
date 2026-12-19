@@ -3,7 +3,7 @@
 
 Locks the EXTERNALLY OBSERVABLE behavior of the rebuild into committed (no
 samples, no copyright) assertions, so a regression fails `health_check`. Pure
-stdlib; runnable standalone (`python scripts/test_rebuild.py [--json]`) or
+stdlib; runnable standalone (`python3 scripts/test_rebuild.py [--json]`) or
 imported by `health_check` via `run()`.
 
 Each check asserts public behavior only (get_all_for_text / get_all_for_text_cn
@@ -16,13 +16,16 @@ Categories:
   4. Check block (both)   — missing/wrong -> BLOCKED; correct -> PASS
   5. CJK absorb           — 希里 inside 冒牌希里 -> NOT present
   6. True unknown         — out-of-dict fabricated words -> not falsely locked
-  7. Gate integrity       — H1 fail-closed guard (check_translation + phase_c),
-                            H2 --fix keeps TA, M9 lock build failure, M5
-                            degradation signal (producer + consumer propagation)
+  7. Gate integrity       — H1 fail-closed (the guard's term_authority check),
+                            H2 --fix rewrites in place, M9 lock build failure,
+                            M5 degradation signal (producer + the guard's use)
   8. Direction             — the task direction is required everywhere and
                             reaches the lock; checkers act on it even when the
                             text suggests the other one; mixed-language sources
-                            gate correctly; untranslated output cannot PASS"""
+                            gate correctly; untranslated output cannot PASS
+  9. Retired surface      — the commands and switches the 2026-12-19 cleanup
+                            removed stay removed; a blocking term violation is
+                            labelled error, not warning"""
 
 import argparse
 import contextlib
@@ -39,10 +42,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _shared import (TermAuthority, build_lock_from_source, candidate_english, format_issue,  # noqa: E402
                      parse_ta_envelope, run_utf8)
-from check_translation import check_term_authority_violations  # noqa: E402
 import translate  # noqa: E402
 from translate import _aggregate_violations, _card_db_status, _load_lock_terms  # noqa: E402
-from phase_c_check import check_context_lock_terms, run_phase_c_check  # noqa: E402
+from phase_c_check import run_phase_c_check  # noqa: E402
 from term_enforcer import enforce_terms, count_occurrences, _build_cjk_suppress  # noqa: E402
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -762,7 +764,7 @@ def _t_lookup_card_db() -> tuple[str, str]:
     """
     if not (SCRIPT_DIR.parent / "references" / "card_names_4lang.json").exists():
         return ("FAIL", "card DB missing in this checkout — build first: "
-                "python scripts/build_card_names_reference.py --src ~/gwent-card-db "
+                "python3 scripts/build_card_names_reference.py --src ~/gwent-card-db "
                 "(or run install.sh)")
 
     def lookup(q: str, *extra: str) -> dict:
@@ -1617,61 +1619,48 @@ def _t_true_unknown() -> tuple[str, str]:
 
 
 def _t_h1_guard_fail_closed() -> tuple[str, str]:
-    """Corrupted lock AND null-envelope (data:null) both -> [checker error]."""
+    """A corrupted lock reaches the guard as [checker error], never as a PASS.
+
+    completeness_guard runs term_enforcer once, in its term_authority check
+    (check 5). A lock term_enforcer cannot read makes it exit without a usable
+    envelope; the guard must turn that into a failing check that carries a
+    "[checker error]" violation and exit 1 — a checker that could not run must
+    NOT read as "no violations"."""
     with tempfile.TemporaryDirectory() as td:
         tp = Path(td) / "translated.txt"
         tp.write_text("这张卡很强。", encoding="utf-8")
         bad = Path(td) / "lock.json"
         bad.write_text("{broken json", encoding="utf-8")
-        crashed = check_term_authority_violations(tp, lock_path=bad, direction="encn")
-        # --source on a missing file: term_enforcer exits 1 with a
-        # "data": null error envelope (key present, value null).
-        null_env = check_term_authority_violations(
-            tp, source_path=Path("/tmp/definitely-not-exist-src.md"), direction="encn")
-    if not any("[checker error]" in i for i in crashed):
-        return ("FAIL", f"corrupted lock not fail-closed: {crashed}")
-    if not any("[checker error]" in i for i in null_env):
-        return ("FAIL", f"null-envelope not fail-closed: {null_env}")
-    return ("PASS", "H1 fail-closed: corrupted lock + null-envelope -> [checker error]")
+        r = run_utf8(
+            [sys.executable, str(SCRIPT_DIR / "completeness_guard.py"), str(tp),
+             "--lock", str(bad), "--direction", "encn", "--json"],
+            timeout=120)
+        try:
+            data = json.loads(r.stdout)["data"]
+        except (json.JSONDecodeError, KeyError) as e:
+            return ("FAIL", f"guard stdout not clean JSON: {e}: {r.stdout[:200]}")
+    ta = next((c for c in data.get("checks", []) if c.get("name") == "term_authority"), {})
+    if (r.returncode != 1 or data.get("all_passed") is not False or ta.get("passed") is not False
+            or not any(v.get("term") == "[checker error]" for v in ta.get("violations", []))):
+        return ("FAIL", f"corrupted lock not fail-closed in the guard: ta={ta} exit={r.returncode}")
+    return ("PASS", "H1 fail-closed: corrupted lock -> guard term_authority [checker error], BLOCKED")
 
 
-def _t_h1_guard_fail_closed_phase_c() -> tuple[str, str]:
-    """phase_c_check.py carries its own copy of the H1 guard clause — drive it too.
-
-    Same two branches as _t_h1_guard_fail_closed: corrupted lock -> [checker
-    error]; --source on a missing file (null-envelope, data:null) -> no crash,
-    [checker error]."""
+def _t_h2_fix_applies() -> tuple[str, str]:
+    """--fix rewrites 费->人口 in the file, and the re-check is clean."""
     with tempfile.TemporaryDirectory() as td:
-        tp = Path(td) / "translated.txt"
-        tp.write_text("这张卡很强。", encoding="utf-8")
-        bad = Path(td) / "lock.json"
-        bad.write_text("{broken json", encoding="utf-8")
-        crashed = check_context_lock_terms(tp, lock_path=bad, direction="encn")
-        null_env = check_context_lock_terms(
-            tp, source_path=Path("/tmp/definitely-not-exist-src.md"), direction="encn")
-    if not any("[checker error]" in i for i in crashed):
-        return ("FAIL", f"phase_c corrupted lock not fail-closed: {crashed}")
-    if not any("[checker error]" in i for i in null_env):
-        return ("FAIL", f"phase_c null-envelope not fail-closed: {null_env}")
-    return ("PASS", "H1 fail-closed (phase_c): corrupted lock + null-envelope -> [checker error]")
-
-
-def _t_h2_fix_keeps_ta() -> tuple[str, str]:
-    """--fix rewrites 费->人口 AND term authority violations survive the re-check."""
-    with tempfile.TemporaryDirectory() as td:
-        src = Path(td) / "source.md"
-        src.write_text("Ciri is a strong gold card.\n", encoding="utf-8")
         trans = Path(td) / "translated.txt"
         trans.write_text("这张12费换8战力的卡很多人带。\n", encoding="utf-8")
         r = run_utf8(
             [sys.executable, str(SCRIPT_DIR / "check_translation.py"),
-             str(trans), "--source", str(src), "--fix", "--direction", "encn"],
+             str(trans), "--fix", "--direction", "encn"],
             timeout=60)
-    if "Auto-fixed" not in r.stdout:
-        return ("FAIL", f"--fix did not apply: {r.stdout[:200]}")
-    if "term authority" not in r.stdout or r.returncode != 1:
-        return ("FAIL", f"TA violation lost after --fix (exit {r.returncode}): {r.stdout[:300]}")
-    return ("PASS", "H2: --fix applies 费→人口 AND keeps TA violations + exit 1")
+        fixed = trans.read_text(encoding="utf-8")
+    if "Auto-fixed" not in r.stdout or r.returncode != 0:
+        return ("FAIL", f"--fix did not resolve the issue (exit {r.returncode}): {r.stdout[:300]}")
+    if fixed != "这张12人口换8战力的卡很多人带。\n":
+        return ("FAIL", f"--fix wrote back something else: {fixed!r}")
+    return ("PASS", "H2: --fix rewrites 费→人口 in place and the re-check is clean")
 
 
 def _t_m9_guard_lock_build_fail() -> tuple[str, str]:
@@ -1720,18 +1709,17 @@ def _t_m5_degradation_signal() -> tuple[str, str]:
 
 
 def _t_m5_consumer_propagation() -> tuple[str, str]:
-    """Degraded term_enforcer -> check_translation reports [checker warning], exit 1.
+    """Degraded term_enforcer -> the guard's term_authority check fails, exit 1.
 
     Locks the CONSUMER side of M5 (the producer side is _t_m5_degradation_signal):
     when TermAuthority fails to load inside the term_enforcer subprocess, its
-    data.warnings must surface in check_translation's output as a
-    "[checker warning] term_enforcer degraded" issue that counts toward the
-    issue total and the exit code — otherwise a degraded run reads as a false
-    PASS. Degradation is triggered by appending a non-UTF-8 byte to the
-    terminology_map.md of a TEMP COPY of scripts/ + references/ (scripts
-    resolve references relative to __file__.parent.parent, so the copy is
-    self-contained) — the tracked repo tree is never touched, so even SIGKILL
-    mid-test cannot corrupt it.
+    data.warnings must surface in completeness_guard's term_authority check as
+    a "[checker warning]" violation that fails the check and the exit code —
+    otherwise a degraded run reads as a false PASS. Degradation is triggered by
+    appending a non-UTF-8 byte to the terminology_map.md of a TEMP COPY of
+    scripts/ + references/ (scripts resolve references relative to
+    __file__.parent.parent, so the copy is self-contained) — the tracked repo
+    tree is never touched, so even SIGKILL mid-test cannot corrupt it.
     """
     lock = _lock_from("Ciri is strong.", "encn")  # built while references are healthy
     with tempfile.TemporaryDirectory() as td:
@@ -1745,19 +1733,20 @@ def _t_m5_consumer_propagation() -> tuple[str, str]:
         lp = root / "lock.json"
         lp.write_text(json.dumps(lock, ensure_ascii=False), encoding="utf-8")
         r = run_utf8(
-            [sys.executable, str(root / "scripts" / "check_translation.py"),
+            [sys.executable, str(root / "scripts" / "completeness_guard.py"),
              str(tp), "--lock", str(lp), "--direction", "encn", "--json"],
             timeout=60)
     try:
         envelope = json.loads(r.stdout)
-        issues = envelope["data"]["issues"]
+        data = envelope["data"]
     except (json.JSONDecodeError, KeyError, TypeError) as e:
-        return ("FAIL", f"check_translation stdout not a clean JSON envelope: {e}: {r.stdout[:200]}")
-    if not any("[checker warning]" in str(i.get("message", "")) for i in issues):
-        return ("FAIL", f"degradation warning not propagated to consumer: {issues}")
-    if r.returncode != 1:
-        return ("FAIL", f"degraded run not counted toward exit code (exit {r.returncode})")
-    return ("PASS", "M5 consumer: degraded term_enforcer -> [checker warning] issue + exit 1")
+        return ("FAIL", f"guard stdout not a clean JSON envelope: {e}: {r.stdout[:200]}")
+    ta = next((c for c in data.get("checks", []) if c.get("name") == "term_authority"), {})
+    if not any(v.get("term") == "[checker warning]" for v in ta.get("violations", [])):
+        return ("FAIL", f"degradation warning not propagated to the guard: {ta}")
+    if r.returncode != 1 or data.get("all_passed") is not False or ta.get("passed") is not False:
+        return ("FAIL", f"a degraded run must BLOCK (exit {r.returncode}, all_passed={data.get('all_passed')})")
+    return ("PASS", "M5 consumer: degraded term_enforcer -> guard term_authority [checker warning] + exit 1")
 
 
 def _t_subprocess_timeout_str() -> tuple[str, str]:
@@ -1821,21 +1810,16 @@ def _t_direction_required() -> tuple[str, str]:
         src = Path(td) / "source.md"
         src.write_text("Golden Nekker, Royal Decree, Roche: Cold Blood, Lacerate, "
                        "Geralt: Igni 这套很稳。\n", encoding="utf-8")
-        lock = Path(td) / "lock.json"
-        lock.write_text('{"document": "", "terms": {}}', encoding="utf-8")
         cases = [
             ("translate.py", ["prepare", str(src)]),
             ("translate.py", ["finish", str(src), "--source", str(src)]),
             ("translate.py", ["run", str(src)]),
             ("auto_pipeline.py", ["pre", str(src)]),
-            ("auto_pipeline.py", ["scan", str(src)]),
             ("context_lock.py", ["build", str(src), "--output", str(Path(td) / "out.json")]),
-            ("context_lock.py", ["check", str(src), "--lock", str(lock)]),
             ("term_enforcer.py", [str(src), "--source", str(src)]),
             ("check_translation.py", [str(src)]),
             ("phase_c_check.py", [str(src)]),
             ("completeness_guard.py", [str(src)]),
-            ("diff_review.py", [str(src), str(src)]),
         ]
         for script, args_ in cases:
             r = run_utf8([sys.executable, str(SCRIPT_DIR / script), *args_], timeout=60)
@@ -1857,9 +1841,9 @@ def _t_direction_required() -> tuple[str, str]:
     caught = [
         "```\npython scripts/translate.py prepare source.md\n```",
         "> ```bash\n> # 0. a comment line\n> python scripts/translate.py finish translated.txt --source source.md\n> ```",
-        "run `context_lock.py check translated.txt --lock lock.json` first",
+        "run `context_lock.py build source.md` first",
         '| 1 | `translate.py prepare source.md --type general` | x |',
-        '```\n"$PY" scripts/auto_pipeline.py scan translated.txt\n```',
+        '```\n"$PY" scripts/check_translation.py translated.txt\n```',
         "```\npy scripts/translate.py prepare source.md\n```",
         "```\npython3 -B scripts/translate.py prepare source.md # TODO pass --direction\n```",
         "```\npython scripts/translate.py prepare source.md\t# --direction\n```",
@@ -1904,9 +1888,9 @@ def _t_direction_required() -> tuple[str, str]:
         "Without --direction, python scripts/translate.py prepare exits with code 2.",
         "Before this fix, python scripts/translate.py prepare source.md guessed the direction.",
         "```\npython scripts/translate.py prepare \"my #1 deck.md\" --direction encn\n```",
-        '```\npython scripts/context_lock.py add "English Term" "中文翻译" --lock /tmp/lock.json\n```',
+        # A script that takes no direction at all is not a direction command.
+        '```\npython3 scripts/lookup.py "Geralt" --plain\n```',
         "run `translate.py finish` after translating",
-        "```\npython scripts/backtranslate.py source.txt translated.txt back.txt\n```",
         '```\npython3 "$SK/scripts/translate.py" prepare /tmp/a.md --direction encn --lite && \\\n'
         "cat /tmp/a.pack.md\n```",
         # A reference that only names the script and its options is not a command.
@@ -1937,7 +1921,7 @@ def _t_direction_required() -> tuple[str, str]:
     for text in allowed:
         if lacking(text):
             return ("FAIL", f"doc guard reported a non-violating text: {text[:70]!r} -> {lacking(text)}")
-    return ("PASS", "D1: all 12 direction-taking commands reject a missing --direction (exit 2); "
+    return ("PASS", "D1: all 9 direction-taking commands reject a missing --direction (exit 2); "
                      "the doc guard judges commands where they are written")
 
 
@@ -1993,7 +1977,7 @@ def _t_direction_mixed_sources() -> tuple[str, str]:
         shutil.copytree(SCRIPT_DIR.parent / "references", repo / "references")
         if not (repo / "references" / "card_names_4lang.json").exists():
             return ("FAIL", "card DB missing in this checkout — build first: "
-                            "python scripts/build_card_names_reference.py --src ~/gwent-card-db "
+                            "python3 scripts/build_card_names_reference.py --src ~/gwent-card-db "
                             "(or run install.sh)")
         env = {**os.environ, "GWENT_CARD_DB": str(Path(td) / "empty-card-db")}
         t = repo / "scripts" / "translate.py"
@@ -2153,21 +2137,6 @@ def _t_direction_mixed_sources() -> tuple[str, str]:
         if tracking.get("regressed_count", 0) < 1 or tracking.get("fixed_count") != 0:
             return ("FAIL", f"an edit that adds leftovers must be reported as a regression: {tracking}")
 
-        # diff_review forwards the stated direction instead of assuming one: the
-        # same English output is a translation for a CN->EN pair and an
-        # untranslated output for an EN->CN pair.
-        pair_src = repo / "review_src.md"
-        pair_src.write_text("黄金孽鬼像配皇家谕令很稳。\n", encoding="utf-8")
-        pair_out = repo / "review_out.md"
-        pair_out.write_text("Golden Nekker with Royal Decree is really solid.\n", encoding="utf-8")
-        for direction, untranslated_expected in (("cnen", False), ("encn", True)):
-            r = run_utf8([sys.executable, str(repo / "scripts" / "diff_review.py"), str(pair_src),
-                          str(pair_out), "--direction", direction, "--json"],
-                         timeout=60, env=env, cwd=str(repo))
-            issue_types = {i["type"] for i in json.loads(r.stdout)["data"]["issues"]}
-            if ("untranslated" in issue_types) != untranslated_expected:
-                return ("FAIL", f"diff_review --direction {direction} judged the pair as the other "
-                                f"direction: {sorted(issue_types)}")
     return ("PASS", "D3: mixed-language sources gate correctly for the stated direction; "
                      "other-direction and directionless snapshots refused")
 
@@ -2401,11 +2370,6 @@ def _t_direction_is_taken_from_the_argument() -> tuple[str, str]:
             return ("FAIL", f"check_translation --direction encn did not treat English-only output "
                             f"as untranslated: exit {code} {sorted(categories)}")
 
-        code, data = run("auto_pipeline.py", "scan", str(out), "--direction", "encn")
-        if code != 1 or data.get("untranslated_count", 0) < 1:
-            return ("FAIL", f"scan --direction encn did not report the untranslated output: "
-                            f"exit {code} count={data.get('untranslated_count')}")
-
         # The guard must flag it as untranslated specifically — a guard that
         # crashes inside its terminology check is also "blocked", and must not pass here.
         code, data = run("completeness_guard.py", str(out), "--direction", "encn", "--lite",
@@ -2519,6 +2483,94 @@ def _t_health_section_crash_is_a_fail() -> tuple[str, str]:
                      "the other sections still run")
 
 
+def _t_retired_commands_stay_retired() -> tuple[str, str]:
+    """R1: what the 2026-12-19 cleanup retired stays retired.
+
+    backtranslate.py, diff_review.py and format_skeleton.py were on no
+    execution path, and agent.json was a command manifest nothing read. The
+    same goes for auto_pipeline's `scan` and its human-readable report (the
+    gate derives residue from the terminology check), the `add` / `check`
+    subcommands of context_lock (the lock is built by `prepare` and enforced
+    by the gate), and the term-authority pass that check_translation and
+    phase_c_check each ran on their own behind `--skip-ta`: the gate runs
+    term_enforcer once, in completeness_guard. A retired command is an
+    argument error — never a command that still works and drifts from the
+    gate — and the term check it used to duplicate is still the gate's."""
+    for gone in ("backtranslate.py", "diff_review.py", "format_skeleton.py"):
+        if (SCRIPT_DIR / gone).exists():
+            return ("FAIL", f"scripts/{gone} was retired and is back")
+    if (SCRIPT_DIR.parent / "agent.json").exists():
+        return ("FAIL", "agent.json was retired and is back")
+
+    with tempfile.TemporaryDirectory() as td:
+        src = Path(td) / "source.md"
+        src.write_text("Ciri is a strong gold card.\n", encoding="utf-8")
+        lock = Path(td) / "lock.json"
+        lock.write_text('{"document": "", "terms": {}}', encoding="utf-8")
+        retired = [
+            ("auto_pipeline.py", "scan", ["scan", str(src), "--direction", "encn"]),
+            ("auto_pipeline.py", "--json", ["pre", str(src), "--direction", "encn", "--json"]),
+            ("context_lock.py", "add", ["add", "Ciri", "希里"]),
+            ("context_lock.py", "check", ["check", str(src), "--lock", str(lock), "--direction", "encn"]),
+            ("check_translation.py", "--skip-ta", [str(src), "--source", str(src), "--direction", "encn", "--skip-ta"]),
+            ("phase_c_check.py", "--skip-ta", [str(src), "--source", str(src), "--direction", "encn", "--skip-ta"]),
+        ]
+        for script, token, args_ in retired:
+            r = run_utf8([sys.executable, str(SCRIPT_DIR / script), *args_], timeout=60)
+            if r.returncode != 2 or token not in (r.stderr or ""):
+                return ("FAIL", f"retired {script} {token} is still accepted: exit {r.returncode} "
+                                f"{(r.stderr or r.stdout)[-160:]}")
+
+        # `pre` prints a JSON envelope and nothing else; it takes no --json.
+        r = run_utf8([sys.executable, str(SCRIPT_DIR / "auto_pipeline.py"), "pre", str(src),
+                      "--direction", "encn", "--verbose-terms"], timeout=120)
+        try:
+            pre = json.loads(r.stdout)["data"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            return ("FAIL", f"auto_pipeline pre did not print a JSON envelope: {r.stdout[:200]}")
+        if r.returncode != 0 or not pre.get("lock_built") or pre.get("direction") != "encn":
+            return ("FAIL", f"auto_pipeline pre did not build the lock: exit {r.returncode} {str(pre)[:200]}")
+
+        # Term authority runs once, in the gate. The translation drops Ciri:
+        # the checker alone reports nothing about it, the gate blocks.
+        out = Path(td) / "translated.txt"
+        out.write_text("这张金卡很强。\n", encoding="utf-8")
+        r = run_utf8([sys.executable, str(SCRIPT_DIR / "check_translation.py"), str(out),
+                      "--source", str(src), "--direction", "encn", "--json"], timeout=60)
+        categories = {i.get("category") for i in json.loads(r.stdout)["data"]["issues"]}
+        if "term_authority_violation" in categories or r.returncode != 0:
+            return ("FAIL", f"check_translation still runs term authority on its own: "
+                            f"exit {r.returncode} {sorted(str(c) for c in categories)}")
+        r = run_utf8([sys.executable, str(SCRIPT_DIR / "completeness_guard.py"), str(out),
+                      "--source", str(src), "--direction", "encn", "--json"], timeout=120)
+        data = json.loads(r.stdout)["data"]
+        ta = next((c for c in data["checks"] if c["name"] == "term_authority"), {})
+        if (r.returncode != 1 or data.get("all_passed") is not False or ta.get("status") != "ran"
+                or ta.get("passed") is not False or ta.get("issue_count") != 1):
+            return ("FAIL", f"the gate no longer owns the term check: exit {r.returncode} {ta}")
+    return ("PASS", "R1: retired scripts, subcommands and switches are argument errors; "
+                    "pre prints JSON only; term authority runs once, in the gate")
+
+
+def _t_blocking_violation_is_an_error() -> tuple[str, str]:
+    """R2: a violation that blocks is labelled error, not warning.
+
+    term_missing_or_literal failed the gate all along, but its label said
+    "warning" — which reads as optional to the agent driving the repair loop.
+    Every violation the gate reports now carries severity "error"."""
+    for source, translation, direction in (
+            ("Golden Nekker is a strong gold card.", "这张金卡很强。", "encn"),
+            ("黄金孽鬼像很强。", "This card is really strong.", "cnen")):
+        res = _enforce(source, translation, direction)
+        kinds = {v["issue_type"] for v in res["violations"]}
+        if kinds != {"term_missing_or_literal"}:
+            return ("FAIL", f"setup: expected exactly a missing-term violation for {source!r}: {kinds}")
+        bad = [v for v in res["violations"] if v.get("severity") != "error"]
+        if bad or '"warning"' in json.dumps(res):
+            return ("FAIL", f"a blocking violation is not labelled error: {bad} {json.dumps(res, ensure_ascii=False)[:300]}")
+    return ("PASS", "R2: term_missing_or_literal carries severity error in both directions")
+
+
 _TESTS = [
     _t_en_extraction,
     _t_cn_extraction,
@@ -2561,8 +2613,7 @@ _TESTS = [
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,
-    _t_h1_guard_fail_closed_phase_c,
-    _t_h2_fix_keeps_ta,
+    _t_h2_fix_applies,
     _t_m9_guard_lock_build_fail,
     _t_m5_degradation_signal,
     _t_m5_consumer_propagation,
@@ -2574,6 +2625,8 @@ _TESTS = [
     _t_untranslated_output,
     _t_direction_is_taken_from_the_argument,
     _t_health_section_crash_is_a_fail,
+    _t_retired_commands_stay_retired,
+    _t_blocking_violation_is_an_error,
 ]
 
 

@@ -27,22 +27,22 @@ schemas. No Claude Code-specific knowledge is required.
 
 ```bash
 # 1. Prepare — build and print the translation pack (locked terms, official effects, style rules)
-python scripts/translate.py prepare source.md --date 2026-05 --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 
 # 2. Translate using the printed pack (also saved as source.pack.md) — the only LLM step, performed by the agent
 
 # 3. Finish — hard gate; the translation is NOT final until this PASSes
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 
 # One-shot wrappers:
 #   run = prepare + prints the exact finish command (paths pre-resolved);
 #   with --translated it gates the file right after prepare
-python scripts/translate.py run source.md --direction encn
+python3 scripts/translate.py run source.md --direction encn
 #   finish --lite = chat-length content gate (skips the Phase C checklist, learn,
 #   effect audit; terminology / residue / untranslated output / term-authority gate,
 #   and so do check_translation's numeral, passive-voice, parenthesis and
 #   abbreviation rules)
-python scripts/translate.py finish translated.txt --source source.md --direction encn --lite
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn --lite
 ```
 
 > `translate.py` is the ONLY entry point. `auto_pipeline.py`, `phase_c_check.py`,
@@ -69,7 +69,7 @@ or `completeness_guard` manually — they are internal steps of `translate.py` n
 
 | Step | Command | Who runs it |
 |------|---------|-------------|
-| 1. Prepare | `translate.py prepare source.md --date YYYY-MM --type general --direction encn` | `translate.py` (deterministic; internally calls `auto_pipeline pre`) |
+| 1. Prepare | `translate.py prepare source.md --direction encn` | `translate.py` (deterministic; internally calls `auto_pipeline pre`) |
 | 2. Translate | Agent reads the pack `prepare` printed, translates the full source, saves to `translated.txt` | Agent (the only LLM step) |
 | 3. Finish | `translate.py finish translated.txt --source source.md --direction encn` | `translate.py` (deterministic gate; internally runs `completeness_guard` + `learn`; add `--lite` for chat-length content) |
 | 0. (optional) Run | `translate.py run source.md --direction encn [--translated out.txt]` | `translate.py` (prepare + exact finish command; with `--translated`, prepare + finish in one shot) |
@@ -135,7 +135,8 @@ re-translate loop on BLOCKED.
 ## Global Conventions
 
 - All scripts but the three card-data build scripts accept an optional `--json`
-  flag (`translate.py run` takes none).
+  flag, with two exceptions: `translate.py run` takes none, and `auto_pipeline pre`
+  prints a JSON envelope and nothing else.
 - Without `--json`, output is human-readable text for terminals and logs.
 - With `--json`, output is a single JSON object to stdout.
 - Exit codes: `0` = success, `1` = failure or blocked — both emit the JSON
@@ -153,10 +154,9 @@ re-translate loop on BLOCKED.
 ```
 
 - **Translation direction**: `--direction {encn,cnen}` is a REQUIRED argument on
-  every command that extracts, checks or reviews terms — `translate.py prepare /
-  finish / run`, `auto_pipeline pre / scan`, `context_lock build / check`,
-  `term_enforcer`, `check_translation`, `phase_c_check`, `completeness_guard`,
-  `diff_review`. `encn` = EN→CN, `cnen` = CN→EN. It is the task's own direction,
+  every command that extracts or checks terms — `translate.py prepare /
+  finish / run`, `auto_pipeline pre`, `context_lock build`, `term_enforcer`,
+  `check_translation`, `phase_c_check`, `completeness_guard`. `encn` = EN→CN, `cnen` = CN→EN. It is the task's own direction,
   decided by the agent from the request, and is never inferred from the text:
   mixed Chinese/English Gwent text defeats any heuristic, and a wrong direction
   makes the pack, the lock and the gate all push the translation toward the wrong
@@ -170,12 +170,13 @@ re-translate loop on BLOCKED.
 
 ### `auto_pipeline.py`
 
-Orchestrates pre-processing and residue scanning.
+Pre-translation preprocessing. It prints a JSON envelope and nothing else: there is
+no human-readable mode and no `--json` flag.
 
 #### `pre`
 
 ```bash
-python scripts/auto_pipeline.py pre source.md --date YYYY-MM --type general --direction encn --json
+python3 scripts/auto_pipeline.py pre source.md --direction encn
 ```
 
 - `--direction`: REQUIRED. Translation direction, `encn` (EN→CN) or `cnen`
@@ -189,7 +190,7 @@ python scripts/auto_pipeline.py pre source.md --date YYYY-MM --type general --di
   - `patch-notes` — official patch notes
   - `general` — default, catch-all
 - `--verbose-terms`: emit the FULL `card_references` / `locked_terms` /
-  `ambiguous_terms` / `pending_terms` lists. By default `--json` emits complete
+  `ambiguous_terms` / `pending_terms` lists. By default the envelope carries complete
   counts plus a top-5 sample of each big list (so a card-heavy article cannot
   flood agent context); if you need every locked term, pass this flag or read
   the lock file at `lock_path`.
@@ -243,46 +244,21 @@ The `term_authority` block is the **mandatory translation reference** for this
 article. Agents must use the provided `chinese` values for all `locked_terms`
 and must disambiguate all `ambiguous_terms` with a full subtitle variant.
 
-#### `scan`
-
-Direction-aware residue scan: reports English card names left in an EN->CN
-translation, or Chinese card names left in a CN->EN translation, and surfaces
-the checker's `untranslated` findings (output still in the source language). The
-direction is the task's own, passed with the required `--direction`. `scan` has
-no source, so a verbatim copy is caught only by the language rules above.
-
-```bash
-python scripts/auto_pipeline.py scan translated.txt --direction encn --json
-python scripts/auto_pipeline.py scan translated.txt --direction cnen --json
-```
-
-JSON data:
-
-```json
-{
-  "command": "scan",
-  "translated": "translated.txt",
-  "direction": "encn",
-  "residue_count": 0,
-  "residues": [],
-  "untranslated_count": 0,
-  "untranslated": []
-}
-```
-
 ### `check_translation.py`
 
 Detailed terminology checker. Direction-aware: for EN->CN output it runs the
 full terminology check set and reports English residue; for CN->EN output it
 reports Chinese residue instead. The direction is the task's own, passed with
-the required `--direction`. Optionally accepts a source file (or pre-built
-lock) to run term authority enforcement — the inline pass here is EN→CN only;
-the guard-level `term_authority` check enforces BOTH directions.
+the required `--direction`. A source file (or pre-built lock) supplies the
+locked phrases for the ambiguous-name check and enables the source-aware
+structure checks. Term authority is not checked here: the gate
+(`completeness_guard.py`) runs `term_enforcer.py` once, in its `term_authority`
+check, for both directions.
 
 ```bash
-python scripts/check_translation.py translated.txt --direction encn --json
-python scripts/check_translation.py translated.txt --source source.md --direction encn --json
-python scripts/check_translation.py translated.txt --direction cnen --json
+python3 scripts/check_translation.py translated.txt --direction encn --json
+python3 scripts/check_translation.py translated.txt --source source.md --direction encn --json
+python3 scripts/check_translation.py translated.txt --direction cnen --json
 ```
 
 JSON data:
@@ -315,7 +291,7 @@ Issue categories include: `provision_mix`, `identical_numbers`,
 `forbidden_term`, `outdated_card_name`, `ambiguous_name`,
 `chinese_numerals`, `passive_voice`, `english_parentheses`, `english_colon`,
 `abbreviation`, `typo`, `homophone`, `deck_abbreviation`, `english_residue`,
-`chinese_residue`, `term_authority_violation`, `untranslated`.
+`chinese_residue`, `untranslated`.
 
 `untranslated` fires in both directions (and under `finish --lite`) when the
 output is not a translation — the reverse check of `--direction`: given the
@@ -328,13 +304,14 @@ Runs the structured Phase C self-check rules from
 `references/phase_c_checklist.md`.
 
 ```bash
-python scripts/phase_c_check.py translated.txt --direction encn --json
-python scripts/phase_c_check.py translated.txt --source source.md --direction encn --json
+python3 scripts/phase_c_check.py translated.txt --direction encn --json
+python3 scripts/phase_c_check.py translated.txt --source source.md --direction encn --json
 ```
 
 `--direction` is required. Choices: `encn` (EN→CN), `cnen` (CN→EN).
-The `--source` flag is required for the automated `encn-10` term authority check;
-without it, the rule falls back to a manual warning.
+Rule `encn-10` (locked terms used consistently) is not checked here: the
+`completeness_guard.py` gate runs `term_enforcer.py` once, in its `term_authority`
+check; this script reports the rule as a manual note.
 
 JSON data:
 
@@ -366,9 +343,9 @@ asserts the official English appears in the English translation). The
 (no `--source`/lock provided; not run), or `error` (the check itself raised).
 
 ```bash
-python scripts/completeness_guard.py translated.txt --direction encn --json
-python scripts/completeness_guard.py translated.txt --source source.md --direction encn --json
-python scripts/completeness_guard.py translated.txt --source source.md --direction cnen --json
+python3 scripts/completeness_guard.py translated.txt --direction encn --json
+python3 scripts/completeness_guard.py translated.txt --source source.md --direction encn --json
+python3 scripts/completeness_guard.py translated.txt --source source.md --direction cnen --json
 ```
 
 The `--source` flag is required for the `term_authority` check; without it,
@@ -400,8 +377,8 @@ for `cnen` — and is the same value the rest of the run received. With `--sourc
 it also selects how the lock is built.
 
 ```bash
-python scripts/term_enforcer.py translated.txt --lock lock.json --direction encn --json
-python scripts/term_enforcer.py translated.txt --source source.md --direction cnen --json
+python3 scripts/term_enforcer.py translated.txt --lock lock.json --direction encn --json
+python3 scripts/term_enforcer.py translated.txt --source source.md --direction cnen --json
 ```
 
 JSON data:
@@ -443,7 +420,7 @@ of the name (赤诚黑市（带剧情）).
 Verifies that the skill installation is complete and functional.
 
 ```bash
-python scripts/health_check.py --json
+python3 scripts/health_check.py --json
 ```
 
 JSON data:
@@ -465,15 +442,9 @@ JSON data:
 The following scripts also support `--json` and can be used independently:
 
 - `scripts/lookup.py` — Search reference files for a term.
-- `scripts/context_lock.py` — Build/check per-document terminology locks.
+- `scripts/context_lock.py` — Build the per-document terminology lock.
 - `scripts/term_enforcer.py` — Enforce locked terms in a translation.
-- `scripts/format_skeleton.py` — Standalone Markdown structure extract/restore
-  tool (not part of the prepare/finish pipeline).
-- `scripts/diff_review.py` — Compare source and translation (review mode).
-  Requires `--direction`, forwarded to the terminology checker; its own
-  built-in checks and closing checklist are written for EN→CN.
 - `scripts/learn.py` — Discover new terms from the source text.
-- `scripts/backtranslate.py` — Heuristic back-translation validation.
 
 ## Reference Files
 
@@ -503,8 +474,8 @@ All translation rules and data live in `references/`:
   `context_lock.build_lock(source_file, lock_file, direction)` and
   `_shared.build_lock_from_source(source, direction)` require it positionally.
   A value other than `encn` / `cnen` raises `ValueError`.
-- Always pass `--source source.md` to `completeness_guard.py` and
-  `phase_c_check.py` so that term authority enforcement runs automatically.
+- Always pass `--source source.md` to `completeness_guard.py` so that term
+  authority enforcement runs.
 - Use the `term_authority.locked_terms` block from `auto_pipeline.py pre` as the
   mandatory translation reference; never translate those terms literally.
 - `phase_c_check.py` returns `ready: true` when automated checks pass, but

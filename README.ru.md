@@ -19,7 +19,7 @@
 - **Инъекция сленга и жаргона** — Английский сленг (op, brick, tutor, mulligan, on steroids, sweet spot...) обнаруживается в исходнике и предварительно наполняется целевым переводом, чтобы перестать быть абракадаброй.
 - **Сохранение риторики и тона** — Метафоры, гипербола и сарказм переводятся по *намерению*, а не слово в слово. "Loud design" не станет "слишком громким". Пакет также велит переводчику прочесть весь текст до того, как писать, разобраться, к чему относится каждая ссылка, и писать для читателя на целевом языке.
 - **Трёхслойная защита** — Жёсткий слой исполняет данные карт дословно; мягкий слой направляет риторику и стиль; слой обнаружения ловит остатки и пропущенные термины в конце.
-- **Независим от агента** — У каждого скрипта, кроме трёх скриптов сборки данных карт, есть флаг `--json` с унифицированным конвертом `{success, exit_code, data, errors}` (у `translate.py run` его тоже нет). Работает с Claude Code, OpenClaw, Hermes или любым агентом. Только стандартная библиотека Python 3.10+, ноль зависимостей.
+- **Независим от агента** — У каждого скрипта, кроме трёх скриптов сборки данных карт, есть флаг `--json` с унифицированным конвертом `{success, exit_code, data, errors}` (у `translate.py run` его нет, а `auto_pipeline.py pre` печатает только конверт). Работает с Claude Code, OpenClaw, Hermes или любым агентом. Только стандартная библиотека Python 3.10+, ноль зависимостей.
 
 ## До / После
 
@@ -115,15 +115,15 @@ cp flash/*.md ../gwent-translation-flash/     # 3. flash
 ```bash
 # Направление обязательно: encn = EN→CN, cnen = CN→EN.
 # 1. Prepare — создайте пакет перевода (заблокированные термины, официальные эффекты, правила стиля)
-python scripts/translate.py prepare source.md --date 2026-07 --type general --direction encn
+python3 scripts/translate.py prepare source.md --direction encn
 
 # 2. Переведите, используя сгенерированный source.pack.md (единственный шаг LLM), сохраните в translated.txt
 
 # 3. Finish — жёсткий шлюз; перевод не финальный, пока это не пройдёт (PASS)
-python scripts/translate.py finish translated.txt --source source.md --direction encn
+python3 scripts/translate.py finish translated.txt --source source.md --direction encn
 
 # Повторная проверка готового перевода: prepare + finish одной командой
-python scripts/translate.py run source.md --translated translated.txt --direction encn
+python3 scripts/translate.py run source.md --translated translated.txt --direction encn
 ```
 
 Для CN→EN передавайте `--direction cnen` обеим командам. Команда без `--direction` завершается с кодом 2 и не выводит JSON-конверт. Добавьте `--json` к `prepare` или `finish` для машиночитаемого вывода (у `run` нет `--json`). Полный интерфейс агента: [AGENTS.md](AGENTS.md).
@@ -134,7 +134,6 @@ python scripts/translate.py run source.md --translated translated.txt --directio
 gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
-├── agent.json               # Machine-readable command manifest
 ├── install.sh               # One-line installer
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
@@ -161,9 +160,9 @@ gwent-translation-pro/
 │   ├── pending_terms.md         # Terms awaiting review (runtime data, gitignored)
 │   ├── pending_terms.template.md # Tracked template; installs seed the buffer from it
 │   └── changelog.md             # Update history
-├── scripts/                 # 18 scripts + shared core
+├── scripts/                 # 15 scripts + shared core
 │   ├── translate.py             # Main entry: prepare→translate→finish pipeline
-│   ├── auto_pipeline.py         # Pre-processing + residue scan (internal to translate.py)
+│   ├── auto_pipeline.py         # Pre-processing (internal to translate.py)
 │   ├── check_translation.py     # Residue + untranslated output + slang + structure checks
 │   ├── completeness_guard.py    # Final gate
 │   ├── phase_c_check.py         # Self-check
@@ -173,13 +172,10 @@ gwent-translation-pro/
 │   ├── build_effect_reference.py      # Build effect_text.json (fetch-at-build: online/offline)
 │   ├── build_card_names_reference.py  # Build card_names_4lang.json (--check: patch diff mode)
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
-│   ├── format_skeleton.py       # Format preservation
-│   ├── diff_review.py           # Diff review
-│   ├── backtranslate.py         # Back-translation check
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (110 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (54 tests)
+│   ├── health_check.py          # Integrity check (106 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (55 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Облегчённый навык (перевод чата, 3 шага)
 │   ├── SKILL.md                 # Определение навыка lite (перевод чата)
@@ -215,7 +211,7 @@ gwent-translation-pro/
 1. Сделайте форк репозитория
 2. Добавьте или обновите термины в `references/`
 3. Новые термины сообщества должны пройти через `pending_terms.md`
-4. Запустите `python scripts/health_check.py` перед отправкой
+4. Запустите `python3 scripts/health_check.py` перед отправкой
 5. Откройте pull request
 
 ## Лицензия
