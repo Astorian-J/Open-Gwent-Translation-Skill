@@ -327,18 +327,19 @@ def _first_occurrence(text: str, form: str) -> re.Match[str] | None:
     """The first occurrence of ``form`` in ``text``, both read lowercased and
     with ASCII quotes; None when the text does not hold it.
 
-    A Chinese form is a plain substring, as in count_occurrences; any other
-    must stand as a whole word. One function for the snippet a violation
+    A Chinese form is a plain substring, as in count_occurrences (one
+    character included); any other must stand as a whole word, with an ASCII
+    boundary as in _abbreviation_leftovers — Python's \\b takes Chinese for a
+    word character, so a leftover abbreviation glued to Chinese (两张GN卡组)
+    would otherwise read as absent. One function for the snippet a violation
     quotes and for the offset it is reported at, so the two cannot disagree
     about where a form occurs.
     """
     form = form.lower().translate(_QUOTE_NORM)
     folded = text.lower().translate(_QUOTE_NORM)
     if _contains_cjk(form):
-        if len(form) < 2:
-            return None
         return re.search(re.escape(form), folded)
-    return re.search(rf"\b{re.escape(form)}\b", folded)
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(form)}(?![A-Za-z0-9])", folded)
 
 
 def get_context_snippet(text: str, target: str, radius: int = 30) -> str:

@@ -3072,9 +3072,11 @@ def _t_gate_report_order_is_fixed() -> tuple[str, str]:
         src.write_text(_ORDER_EN_SOURCE, encoding="utf-8")
         out.write_text(_ORDER_EN_TRANSLATION, encoding="utf-8")
         gate = [str(out), "--source", str(src), "--direction", "encn", "--json", "--verbose-terms"]
-        reports = [_seeded("completeness_guard.py", gate, seed).stdout for seed in (0, 1)]
-        if reports[0] != reports[1]:
-            return ("FAIL", "the gate's JSON differs between PYTHONHASHSEED=0 and PYTHONHASHSEED=1")
+        seeds = (0, 1, 2, 3, 4, 5)
+        reports = [_seeded("completeness_guard.py", gate, seed).stdout for seed in seeds]
+        if len(set(reports)) != 1:
+            return ("FAIL", f"the gate's JSON differs between hash seeds {seeds}: "
+                            f"{len(set(reports))} distinct reports")
         checks = {c["name"]: c for c in json.loads(reports[0])["data"]["checks"]}
         text = out.read_text(encoding="utf-8")
 
@@ -3091,6 +3093,19 @@ def _t_gate_report_order_is_fixed() -> tuple[str, str]:
         if keys != sorted(keys):
             return ("FAIL", f"term authority is not in report order (pointed at by offset, "
                             f"then missing by term): {keys}")
+        # A leftover abbreviation glued to Chinese (两张GN卡组) sits at its
+        # offset too, not in the missing bucket by term: the ASCII boundary
+        # finds what _abbreviation_leftovers found, for offset and snippet.
+        glued = _enforce("GN decks and Royal Decree are strong. Golden Nekker is a card.",
+                         "两张GN卡组。先出 Royal Decree 吧。", "encn")["violations"]
+        glued_names = [v["term"] for v in glued]
+        if ("GN" not in glued_names or "Royal Decree" not in glued_names
+                or glued_names.index("GN") > glued_names.index("Royal Decree")):
+            return ("FAIL", f"a leftover abbreviation glued to Chinese is not reported where it occurs: "
+                            f"{glued_names}")
+        gn_violation = glued[glued_names.index("GN")]
+        if gn_violation.get("found_in_translation") != "GN ×1" or "两张GN卡组" not in gn_violation.get("context", ""):
+            return ("FAIL", f"the glued abbreviation's snippet is not where it occurs: {gn_violation}")
 
         # English residue: at the offset of each leftover name.
         residue = [i["message"] for i in checks["terminology"].get("issues", [])
@@ -3098,6 +3113,13 @@ def _t_gate_report_order_is_fixed() -> tuple[str, str]:
         offsets = [text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in residue]
         if len(offsets) < 4 or -1 in offsets or offsets != sorted(offsets):
             return ("FAIL", f"English residue is not at the offsets of the translation: {offsets} {residue}")
+        # Chinese numerals and abbreviations: each at its own offset, too.
+        for category in ("chinese_numerals", "abbreviation"):
+            messages = [i["message"] for i in checks["terminology"].get("issues", [])
+                        if i.get("category") == category]
+            offsets = [text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in messages]
+            if len(offsets) < 2 or -1 in offsets or offsets != sorted(offsets):
+                return ("FAIL", f"{category} is not at the offsets of the translation: {offsets} {messages}")
 
         # The lock (both directions) and effect_verifier's cards: one order
         # under every hash seed, and the source's own.
@@ -3127,9 +3149,64 @@ def _t_gate_report_order_is_fixed() -> tuple[str, str]:
             if -1 in offsets or offsets != sorted(offsets):
                 return ("FAIL", f"not in the order the source has them: "
                                 f"{list(zip(names, offsets))}")
-    return ("PASS", "O1: the gate's JSON is the same under PYTHONHASHSEED=0 and 1; pointed-at "
-                    "violations by offset, missing ones by term; residue by offset; the lock's "
-                    "order is the source's under 3 hash seeds")
+        # CN->EN: Chinese residue in an English output is listed where the
+        # translation has it, not longest name first.
+        cn_src, cn_tr = Path(td) / "cn-source.md", Path(td) / "cn-translated.txt"
+        cn_src.write_text("希里、皇家谕令、黄金孽鬼像和拉尔维克的埃兰都很强。\n", encoding="utf-8")
+        cn_tr.write_text("Ciri 希里 is strong. Royal Decree 皇家谕令 and Golden Nekker 黄金孽鬼像 too; "
+                         "Erland of Larvik 拉尔维克的埃兰 as well.\n", encoding="utf-8")
+        r = _seeded("completeness_guard.py",
+                    [str(cn_tr), "--source", str(cn_src), "--direction", "cnen", "--json"], 0)
+        if r.returncode not in (0, 1) or not r.stdout:
+            return ("FAIL", f"the CN->EN gate did not report: exit {r.returncode} {r.stderr[-200:]}")
+        cn_checks = {c["name"]: c for c in json.loads(r.stdout)["data"]["checks"]}
+        residue_cn = [i["message"] for i in cn_checks["terminology"].get("issues", [])
+                      if i.get("category") == "chinese_residue"]
+        cn_text = cn_tr.read_text(encoding="utf-8")
+        cn_offsets = [cn_text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in residue_cn]
+        if len(cn_offsets) < 4 or -1 in cn_offsets or cn_offsets != sorted(cn_offsets):
+            return ("FAIL", f"CN->EN Chinese residue is not at the offsets of the translation: "
+                            f"{list(zip(residue_cn, cn_offsets))}")
+        # CN->EN fuzzy pass past its cap (25): more hits than the cap must
+        # leave the same hits under every seed. The windows came from a set, so
+        # which hits were kept changed with the hash seed.
+        ta = TermAuthority()
+        cn_card_names = sorted({v.strip() for e in ta._entries.values() if e.get("type") == "card"
+                                for v in e.get("cn", "").split("/")
+                                if len(v.strip()) in (4, 5, 6)
+                                and all("\u4e00" <= ch <= "\u9fff" for ch in v.strip())},
+                               key=lambda x: (-len(x), x))
+        mutated: list[str] = []
+        for name_cn in cn_card_names:
+            if len(mutated) >= 40:
+                break
+            typo = name_cn[:-1] + "鼍"
+            if typo not in mutated and typo not in cn_card_names:
+                mutated.append(typo)
+        fuzzy_source = "、".join(mutated) + "。\n"
+        fuzzy_code = ("import json, sys; sys.path.insert(0, '.'); "
+                      "from _shared import TermAuthority; "
+                      "ta = TermAuthority(); "
+                      "print(json.dumps([[r['term'], r['canonical_en']] "
+                      "for r in ta.get_all_for_text_cn(sys.argv[1]) if r['match_type'] == 'cn_fuzzy'], "
+                      "ensure_ascii=False))")
+        fuzzy_outputs = set()
+        for seed in (0, 1, 2):
+            r = run_utf8([sys.executable, "-B", "-c", fuzzy_code, fuzzy_source], timeout=60,
+                         env={**os.environ, "PYTHONHASHSEED": str(seed)}, cwd=str(SCRIPT_DIR))
+            if r.returncode != 0:
+                return ("FAIL", f"the CN fuzzy pass failed under PYTHONHASHSEED={seed}: {r.stderr[-200:]}")
+            fuzzy_outputs.add(r.stdout)
+        if len(fuzzy_outputs) != 1:
+            return ("FAIL", f"the CN fuzzy pass keeps different hits under different hash seeds: "
+                            f"{len(fuzzy_outputs)} distinct")
+        fuzzy_hits = json.loads(fuzzy_outputs.pop())
+        if len(fuzzy_hits) < 25:
+            return ("FAIL", f"the fuzzy-cap sample no longer reaches the cap (25): {len(fuzzy_hits)} hits")
+    return ("PASS", "O1: the gate's JSON is the same under PYTHONHASHSEED=0..5; pointed-at violations by "
+                    "offset, missing ones by term; residue, numerals and abbreviations by offset; CN->EN "
+                    "residue by offset; the lock's order is the source's under 3 hash seeds; the fuzzy "
+                    "pass past its cap keeps the same hits")
 
 
 def _t_date_and_type_are_retired() -> tuple[str, str]:
