@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _shared import (
+    _GAP,
     _QUOTE_NORM,
     DIRECTIONS,
     build_lock_from_source,
@@ -26,8 +27,10 @@ from _shared import (
     extract_cn_variants,
     get_term_authority,
     json_output,
+    locked_abbreviations,
     validate_direction,
 )
+from check_translation import _unprotected_text
 
 
 def load_lock(lock_file: Path) -> dict:
@@ -72,6 +75,136 @@ def cjk_name_text(text: str) -> str:
     """
     folded = text.lower().translate(_QUOTE_NORM).translate(_NAME_SEPARATORS)
     return _NON_CJK_BRACKETS.sub("", folded)
+
+
+# A gloss in brackets: a Latin-only bracketed group right after a Chinese
+# character (黄金孽鬼像（GN）卡组, 大金北 (Viraxas Zeal)). It tells a leftover
+# abbreviation from a gloss. For reading names every such group goes, wherever
+# it sits (see cjk_name_text).
+_GLOSS_AFTER_CJK = re.compile(rf"(?<=[\u4e00-\u9fff]){_GAP}*[(（][^()（）\u4e00-\u9fff]*[)）]")
+
+
+def gloss_free_text(text: str) -> str:
+    """``text`` lowercased, with the glosses after Chinese characters removed."""
+    return _GLOSS_AFTER_CJK.sub("", text.lower().translate(_QUOTE_NORM))
+
+
+# A conjunction after a bare 孽鬼 makes it one deck in a list (雷蒂娅孽鬼或
+# 丹德里恩, 雷蒂娅孽鬼和丹德里恩): not the card written short, and not a
+# deck's name either. 和 is one of them; the deck words 和谐 and 同化 are
+# excepted in _short_form_uses.
+_CONJUNCTIONS = frozenset("与或及而但并且即则和")
+# What follows 孽鬼 when it is the card written short instead of its name
+# 黄金孽鬼像: a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的, 孽鬼这套,
+# 孽鬼比它强, 孽鬼同丹德里恩). None of these begins a deck's name, which is
+# made of content words (孽鬼卡组, 孽鬼赏金, 孽鬼跳松); a conjunction is
+# neither (see above).
+_FUNCTION_WORDS = frozenset(
+    "的了吗呢吧啊呀们"                                  # particles
+    "是有会能可要应需想算属为"                         # the copula and the auxiliaries
+    "在把被对向从给跟替于按照依凭靠比同如"             # prepositions
+    "很也都更最就才还再只太又却仍尚未非均皆便越稍略将刚竟必不没"  # adverbs
+    "这那它其"                                         # pronouns
+    "里"                                               # the locative
+)
+# 和 and 同 read as function words above, but these begin a deck's name:
+# 孽鬼和谐 is the deck GN Harmony, 孽鬼同化 the deck GN assimilate.
+_DECK_WORDS = ("和谐", "同化")
+
+
+def _short_form_uses(text: str, prefix: str, suppress: set[str], name: str = "") -> tuple[int, int]:
+    """How often the deck short form of a card's abbreviation names a deck, and
+    how often the translation shows the card itself written short.
+
+    GN is 孽鬼 at the start of a deck's name (孽鬼卡组, 孽鬼赏金): `named` counts
+    those — 孽鬼 followed by a content word, or by a deck word (和谐, 同化).
+    The card itself is 黄金孽鬼像, so the translation shows it written short
+    where 孽鬼 stands bare (that is the card Nekker), before a function word or
+    a pronoun (孽鬼是, 孽鬼很强, 孽鬼的), or as its own name cut short (孽鬼像
+    for `name` 黄金孽鬼像): `itself`. One inside any other known name is
+    neither (孽鬼战士): that name's own lock verifies it.
+
+    A 孽鬼 followed by a conjunction (雷蒂娅孽鬼或丹德里恩, 雷蒂娅孽鬼和丹德里恩)
+    is one deck in a list: it neither names a deck nor shows the card written
+    short. 和谐 and 同化 are deck words, not 和 / 同 (孽鬼和谐, 孽鬼同化).
+    A 孽鬼 followed by a verb or an adjective (孽鬼贵, 孽鬼赢) reads as a deck's
+    name: the gate cannot tell it from one.
+    """
+    folded = cjk_name_text(text)
+    # What follows `prefix` in the card's own name: 像 in 黄金孽鬼像.
+    own_tail = next((v.partition(prefix)[2] for v in name.split("/") if prefix in v), "")
+    spans: list[tuple[int, int]] = []
+    for known in suppress:
+        n = cjk_name_text(known)
+        if len(n) > len(prefix) and prefix in n:
+            spans += [(m.start(), m.end()) for m in re.finditer(re.escape(n), folded)]
+    named = itself = 0
+    for m in re.finditer(re.escape(prefix), folded):
+        s, e = m.start(), m.end()
+        if any(p <= s and e <= q for p, q in spans):
+            continue  # inside another known name (孽鬼战士)
+        following = folded[e:e + 1]
+        if folded.startswith(_DECK_WORDS, e):
+            named += 1
+        elif (not re.match(r"[\u4e00-\u9fff]", following) or following in _FUNCTION_WORDS
+                or (own_tail and folded.startswith(own_tail, e))):
+            itself += 1
+        elif following not in _CONJUNCTIONS:
+            named += 1
+    return named, itself
+
+
+def _short_form_is_a_card(lock: dict, info: dict) -> bool:
+    """True where the deck short form is also the official Chinese of another
+    locked card (孽鬼: Nekker). The article then names that card, and a bare
+    孽鬼 in the translation may be it."""
+    short = info["deck_short"]
+    return any(other is not info and short in [v.strip() for v in other.get("cn", "").split("/")]
+               for other in lock.get("terms", {}).values())
+
+
+def _abbreviation_leftovers(translation: str, lock: dict) -> list[dict]:
+    """Violations for the abbreviations a Chinese output may never keep.
+
+    A card's (GN, OTB) and a faction's (NR, SK): the user ruled that GN is
+    always written out and that a faction abbreviation standing alone is the
+    faction's full name. Reported once per abbreviation, wherever it sits —
+    glued to Chinese (GN卡组) or inside a locked deck name (GN decks, NR
+    Devotion Knights) included — and not because the official name is missing
+    elsewhere: a gloss in brackets after a Chinese name is no leftover
+    (黄金孽鬼像（GN）卡组). Nor is a link, an address or a tag: the format rules
+    keep those as they are, so their characters are not the output's wording
+    (see check_translation._unprotected_text).
+    """
+    known: dict[str, str] = {}
+    try:
+        for entry in get_term_authority()._entries.values():
+            for abbrev in locked_abbreviations(entry):
+                known.setdefault(abbrev, entry.get("cn", ""))
+    except Exception:  # noqa: BLE001 - _build_cjk_suppress reports the failed load as a warning that blocks
+        return []
+    used: set[str] = set()
+    for info in lock.get("terms", {}).values():
+        used.update(locked_abbreviations(info))
+        # A deck's name carries an abbreviation (GN Movement, Knights NR),
+        # also where the table spells the name in lowercase (knights nr).
+        used.update(token.upper() for token in re.findall(r"[A-Za-z0-9]+", info.get("canonical_en", ""))
+                    if len(token) <= 5 and token.upper() in known)
+    text = gloss_free_text(_unprotected_text(translation, None))
+    violations = []
+    for abbrev in sorted(used):
+        count = len(re.findall(rf"(?<![A-Za-z0-9]){re.escape(abbrev.lower())}(?![A-Za-z0-9])", text))
+        if count:
+            violations.append({
+                "term": abbrev,
+                "canonical_en": abbrev,
+                "expected_cn": known[abbrev],
+                "found_in_translation": f"{abbrev} ×{count}",
+                "issue_type": "term_left_untranslated",
+                "context": get_context_snippet(translation, abbrev),
+                "severity": "error",
+            })
+    return violations
 
 
 def _inflected_pattern(target: str) -> str:
@@ -325,6 +458,8 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
     locked_cn_phrases = extract_cn_variants(lock)
     # Known CJK names used to absorb false-positive substring matches.
     suppress, degraded_warnings = _build_cjk_suppress(lock)
+    if not is_cnen:
+        violations.extend(_abbreviation_leftovers(translation, lock))
 
     for term, info in lock.get("terms", {}).items():
         status = info.get("status", "pending")
@@ -437,6 +572,21 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
 
         en_in_translation = count_occurrences(translation, en_targets)
         cn_in_translation = count_occurrences(translation, cn_variants, cjk_suppress=suppress)
+        if not cn_in_translation and info.get("deck_short"):
+            # GN is also written 孽鬼 xx where the source names a deck with it
+            # (see _abbreviation_leftovers). A deck may be named with either
+            # form of the card, 黄金孽鬼像卡组 or 孽鬼卡组; the card itself is
+            # not written short. Where the translation shows it so (孽鬼是,
+            # 孽鬼像), the deck's names do not help — unless 孽鬼 is another
+            # locked card's Chinese (Nekker), which a bare 孽鬼 may be.
+            if info.get("type") == "deck_name":
+                cn_in_translation = count_occurrences(translation, [info["deck_short"]], cjk_suppress=suppress)
+            else:
+                named, itself = _short_form_uses(translation, info["deck_short"], suppress, info.get("cn", ""))
+                # 黄金孽鬼像卡组: the full name inside the deck's longer name,
+                # which the count above absorbed.
+                named += count_occurrences(translation, cn_variants)
+                cn_in_translation = 0 if itself and not _short_form_is_a_card(lock, info) else named
 
         if cn_in_translation > 0:
             passed += 1

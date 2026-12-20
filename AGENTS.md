@@ -415,6 +415,42 @@ inside the name, with or without spaces around it (黄金孽鬼像（GN）卡组
 dot typed either way (弗农·罗契, 伊瓦‧邪眼). Brackets holding Chinese are part
 of the name (赤诚黑市（带剧情）).
 
+A card's or a faction's abbreviation never stays in the Chinese (GN, NR). It
+is reported once per abbreviation, wherever it sits — glued to Chinese
+(GN卡组, 两张GN) or inside a locked deck name (GN decks, NR Devotion Knights)
+— and not only where the official Chinese is missing elsewhere. A gloss in
+brackets after a Chinese name is no leftover (黄金孽鬼像（GN）卡组); neither
+are the characters of a link, an address or a tag. GN is written 黄金孽鬼像,
+or 孽鬼 xx where the source names a deck with it (in a deck name of the
+table, or before a capitalized word, deck or "with": 孽鬼赏金, and the
+nickname GN deck as 孽鬼卡组). A deck may carry the card's full name
+(黄金孽鬼像卡组) or its short form (孽鬼卡组); the card's full name before a
+deck word counts as naming a deck just as the abbreviation does (Golden
+Nekker decks is 孽鬼卡组 as GN decks is). That holds for the whole article:
+which GN named the card and which the deck cannot be told apart. Written on
+its own, after a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的, 孽鬼比它强),
+or cut short (孽鬼像), 孽鬼 is not a deck's name: it is the official Chinese of
+the card Nekker and it shows Golden Nekker written short. After a conjunction
+(雷蒂娅孽鬼和丹德里恩, 雷蒂娅孽鬼或丹德里恩) it is one deck in a list: neither
+a deck's name nor a short form of the card. 和谐 and 同化 are deck words, not
+和 and 同 (孽鬼和谐, 孽鬼同化). Where the translation shows it so, naming the
+deck — with its short form or with the full name inside the longer deck name
+— no longer vouches for the card; the card's own 黄金孽鬼像 has to stand
+outside a deck name. The exception: the source also names Nekker, whose
+Chinese is 孽鬼, so a bare 孽鬼 may be that card. A 孽鬼 directly followed by a
+verb or an adjective (孽鬼贵, 孽鬼赢) reads as a deck's name; the gate cannot
+tell those apart. BC and OP are not among them: one left in the Chinese is
+judged like any other term, by whether the official Chinese appears.
+
+A faction abbreviation that only occurs inside a deck name of the table
+(Devotion Knights (NR), NR Devotion Knights, NR's Devotion Knights) accepts
+that deck name's Chinese (赤诚骑士北) as well as the faction's full name; one
+that also stands alone requires the full name (北方领域). A card's
+abbreviation is never widened that way: GN next to a deck name is the card.
+Deck names the table spells in lowercase (knights nr) carry their faction
+abbreviation the same way. A no-break space (U+00A0, U+202F) in pasted web
+text counts as a space on the same line; a line break always ends a name.
+
 ### `health_check.py`
 
 Verifies that the skill installation is complete and functional.
@@ -457,7 +493,11 @@ All translation rules and data live in `references/`:
 - `competitive_terms.md` — Community slang and deck names. A short deck nickname
   (GN deck, Eist Warriors) is locked wherever it sits in the source; a descriptive
   name (Traps with Mahakam Horn) is not locked and covers the cards named inside
-  it.
+  it, and so does one the article makes up on the spot (<term> with <card>:
+  Patricidal Fury with Regis); the term in front of "with" is not locked on its
+  own, the card after it is locked as anywhere else. "Abbreviations Inside Deck
+  Names" says how a card's abbreviation is written at the start of a deck name
+  (GN → 孽鬼).
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.

@@ -479,8 +479,8 @@ def check_untranslated(text: str, direction: str, source_text: str | None = None
       agent's context. What to do with Chinese player IDs (romanize them) is
       stated where the agent reads before translating — the pack and SKILL.md —
       not repeated on every violation.
-    - EN->CN (target Chinese): Latin tokens are routine in a Chinese output (GN,
-      BC, R1, player IDs, kept slang such as "gg wp"), so English counts only as
+    - EN->CN (target Chinese): Latin tokens are routine in a Chinese output (R1,
+      BC, player IDs, kept slang such as "gg wp"), so English counts only as
       prose: a lowercase word of 4+ letters, or — in a sentence — a common
       reply opener or a short function word (Thanks. / Cheers. / My bad.), with
       no Chinese at all, or dominating a long output. Names, events, versions

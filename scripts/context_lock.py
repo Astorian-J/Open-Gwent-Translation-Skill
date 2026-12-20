@@ -107,6 +107,7 @@ def build_lock(source_file: str, lock_file: str, direction: str) -> dict:
                 "type": resolved["type"],
                 "aliases": resolved.get("aliases", []),
                 "abbrevs": resolved.get("abbrevs", []),
+                **({"deck_short": resolved["deck_short"]} if resolved.get("deck_short") else {}),
             }
         else:
             lock["terms"][term] = {

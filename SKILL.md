@@ -126,7 +126,7 @@ Direction-specific style reference (also embedded in the pack):
 
 | Dimension | Rule |
 |-----------|------|
-| Language | The output is Chinese: translate every sentence. Abbreviations (GN, R1) and short slang (gg wp) may stay; an output left in English is BLOCKED |
+| Language | The output is Chinese: translate every sentence. Abbreviations (R1, BC) and short slang (gg wp) may stay; a locked card or faction abbreviation is written out (GN is 黄金孽鬼像, or 孽鬼 xx inside a deck name; NR alone is 北方领域); an output left in English is BLOCKED |
 | Tone | Bilibili player community tone, concise, punchy, allow slang |
 | Sentence length | Break long English sentences into 2-3 short Chinese sentences |
 | Voice | Active voice. "对手不管她" not "未被解掉" |

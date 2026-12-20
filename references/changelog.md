@@ -1,5 +1,123 @@
 # Changelog
 
+## 2026-12-20 — 门禁：现起的卡组说法、误拼的卡名、复数卡名、no-unit、阵营缩写看语境、GN 一律译出
+
+- **背景**：仓库主人 2026-12-20 用问答题答复的几件事（裁决全文见 `term_decisions.md` 同日各条）：
+  - 自己译文里剩下的误拦另开一个改动逐条修，以 17 组真实译文验证
+  - `GN` 一律译出；阵营缩写看语境：单独出现写全称，在卡组名里写成卡组名末尾的简称
+  - 复数句形下被拦的官方卡名、`no-unit`：修
+  - 俚语表只处理这次并入的 `placeholder` 一行
+  - 上一节「留给用户」里的 `Cache Scenario → 剧情黑市`：**留着，照常锁定**。那道题的题面说错了，写成「赤诚黑市（带剧情）」的是
+    仓库里的 7 月样例译文，用户 6 月自己的译文就是「剧情黑市」。描述性卡组名保持不强制
+- **改了什么**（除 `GN` 一条外都在建锁表这一侧，`_shared.py`）：
+  - 现起的卡组说法：「<术语> with <卡>」（`greedy Patricidal Fury with Regis`、`but Zeal with Viraxas`）是词表里
+    描述性卡组名的形状，文章也会现起。前面的术语不单独锁，后面的卡照旧锁。条件收得很紧：前一段以一张确定的卡、
+    关键词或术语结尾（歧义基名不行，`I beat John with Geralt` 不算），后一段恰好是一张卡或一个歧义基名，到换行
+    为止（`Pair Order with Zeal`、`Units with Zeal`、`…with Regis` 后面换行接下一句，都不算）。词表里的短俗称
+    在前面时不处理（`NR Devotion Knights with Zeal` 里的俗称照旧锁）
+  - 误拼的卡名：按词表查名字时，撇号和撇号后的 s 可以不写（`Crow's-eye Rhizome` 也认 `Crows-eye`、`Crow-eye`）。
+    原先只认词表的拼法，9 月 L&S 帖把卡名写成 `Crow-eye Rhizome`，落回猜名字的提取器后被拆成三截，锁了三张卡
+    （乌鸦、乌鸦眼、乌鸦眼块茎）。查到的写法同时用来定位「更长名字」
+  - 复数卡名：名字的末词可以带规则的复数（词尾带连字符的也算），首词带复数也查得到。单词卡名的复数不再配到
+    别的卡上（`Beggars` → Beggar，不是乞丐王）：只在原来的匹配会配错时改成单数本身，普通复数词（Rats、Cows、
+    Harpies）照旧不锁。单卡名的复数恰好是另一张长名卡的末词时（Volunteer / Mahakam Volunteers、Beggar / King of
+    Beggars、Sapper / Vrihedd Sappers），两种官方中文都认
+  - `no-unit`：加进普通短语表，扫关键词之前先抹掉，不再单独锁 unit。带空格的 `no unit`（气宗）照旧
+  - 阵营缩写：只对阵营缩写生效。缩写每一次出现都紧挨着词表里的卡组名（`Devotion Knights (NR)`、
+    `NR Devotion Knights`、`NR's Devotion Knights`）或某一阵营的打法词（`Armor spam (SK)`）时，这把锁接受全称，
+    也接受那些卡组名的中文；只要有一处单独出现（空行隔开、中间隔着别的词都算单独），仍只认全称。卡的缩写不这样
+    放宽：`GN Eist Warriors` 里的 GN 还是黄金孽鬼像
+  - `GN`（`term_enforcer.py`）：卡牌和阵营的缩写留在译文里就报，每个缩写报一条，带处数。不管它挨着汉字
+    （`GN卡组`、`两张GN`）、隔着空格，还是写在词表的卡组词条里（`GN decks`、`NR Devotion Knights`），也不管译文
+    别处有没有写过官方中文。括号注释里的不算，但只有紧跟在汉字后面的括号才是注释（`黄金孽鬼像（GN）卡组`）；链接、
+    网址、标签里的字符也不算残留。译法两种都认：「黄金孽鬼像」，或者原文里有 GN 出现在卡组名里时（在词表的卡组名里，
+    或后面跟着大写词、deck、with，不跨行）「孽鬼」开头的写法（`孽鬼赏金`，俗称 `GN deck` 也可写作 `孽鬼卡组`）。
+    卡组名写全称（`黄金孽鬼像卡组`）或简称（`孽鬼卡组`）都算给卡组命了名；原文用卡的全名命名卡组
+    （`Golden Nekker decks`）与用缩写（`GN decks`）同样看待，也触发「孽鬼 xx」。单独的「孽鬼」、后面是虚词或代词的
+    （`孽鬼是`、`孽鬼很强`、`孽鬼的`、`孽鬼这套`）、截短的（`孽鬼像`）都不算卡组名：它们是另一张卡 Nekker 的
+    官方中文，也是把黄金孽鬼像写短的痕迹。译文里只要有一处这种痕迹，卡组语境这条兜底（简称 `孽鬼 xx` 与写在卡组名
+    里的全称）就不算数，要另写出卡本身的「黄金孽鬼像」——除非原文也提到了 Nekker 这张卡，那时单独的「孽鬼」可能是
+    它，整篇照旧由卡组名满足。后面直接跟动词、形容词的（`孽鬼贵`、`孽鬼赢`）分不出是卡组名还是把卡写短，门禁读作
+    卡组名；后面是连词或虚词 `和` 的（`雷蒂娅孽鬼或丹德里恩`、`雷蒂娅孽鬼和丹德里恩`）读作卡组并列，既不算卡组名
+    也不算写短的痕迹。后面是 `比`、`同`、`如` 这类虚词的（`孽鬼比它强`、`孽鬼同丹德里恩`）算把卡写短；`和谐`、`同化`
+    是卡组名的一部分（`孽鬼和谐`、`孽鬼同化`），`和`、`同` 在那里不当虚词。这个判断是整篇的：
+    原文里只要有一处 GN 在卡组名里，整篇的 GN 锁都接受「孽鬼 xx」。社区缩写（BC、OP）不按这条报，仍由译文里有
+    没有官方中文决定。为此在 `competitive_terms.md` 末尾加了一张只作用于英→中的小表（「Abbreviations Inside Deck
+    Names」）。翻译包和 `SKILL.md` 风格规则里那句「缩写（GN、R1）可以保留」改成现在的规则；`flash/SKILL.md`、
+    `lite/SKILL.md`、`lite/AGENTS.md` 同步
+  - 同一行的空白（`_shared.py`、`term_enforcer.py`）：网页上拷来的文本词间是不换行空格（U+00A0 / U+202F，8 月三篇
+    最多的一篇有 3142 个）。现起的卡组说法、阵营缩写紧邻判断、卡组语境判断、括号注释现在都把不换行空格当空格，
+    仍然不跨行
+  - 算缩写残留之前先去掉链接、网址、话题标签和行内代码（`check_translation._unprotected_text`）：格式规则原样保留
+    这些字符，它们不算译文用词（`[x](https://example.com/nr)` 里的 `nr` 不再报）
+  - 卡组词条英文名里的缩写不再区分大小写：词表规范名是小写的 `knights nr`、`machine nr` 之类也按整词登记 NR；
+    原先只从全大写 token 里取，还会把长单词切成 5 字一段
+  - `Golden Nekker decks` 与 `GN decks` 同样对待：卡的全名出现在卡组名语境里（在词表卡组名里，或后面跟着大写词、
+    deck、with，不跨行）也算「GN 在卡组名里」，可以写「孽鬼 xx」；原先只认缩写
+  - `slang_map.md`：删 `placeholder` 一行。它的中文是泛用短语，留着就是中→英的硬锁（「占位式削弱」译成
+    a filler nerf 会被拦）
+- **验证**：
+  - 卡名全量：单数句形 1366 张照抄官方中文 0 张被拦（不变）；复数句形（`I faced two Beggars yesterday.`，复数按
+    规则变化）main 上 21 张 → 0 张。复数的口径是词表里 type=card 的 1363 张卡名，不跳过歧义词条；此前写 19 张
+    是因为统计脚本跳过了锁里带歧义词条的卡名，少算了 2 张（审查者按同一口径量到 21 张）
+  - 用户自己译过的 17 组文章，同一份译文合并前后各过一遍完整门禁：少 10 条、多 9 条，按卡名算少 7 个名字、
+    多 4 个名字，没有一张是漏拦
+    - 少的 10 条：6 条是这次要修的误拦（`user-june` 的 `zeal`，`sample-july` 的 `zeal` 和 `unit`，7 月 L&S 帖的
+      `Patricidal Fury`，9 月 L&S 帖的 `Crow`、`Crow's Eye`）；2 条是 `Golden Nekker`（`user-june` 那篇现在被
+      「孽鬼 xx」满足；`nov/ls` 那篇现在由全称写的卡组名满足，留着的 GN 仍由缩写残留那条报）；2 条是同一条违规
+      换了名字（`The Manor's Dark Secret` 的锁表键改用原文拼写，7 月 L&S 帖和 8 月 MD 帖各一条）
+    - 多的 9 条：5 条是译文里留下的 `GN`（8 月 L&S 帖 1 处、8 月 MD 帖 3 处、11 月 L&S 帖 6 处、11 月 MD 帖
+      2 处、11 月欧菲尔帖 4 处），按新规则报；2 条是复数认出来之后新锁上的卡名（7 月 L&S 帖的
+      `Rot Tosser`，译文里留着英文；9 月欧菲尔帖的 `Bear Witcher Mentor`，译文写的是「熊学派猎魔人体系」）；
+      2 条是上面说的换名字
+    - 两组由通过变成被拦：11 月的 MD 帖和欧菲尔帖，都是因为译文里留着 `GN`
+    - 按卡名算：少 7 个名字（`Golden Nekker` ×2、`zeal` ×2、`unit`、`Patricidal Fury`、`Crow`、`Crow's Eye`、
+      `The Manor's Dark Secret` ×2），多 4 个名字（`GN` ×5、`Rot Tosser`、`Bear Witcher Mentor`、
+      `The Manor's Dark Secret` ×2）
+  - 回归 55 → 61 项全过；完整性检查 106 → 112 项全过
+  - 变异测试（复审和三审点名的变异都在内）：40 个变异抓住 38 个；存活 2 个是 with 两侧硬换行
+    （`Fury\nwith Regis`、`with\nRegis`），是文档写明的已知边界
+- **用例**（新增 6 项、改 2 项；新增的 6 项和 `_t_slang_table_merge` 在合并前的代码上都报 FAIL）：现起的卡组说法
+  （含条件收紧后的各种反例、后面的卡照旧锁）；误拼的卡名整张锁；12 张卡的复数（含两种官方中文都认、普通复数词
+  不锁）；`no-unit`；阵营缩写看语境（含所有格、空行、卡的缩写不放宽）；缩写不留在译文里（含挨着汉字、写在卡组
+  词条里、括号注释、单独的「孽鬼」、中→英方向不变）。`_t_single_char_official_cn` 的例句原来是「Rain with
+  Fulmar」，它本身就是现起的卡组说法，换成单独提到 rain 的句子，测的仍是单字中文的计数。复审之后用例数不变（仍是
+  61 项），补了一批断言：with 前后两个词都断言（`Pair Order with Zeal.` 的 `order`、`I beat John with Geralt.`
+  的 `john`）；`Devotion Knights\n\n(NR)`；孽鬼的 5 种写法、卡名截短（孽鬼像）、并列（雷蒂娅孽鬼或丹德里恩）、
+  Nekker 例外、全称卡组名、已知卡组名不替 GN 作保、GN 换行后不算卡组语境；不换行空格 6 处；链接 / 网址 / 标签
+  3 处；小写规范名的卡组名。新断言在上一版（`30da4d5`）上：`_t_faction_abbreviation_in_deck_names`、
+  `_t_abbreviation_never_stays` 报 FAIL；`_t_deck_expressions_cover_their_terms` 在旧代码上也 PASS，它新加的只是
+  防变异的断言，行为没变。三审（整分支重审）之后又补了断言（用例数不变，仍是 61 项）：连词「或」「和」作反例时应报
+  Golden Nekker、`比/同/如` 算写短、`和谐/同化` 是卡组词、`GN with something` 这类 with 触发卡组语境、
+  `Golden␠Nekker␠decks` 与 `Golden␠Nekker␠with␠Musicians` 的不换行空格、`Patricidal␠Fury with Regis` 和
+  `Zeal with Golden␠Nekker` 这类词内的不换行空格仍被覆盖、`OTB`/`RSS` 残留；这些断言在上一版 `30d74b7` 上
+  `_t_abbreviation_never_stays` 与 `_t_deck_expressions_cover_their_terms` 都报 FAIL（三审补的「和」的取舍见上面
+  「改了什么」与下面的已知边界）
+- **留给用户**：
+  - 译文里留着 `GN` 的五篇现在会被拦：8 月 L&S 帖 1 处、8 月 MD 帖 3 处、11 月 L&S 帖 6 处、11 月 MD 帖 2 处、
+    11 月欧菲尔帖 4 处。**11 月的 MD 帖和欧菲尔帖因此从通过变成被拦。** 把 `GN` 改成「黄金孽鬼像」，在卡组名里
+    改成「孽鬼 xx」即可
+  - 「孽鬼像」不算：要么写全「黄金孽鬼像」，要么在卡组名里写「孽鬼 xx」。8 月欧菲尔帖里写过「孽鬼像、罗契」
+    「伦芙芮和孽鬼都会」，那一篇在 main 上本来也拦着同一条
+  - 已知边界 1：「孽鬼」后面直接跟动词、形容词（孽鬼贵、孽鬼赢）时，门禁把它读作卡组名，分不出来
+  - 已知边界 2：「孽鬼」后面是连词或「和」（雷蒂娅孽鬼或丹德里恩、雷蒂娅孽鬼和丹德里恩）时读作卡组并列：既不算
+    卡组名，也不算把卡写短。所以译文里还得有别处的「孽鬼 xx」或全称卡组名，这把锁才过
+  - 已知边界 3：原文同时提到 Nekker 这张卡时，单独的「孽鬼」可能是它，不报
+  - 已知边界 4：哪一处 GN 指卡、哪一处指卡组分不出来：只要原文有一处 GN 在卡组名里，整篇都接受卡组名的简称写法
+  - 已知边界 5：`<关键词或阵营术语> with <一张卡>` 的普通句子（`Pair Order with Radeyah.`、`You want Devotion with
+    Regis.`、`NR with Regis is strong.`）也被当成现起的卡组名，前面的词不单独锁。没有收窄：你的文章里这种形状的
+    7 个说法全都是卡组名，其中 5 个的前一段是单个词——关键词 `Rain`（`Rain with Fulmar and Rioghan`）、`Zeal`
+    （`but Zeal with Viraxas`）、`Assimilate`（`Assimilate with Cadaverine`），阵营 `Scoia'tael`（`Scoia'tael with
+    Prism Pendant`），卡组俗称 `Jackpot`（`Cache and Jackpot with Imke`）；另两个是多词卡名开头（`Tactical Decision
+    with Nauzicca Brigade`、`greedy Patricidal Fury with Regis`）。代价是这类句子里被漏掉的关键词门禁不查
+  - 已知边界 6：with 两侧硬换行不覆盖（`Fury\nwith Regis`、`with\nRegis`）；`Devotion Knights` 和 `(NR)` 之间只隔
+    一个换行时只认全称；`Fulmar with Rain` 不覆盖（`rain` 先落到词条「雨」）
+  - 已知边界 7：GN 在卡组名末尾（`Movement GN`、`Spella'tael GN`）不触发「卡组语境」——你的文章里这些篇另有别处
+    的卡组语境，所以没处理
+  - `Armor abuse (SK)`：`Armor abuse` 这个写法不在词表里（只有 `armor spam`、`armor sk`）。速查表这一行原文真写出
+    括号里的 `(SK)` 时，括号里的 SK 仍会被要求写成「史凯利格」。要么把 `armor abuse` 收进词表，要么改速查表那一行
+  - 「北方」「群岛」单独出现不算全称。按「单独出现写全称」执行；用户 6 月的译文里写了 7 次和 4 次
+
 ## 2026-12-19 — 精简：删掉不在执行路径上的代码和命令清单，命令统一写 python3
 
 - **背景**：同日用户对几项清理事项的裁决，逐条是：不在执行路径上的代码全删（连同文档里教人用它们的段落、
