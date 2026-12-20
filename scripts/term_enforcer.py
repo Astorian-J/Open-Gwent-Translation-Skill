@@ -75,6 +75,18 @@ def cjk_name_text(text: str) -> str:
     return _NON_CJK_BRACKETS.sub("", folded)
 
 
+# A gloss in brackets: a Latin-only bracketed group right after a Chinese
+# character (黄金孽鬼像（GN）卡组, 大金北 (Viraxas Zeal)). It tells a leftover
+# abbreviation from a gloss. For reading names every such group goes, wherever
+# it sits (see cjk_name_text).
+_GLOSS_AFTER_CJK = re.compile(r"(?<=[\u4e00-\u9fff])[ \t]*[(（][^()（）\u4e00-\u9fff]*[)）]")
+
+
+def gloss_free_text(text: str) -> str:
+    """``text`` lowercased, with the glosses after Chinese characters removed."""
+    return _GLOSS_AFTER_CJK.sub("", text.lower().translate(_QUOTE_NORM))
+
+
 def _inflected_pattern(target: str) -> str:
     """``\b``-anchored pattern for a lowercase English target that also accepts
     the regular inflections of its last word.
@@ -437,11 +449,13 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         # ruling, 2026-12-20): GN is written out, and a faction abbreviation
         # standing alone is the faction's full name. The official name used
         # elsewhere in the translation does not cover a GN or NR left in it.
-        # A gloss in brackets is no leftover: 黄金孽鬼像（GN）卡组 carries the name.
+        # A gloss in brackets after a Chinese name is no leftover:
+        # 黄金孽鬼像（GN）卡组 carries the name. A bracketed GN that follows
+        # nothing Chinese is text left untranslated, like a bare one.
         abbrevs = locked_abbreviations(info)
         if abbrevs:
             left = [f"{a} ×{n}" for a in abbrevs
-                    for n in (count_occurrences(cjk_name_text(translation), [a]),) if n]
+                    for n in (count_occurrences(gloss_free_text(translation), [a]),) if n]
             if left:
                 violations.append({
                     "term": term,

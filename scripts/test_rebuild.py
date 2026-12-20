@@ -2751,7 +2751,9 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
     for source, translation in (
             ("GN decks are strong. GN Bounty is too.", "黄金孽鬼像卡组很强。GN 赏金也是。"),
             ("Golden Nekker is strong. GN Bounty is too.", "黄金孽鬼像很强。GN 赏金也是。"),
-            ("GN decks are strong. GN Bounty is too.", "孽鬼卡组很强。GN 赏金也是。")):
+            ("GN decks are strong. GN Bounty is too.", "孽鬼卡组很强。GN 赏金也是。"),
+            # Bracketed, but no Chinese name in front of it: not a gloss.
+            ("GN decks are strong. GN Bounty is too.", "（GN）卡组很强。孽鬼赏金也是。")):
         left = [v for v in _enforce(source, translation, "encn")["violations"] if "GN" in v.get("found_in_translation", "")]
         if not left:
             return ("FAIL", f"a GN left in the Chinese is not reported: {translation!r}")
