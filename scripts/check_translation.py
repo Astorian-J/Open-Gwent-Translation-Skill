@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -455,6 +456,22 @@ def _style_surface(text: str, source_text: str | None) -> str:
     return _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), surface)
 
 
+def _in_text_order(text: str, items: Iterable[str]) -> list[str]:
+    """``items`` the way ``text`` reads: each at the offset of its first
+    occurrence; one the text does not hold literally after those, by name. An
+    item is listed once, at its first occurrence.
+
+    For what a check finds in a text: a leftover card name, a numeral, an
+    abbreviation, a link of the source. Iterating a set of them instead made
+    the order of the issues depend on the process's hash seed.
+    """
+    def key(item: str) -> tuple[bool, int, str, str]:
+        pos = text.find(item)
+        return pos < 0, pos, item.lower(), item
+
+    return sorted(dict.fromkeys(items), key=key)
+
+
 def check_untranslated(text: str, direction: str, source_text: str | None = None) -> list[str]:
     """Flag a "translation" that is not one: still the source language, or a copy of the source.
 
@@ -591,7 +608,7 @@ def check_translation(
         # 原样保留物, 译文里必须逐字存在。格式规则本就要求代码内容不译。
         # 尾部标点剥离: 正则会把紧随 URL 的逗号/句号吃进 token, 而忠实译文里
         # URL 后接的是全角标点, 不剥会误判「链接丢失」。
-        for raw_url in set(re.findall(URL_IN_TEXT, source_text)):
+        for raw_url in _in_text_order(source_text, re.findall(URL_IN_TEXT, source_text)):
             url = raw_url.rstrip(".,;:!?'\"，。；：！？、）」』")
             if url and url not in text:
                 issues.append(
@@ -703,7 +720,7 @@ def check_translation(
 
     # 7. Check Chinese numerals
     cn_nums = CHINESE_NUMERALS.findall(text)
-    for match in set(cn_nums):
+    for match in _in_text_order(text, cn_nums):
         issues.append(
             f"Chinese numerals: 「{match}」→ use Arabic numerals"
         )
@@ -745,7 +762,7 @@ def check_translation(
 
     # 11. Check abbreviations (warn if used without expansion)
     found_abbrevs = ABBREV_PATTERN.findall(text)
-    for abbrev in set(found_abbrevs):
+    for abbrev in _in_text_order(text, found_abbrevs):
         if abbrev in abbreviations:
             cn, en = abbreviations[abbrev]
             # Full Chinese term already appears anywhere in the text (e.g.
@@ -820,7 +837,8 @@ def check_english_residue(text: str) -> list[str]:
 
     Extracts English capitalized phrases from the Chinese translation,
     looks them up in card_names.md, and reports any matches as
-    likely missed translations.
+    likely missed translations, where the translation has them
+    (see _in_text_order).
     """
     issues = []
 
@@ -871,7 +889,7 @@ def check_english_residue(text: str) -> list[str]:
     ]
 
     found = set()
-    for phrase in candidates:
+    for phrase in _in_text_order(text, candidates):
         # Apply filters
         if any(p.match(phrase) for p in skip_patterns):
             continue
@@ -926,25 +944,21 @@ def check_chinese_residue(text: str) -> list[str]:
 
     The direction-aware counterpart of check_english_residue: where that
     flags English card names left in a Chinese translation, this flags
-    Chinese card names left in an English translation. Longer names are
-    matched first so a full name is reported before any of its substrings.
+    Chinese card names left in an English translation, where the translation
+    has them (see _in_text_order).
     """
     mapping = load_chinese_card_names()
     if not mapping:
         return []
 
-    names = sorted(mapping.keys(), key=len, reverse=True)
+    names = _in_text_order(text, mapping)
     issues: list[str] = []
-    reported: set[str] = set()
 
     for cn in names:
         if len(cn) < MIN_CN_RESIDUE_LEN:
             continue
-        if cn in reported:
-            continue
         if cn in text:
             issues.append(f"Chinese residue: 「{cn}」→ 「{mapping[cn]}」")
-            reported.add(cn)
 
     return issues
 

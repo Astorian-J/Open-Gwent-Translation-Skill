@@ -8,20 +8,10 @@
 
 ## Step 0: Context Setup
 
-The pack carries the article's date and type and the style rules for the
-direction. What helps beyond it is reading the whole source before translating
-(the pack's Context & Expression section), not loading more files.
-
-1. **Article date/version**: Check the article's publication date or expansion reference
-   - Pre-2020: Base game cards only (11xxxx-16xxxx prefixes)
-   - 2020-2021: Include 202xxx cards (Master Mirror, Witcher)
-   - Post-2021: All cards including 203xxx (Black Sun onwards)
-   - See `references/version_map.md` for full timeline
-
-2. **Article type**: Meta report, BC proposal, card analysis, patch notes?
-   - Meta reports: Casual tone, community slang OK
-   - BC proposals: Semi-formal, precise terminology
-   - Card analysis: Technical, detailed mechanics
+The pack carries the style rules for the direction. What helps beyond it is
+reading the whole source before translating (the pack's Context & Expression
+section), not loading more files. For an article that predates an expansion,
+`references/version_map.md` says which card IDs belong to which period.
 
 ## Step 1: References
 

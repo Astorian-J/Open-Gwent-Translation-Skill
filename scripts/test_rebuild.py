@@ -25,7 +25,13 @@ Categories:
                             gate correctly; untranslated output cannot PASS
   9. Retired surface      — the commands and switches the 2026-12-19 cleanup
                             removed stay removed; a blocking term violation is
-                            labelled error, not warning"""
+                            labelled error, not warning
+  10. Report order        — the gate's JSON is the same under every hash seed:
+                            what the translation can be pointed at is reported
+                            where it occurs, the rest by term name; the lock
+                            lists a source's terms in the source's own order
+  11. Retired metadata    — --date / --type are argument errors, and the pack
+                            and the JSON carry neither"""
 
 import argparse
 import contextlib
@@ -584,13 +590,13 @@ def _t_pack_context_and_ambiguity() -> tuple[str, str]:
             ("encn", ambiguous_base, "按语境线索（括号内）判断是哪个版本",
              "Geralt: Igni->杰洛特：伊格尼法印（Fire/damage）"),
         ):
-            pack = translate.build_pack(Path("source.md"), direction, "2026-12", "general", pre,
+            pack = translate.build_pack(Path("source.md"), direction, pre,
                                         True, lite=lite)
             for need in ("## [JUDGE] Context & Expression", "先通读，再动笔",
                          "表达以目标语言的读者为准", intro, entry):
                 if need not in pack:
                     return ("FAIL", f"pack ({direction}, lite={lite}) missing: {need}")
-    cnen_pack = translate.build_pack(Path("source.md"), "cnen", "2026-12", "general", collision, True)
+    cnen_pack = translate.build_pack(Path("source.md"), "cnen", collision, True)
     # The EN->CN intro and its "en->cn" arrow rendering must not leak into a cnen pack.
     for stranger in ("按原文语境选一个版本", "孽鬼跳松->"):
         if stranger in cnen_pack:
@@ -608,7 +614,7 @@ def _t_pack_context_and_ambiguity() -> tuple[str, str]:
         },
         "lock_path": None,
     }
-    pack = translate.build_pack(Path("source.md"), "cnen", "2026-12", "general", slashed, True)
+    pack = translate.build_pack(Path("source.md"), "cnen", slashed, True)
     if "- **人口** — provision / deck-building cost / cost" not in pack:
         return ("FAIL", "cnen ambiguous candidates not deduplicated / slashed ones not split")
     return ("PASS", "packs: context & expression rules in all four packs; ambiguous "
@@ -1018,7 +1024,7 @@ def _t_pack_and_gate_agree_on_collisions() -> tuple[str, str]:
     pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": [
         {"extracted": t, "canonical_en": info.get("canonical_en", t), "variants": info["variants"]}
         for t, info in collisions.items()]}, "lock_path": None}
-    pack = translate.build_pack(Path("source.md"), "cnen", None, "general", pre, True)
+    pack = translate.build_pack(Path("source.md"), "cnen", pre, True)
     for term, info in collisions.items():
         line = f"- **{term}** — " + " / ".join(candidate_english(info["variants"]))
         if line not in pack:
@@ -1038,7 +1044,7 @@ def _t_pack_skips_repeated_cards_and_empty_advice() -> tuple[str, str]:
     locked = {"term_authority": {**pre["term_authority"], "locked_terms": [
         {"canonical_en": "Geralt: Igni", "chinese": "杰洛特：伊格尼法印"},
         {"canonical_en": "tutor", "chinese": "检索"}]}}
-    pack = translate.build_pack(Path("source.md"), "encn", None, "general", {**pre, **locked}, True)
+    pack = translate.build_pack(Path("source.md"), "encn", {**pre, **locked}, True)
     halves = pack.split("## [COPY] Card Name Quick Reference", 1)
     if len(halves) != 2:
         return ("FAIL", "the quick reference is gone although one card is in no other section")
@@ -1048,7 +1054,7 @@ def _t_pack_skips_repeated_cards_and_empty_advice() -> tuple[str, str]:
         return ("FAIL", "the card that is only in the quick reference was dropped")
     if "已把全篇查过一遍" not in pack:
         return ("FAIL", "the lookup hint is missing from a healthy pack")
-    degraded = translate.build_pack(Path("source.md"), "encn", None, "general", locked, False)
+    degraded = translate.build_pack(Path("source.md"), "encn", locked, False)
     if "已把全篇查过一遍" in degraded:
         return ("FAIL", "a pack whose lock failed to build claims everything was looked up")
     return ("PASS", "pack: the quick reference holds only cards no other section shows; the lookup "
@@ -1852,7 +1858,7 @@ def _t_direction_required() -> tuple[str, str]:
         "```\npython scripts/translate.py prepare source.md\n```",
         "> ```bash\n> # 0. a comment line\n> python scripts/translate.py finish translated.txt --source source.md\n> ```",
         "run `context_lock.py build source.md` first",
-        '| 1 | `translate.py prepare source.md --type general` | x |',
+        '| 1 | `translate.py prepare source.md --lite` | x |',
         '```\n"$PY" scripts/check_translation.py translated.txt\n```',
         "```\npy scripts/translate.py prepare source.md\n```",
         "```\npython3 -B scripts/translate.py prepare source.md # TODO pass --direction\n```",
@@ -1916,7 +1922,7 @@ def _t_direction_required() -> tuple[str, str]:
         "```\n# step 1 && python scripts/translate.py finish t.txt --source s.md\n```",
         "```\n# step 1 | python scripts/translate.py finish t.txt --source s.md\n```",
         # A comma inside an argument does not end the command.
-        "```\npython scripts/translate.py prepare source.md --date 2026-05,2026-06 --direction encn\n```",
+        "```\npython scripts/translate.py prepare \"patch, notes.md\" --direction encn\n```",
         # A trailing comment runs to the end of the line, separators included:
         # a command it mentions is not judged, in a fence or an indented block.
         "```\npython scripts/translate.py prepare source.md --direction encn  # old form; "
@@ -3006,6 +3012,240 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
     return ("PASS", "a card's or faction's abbreviation never stays in the Chinese, glued or inside a deck "
                     "name; a gloss in brackets is no leftover; 孽鬼 xx serves GN where the source names a "
                     "deck; BC may stay")
+# Report-order samples. EN->CN: the names grow longer while the text has them
+# shorter first, so the lock's own order (longest name first) is not the
+# translation's; one name the table records in lowercase ("lined pockets
+# crimes") and the text capitalizes — two candidates of one length, and the one
+# a set yielded first used to become the lock's key; two links the translation
+# drops; abbreviations, numerals and an English parenthesis to locate.
+_ORDER_EN_SOURCE = (
+    "Read the [notes](https://example.com/a/notes) and the [list](https://example.com/b/list), "
+    "then the [wiki](https://example.com/c/wiki) and the [tiers](https://example.com/d/tiers).\n\n"
+    "Golden Nekker is great, Cleaver's Muscle too, and Arachas Mammuna. "
+    "Triss: Butterflies and Philippa Eilhart round it out; Lined Pockets Crimes as well.\n"
+)
+_ORDER_EN_TRANSLATION = (
+    "先看[说明](https://example.com/a/notes)，再看[列表](https://example.com/b/list)。\n\n"
+    "Golden Nekker 很强，Cleaver's Muscle 也不错，Arachas Mammuna 同理 (Triss: Butterflies)。"
+    "三点战力，十人口，加一点护甲；OP 和 CA 都同意。\n"
+)
+# CN->EN: three four-character typos of card names. The lock finds each in a
+# window of the text (the fuzzy pass), and the windows of one length were read
+# from a set.
+_ORDER_CN_SOURCE = "皇家谕今、终末只战、刺骨冰箱都改了，配合拉尔维克的埃兰很强。\n"
+
+
+def _seeded(script: str, args_: list[str], seed: int):
+    """Run scripts/`script` under one hash seed — what a set's order depends on."""
+    import os
+    return run_utf8([sys.executable, "-B", str(SCRIPT_DIR / script), *args_], timeout=120,
+                    env={**os.environ, "PYTHONHASHSEED": str(seed)})
+
+
+def _first_offset(text: str, forms: list[str]) -> int | None:
+    """Offset of the first of `forms` in `text` (lowercase on both sides); None when none is there."""
+    lowered = text.lower()
+    offsets = [o for o in (lowered.find(form.lower()) for form in forms) if o >= 0]
+    return min(offsets) if offsets else None
+
+
+def _t_gate_report_order_is_fixed() -> tuple[str, str]:
+    """O1: the gate's report is the same under every hash seed, in a fixed order.
+
+    Several checks collected what they found in a set and reported it in the
+    set's order: leftover English card names, abbreviations, Chinese numerals,
+    the links a translation dropped, the typo hits of a CN->EN lock, the cards
+    effect_verifier lists. term_authority reported in the lock's order, and a
+    name the text and the table spell in a different case became the lock's key
+    by seed. Under another PYTHONHASHSEED the same translation got another
+    report.
+
+    Now what the translation can be pointed at is reported where it occurs and
+    the rest by term name: residue at the offset of the leftover name, a term
+    authority violation at the offset of the source form the translation still
+    shows, a missing term after those by term. A lock lists the terms of a
+    source in the source's own order.
+    """
+    import os
+    with tempfile.TemporaryDirectory() as td:
+        src, out = Path(td) / "source.md", Path(td) / "translated.txt"
+        src.write_text(_ORDER_EN_SOURCE, encoding="utf-8")
+        out.write_text(_ORDER_EN_TRANSLATION, encoding="utf-8")
+        gate = [str(out), "--source", str(src), "--direction", "encn", "--json", "--verbose-terms"]
+        seeds = (0, 1, 2, 3, 4, 5)
+        reports = [_seeded("completeness_guard.py", gate, seed).stdout for seed in seeds]
+        if len(set(reports)) != 1:
+            return ("FAIL", f"the gate's JSON differs between hash seeds {seeds}: "
+                            f"{len(set(reports))} distinct reports")
+        checks = {c["name"]: c for c in json.loads(reports[0])["data"]["checks"]}
+        text = out.read_text(encoding="utf-8")
+
+        # Term authority: pointed at, by offset; missing, by term.
+        keys = []
+        for v in checks["term_authority"].get("violations", []):
+            found = v.get("found_in_translation", "")
+            forms = found.split(", ") if found not in ("", "(english term)") else [v["term"]]
+            offset = _first_offset(text, forms)
+            keys.append((offset is None, offset or 0, v["term"].lower()))
+        pointed = sum(1 for key in keys if not key[0])
+        if pointed < 4 or len(keys) - pointed < 2:
+            return ("FAIL", f"sample no longer yields 4+ pointed-at and 2+ missing terms: {keys}")
+        if keys != sorted(keys):
+            return ("FAIL", f"term authority is not in report order (pointed at by offset, "
+                            f"then missing by term): {keys}")
+        # A leftover abbreviation glued to Chinese (两张GN卡组) sits at its
+        # offset too, not in the missing bucket by term: the ASCII boundary
+        # finds what _abbreviation_leftovers found, for offset and snippet.
+        glued = _enforce("GN decks and Royal Decree are strong. Golden Nekker is a card.",
+                         "两张GN卡组。先出 Royal Decree 吧。", "encn")["violations"]
+        glued_names = [v["term"] for v in glued]
+        if ("GN" not in glued_names or "Royal Decree" not in glued_names
+                or glued_names.index("GN") > glued_names.index("Royal Decree")):
+            return ("FAIL", f"a leftover abbreviation glued to Chinese is not reported where it occurs: "
+                            f"{glued_names}")
+        gn_violation = glued[glued_names.index("GN")]
+        if gn_violation.get("found_in_translation") != "GN ×1" or "两张GN卡组" not in gn_violation.get("context", ""):
+            return ("FAIL", f"the glued abbreviation's snippet is not where it occurs: {gn_violation}")
+
+        # English residue: at the offset of each leftover name.
+        residue = [i["message"] for i in checks["terminology"].get("issues", [])
+                   if i.get("category") == "english_residue"]
+        offsets = [text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in residue]
+        if len(offsets) < 4 or -1 in offsets or offsets != sorted(offsets):
+            return ("FAIL", f"English residue is not at the offsets of the translation: {offsets} {residue}")
+        # Chinese numerals and abbreviations: each at its own offset, too.
+        for category in ("chinese_numerals", "abbreviation"):
+            messages = [i["message"] for i in checks["terminology"].get("issues", [])
+                        if i.get("category") == category]
+            offsets = [text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in messages]
+            if len(offsets) < 2 or -1 in offsets or offsets != sorted(offsets):
+                return ("FAIL", f"{category} is not at the offsets of the translation: {offsets} {messages}")
+
+        # The lock (both directions) and effect_verifier's cards: one order
+        # under every hash seed, and the source's own.
+        code = ("import json, sys; sys.path.insert(0, '.'); "
+                "from _shared import TermAuthority; from effect_verifier import _cards_in_source; "
+                "ta = TermAuthority(); print(json.dumps({"
+                "'en': [r['term'] for r in ta.get_all_for_text(sys.argv[1])], "
+                "'cn': [r['term'] for r in ta.get_all_for_text_cn(sys.argv[2])], "
+                "'cards': _cards_in_source(sys.argv[1])}, ensure_ascii=False))")
+        orders = set()
+        for seed in (0, 1, 2):
+            r = run_utf8([sys.executable, "-B", "-c", code, _ORDER_EN_SOURCE, _ORDER_CN_SOURCE],
+                         timeout=60, env={**os.environ, "PYTHONHASHSEED": str(seed)},
+                         cwd=str(SCRIPT_DIR))
+            if r.returncode != 0:
+                return ("FAIL", f"extraction failed under PYTHONHASHSEED={seed}: {r.stderr[-200:]}")
+            orders.add(r.stdout)
+        if len(orders) != 1:
+            return ("FAIL", f"the lock's term order differs between hash seeds: {len(orders)} distinct")
+        terms = json.loads(orders.pop())
+        if "Lined Pockets Crimes" not in terms["en"]:
+            return ("FAIL", f"the lock's key is not the spelling the source uses: {terms['en']}")
+        for source_text, names in ((_ORDER_EN_SOURCE, terms["en"]),
+                                   (_ORDER_EN_SOURCE, terms["cards"]),
+                                   (_ORDER_CN_SOURCE, terms["cn"])):
+            offsets = [source_text.lower().find(name.lower()) for name in names]
+            if -1 in offsets or offsets != sorted(offsets):
+                return ("FAIL", f"not in the order the source has them: "
+                                f"{list(zip(names, offsets))}")
+        # CN->EN: Chinese residue in an English output is listed where the
+        # translation has it, not longest name first.
+        cn_src, cn_tr = Path(td) / "cn-source.md", Path(td) / "cn-translated.txt"
+        cn_src.write_text("希里、皇家谕令、黄金孽鬼像和拉尔维克的埃兰都很强。\n", encoding="utf-8")
+        cn_tr.write_text("Ciri 希里 is strong. Royal Decree 皇家谕令 and Golden Nekker 黄金孽鬼像 too; "
+                         "Erland of Larvik 拉尔维克的埃兰 as well.\n", encoding="utf-8")
+        r = _seeded("completeness_guard.py",
+                    [str(cn_tr), "--source", str(cn_src), "--direction", "cnen", "--json"], 0)
+        if r.returncode not in (0, 1) or not r.stdout:
+            return ("FAIL", f"the CN->EN gate did not report: exit {r.returncode} {r.stderr[-200:]}")
+        cn_checks = {c["name"]: c for c in json.loads(r.stdout)["data"]["checks"]}
+        residue_cn = [i["message"] for i in cn_checks["terminology"].get("issues", [])
+                      if i.get("category") == "chinese_residue"]
+        cn_text = cn_tr.read_text(encoding="utf-8")
+        cn_offsets = [cn_text.find(m.split("「", 1)[1].split("」", 1)[0]) for m in residue_cn]
+        if len(cn_offsets) < 4 or -1 in cn_offsets or cn_offsets != sorted(cn_offsets):
+            return ("FAIL", f"CN->EN Chinese residue is not at the offsets of the translation: "
+                            f"{list(zip(residue_cn, cn_offsets))}")
+        # CN->EN fuzzy pass past its cap (25): more hits than the cap must
+        # leave the same hits under every seed. The windows came from a set, so
+        # which hits were kept changed with the hash seed.
+        ta = TermAuthority()
+        cn_card_names = sorted({v.strip() for e in ta._entries.values() if e.get("type") == "card"
+                                for v in e.get("cn", "").split("/")
+                                if len(v.strip()) in (4, 5, 6)
+                                and all("\u4e00" <= ch <= "\u9fff" for ch in v.strip())},
+                               key=lambda x: (-len(x), x))
+        mutated: list[str] = []
+        for name_cn in cn_card_names:
+            if len(mutated) >= 40:
+                break
+            typo = name_cn[:-1] + "鼍"
+            if typo not in mutated and typo not in cn_card_names:
+                mutated.append(typo)
+        fuzzy_source = "、".join(mutated) + "。\n"
+        fuzzy_code = ("import json, sys; sys.path.insert(0, '.'); "
+                      "from _shared import TermAuthority; "
+                      "ta = TermAuthority(); "
+                      "print(json.dumps([[r['term'], r['canonical_en']] "
+                      "for r in ta.get_all_for_text_cn(sys.argv[1]) if r['match_type'] == 'cn_fuzzy'], "
+                      "ensure_ascii=False))")
+        fuzzy_outputs = set()
+        for seed in (0, 1, 2):
+            r = run_utf8([sys.executable, "-B", "-c", fuzzy_code, fuzzy_source], timeout=60,
+                         env={**os.environ, "PYTHONHASHSEED": str(seed)}, cwd=str(SCRIPT_DIR))
+            if r.returncode != 0:
+                return ("FAIL", f"the CN fuzzy pass failed under PYTHONHASHSEED={seed}: {r.stderr[-200:]}")
+            fuzzy_outputs.add(r.stdout)
+        if len(fuzzy_outputs) != 1:
+            return ("FAIL", f"the CN fuzzy pass keeps different hits under different hash seeds: "
+                            f"{len(fuzzy_outputs)} distinct")
+        fuzzy_hits = json.loads(fuzzy_outputs.pop())
+        if len(fuzzy_hits) < 25:
+            return ("FAIL", f"the fuzzy-cap sample no longer reaches the cap (25): {len(fuzzy_hits)} hits")
+    return ("PASS", "O1: the gate's JSON is the same under PYTHONHASHSEED=0..5; pointed-at violations by "
+                    "offset, missing ones by term; residue, numerals and abbreviations by offset; CN->EN "
+                    "residue by offset; the lock's order is the source's under 3 hash seeds; the fuzzy "
+                    "pass past its cap keeps the same hits")
+
+
+def _t_date_and_type_are_retired() -> tuple[str, str]:
+    """O2: --date and --type are gone from prepare, run and pre, arguments included.
+
+    No logic read them: they were written into the pack's Date / Type lines and
+    the date / type fields of the JSON, nothing else. A pack that still carries
+    them states a metadata step that does not exist.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        src = Path(td) / "source.md"
+        src.write_text("Golden Nekker is a strong gold card.\n", encoding="utf-8")
+        retired = [
+            ("translate.py", "--date", ["prepare", str(src), "--date", "2026-05", "--direction", "encn"]),
+            ("translate.py", "--type", ["prepare", str(src), "--type", "patch-notes", "--direction", "encn"]),
+            ("translate.py", "--date", ["run", str(src), "--date", "2026-05", "--direction", "encn"]),
+            ("translate.py", "--type", ["run", str(src), "--type", "general", "--direction", "encn"]),
+            ("auto_pipeline.py", "--date", ["pre", str(src), "--date", "2026-05", "--direction", "encn"]),
+            ("auto_pipeline.py", "--type", ["pre", str(src), "--type", "general", "--direction", "encn"]),
+        ]
+        for script, token, args_ in retired:
+            r = run_utf8([sys.executable, str(SCRIPT_DIR / script), *args_], timeout=120)
+            if r.returncode != 2 or token not in (r.stderr or ""):
+                return ("FAIL", f"retired {script} {args_[0]} {token} is still accepted: exit {r.returncode} "
+                                f"{(r.stderr or r.stdout)[-160:]}")
+        if src.with_name("source.pack.md").exists():
+            return ("FAIL", "a pack was written although --date / --type were rejected")
+
+        data = json.loads(_seeded("translate.py", ["prepare", str(src), "--direction", "encn", "--json"],
+                                  0).stdout)["data"]
+        pre = json.loads(_seeded("auto_pipeline.py", ["pre", str(src), "--direction", "encn"], 0).stdout)["data"]
+        pack = src.with_name("source.pack.md").read_text(encoding="utf-8")
+        for label, keys in (("prepare", data), ("pre", pre)):
+            if {"date", "type"} & set(keys):
+                return ("FAIL", f"{label} --json still carries date / type: {sorted(keys)}")
+        if "- **Date**" in pack or "- **Type**" in pack:
+            return ("FAIL", "the pack still carries a Date / Type line")
+    return ("PASS", "O2: --date / --type are argument errors (exit 2) on prepare, run and pre; "
+                    "pack and JSON carry neither")
 
 
 _TESTS = [
@@ -3070,6 +3310,8 @@ _TESTS = [
     _t_health_section_crash_is_a_fail,
     _t_retired_commands_stay_retired,
     _t_blocking_violation_is_an_error,
+    _t_gate_report_order_is_fixed,
+    _t_date_and_type_are_retired,
 ]
 
 

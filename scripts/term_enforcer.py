@@ -323,17 +323,28 @@ def count_occurrences(text: str, targets: list[str], cjk_suppress: set[str] | No
     return count
 
 
+def _first_occurrence(text: str, form: str) -> re.Match[str] | None:
+    """The first occurrence of ``form`` in ``text``, both read lowercased and
+    with ASCII quotes; None when the text does not hold it.
+
+    A Chinese form is a plain substring, as in count_occurrences (one
+    character included); any other must stand as a whole word, with an ASCII
+    boundary as in _abbreviation_leftovers — Python's \\b takes Chinese for a
+    word character, so a leftover abbreviation glued to Chinese (两张GN卡组)
+    would otherwise read as absent. One function for the snippet a violation
+    quotes and for the offset it is reported at, so the two cannot disagree
+    about where a form occurs.
+    """
+    form = form.lower().translate(_QUOTE_NORM)
+    folded = text.lower().translate(_QUOTE_NORM)
+    if _contains_cjk(form):
+        return re.search(re.escape(form), folded)
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(form)}(?![A-Za-z0-9])", folded)
+
+
 def get_context_snippet(text: str, target: str, radius: int = 30) -> str:
     """Return a short snippet around the first occurrence of target."""
-    text_lower = text.lower().translate(_QUOTE_NORM)
-    target_lower = target.lower().translate(_QUOTE_NORM)
-    if _contains_cjk(target):
-        if len(target_lower) < 2:
-            return ""
-        pattern = rf"{re.escape(target_lower)}"
-    else:
-        pattern = rf"\b{re.escape(target_lower)}\b"
-    match = re.search(pattern, text_lower)
+    match = _first_occurrence(text, target)
     if not match:
         return ""
     start = max(0, match.start() - radius)
@@ -444,6 +455,9 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         dict with violation_count, violations, pass_count, locked_terms_checked,
         warnings (degradation notices, e.g. CJK suppress built incompletely —
         these can flip a BLOCKED into a false PASS and must block finalization).
+        violations is in report order: those the translation can be pointed at
+        come where the source form first occurs, the missing ones after them
+        by term (see report_key).
     """
     translation = translated_path.read_text(encoding="utf-8")
     validate_direction(direction)
@@ -616,6 +630,24 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
                 "context": get_context_snippet(translation, term),
                 "severity": "error",
             })
+
+    # Report order. A violation the translation can be pointed at — the source
+    # form it still shows (found_in_translation), or else the locked term
+    # itself, as for a bare ambiguous base — comes where that form first
+    # occurs, so the repair loop walks the translation top to bottom. A term
+    # that is simply missing has nothing to point at and follows, by term.
+    # Until now the violations came in the lock's own order, as found.
+    def report_key(violation: dict) -> tuple[bool, int, str, str]:
+        found = violation["found_in_translation"]
+        # A leftover abbreviation is listed with its count ("GN ×2").
+        forms = ([re.sub(r" ×\d+$", "", form) for form in found.split(", ")]
+                 if found not in ("", "(english term)") else [violation["term"]])
+        offsets = [m.start() for form in forms
+                   if (m := _first_occurrence(translation, form))]
+        term = violation["term"]
+        return not offsets, min(offsets, default=0), term.lower(), term
+
+    violations.sort(key=report_key)
 
     # Additive: precise, agent-actionable fields so a BLOCKED report tells the
     # agent exactly what to fix. expected_official is the official rendering to

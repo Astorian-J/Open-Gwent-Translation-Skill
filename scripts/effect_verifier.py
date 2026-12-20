@@ -33,15 +33,21 @@ def _normalize(s: str) -> str:
     return re.sub(r"\s+", " ", s or "").strip().lower()
 
 
-def _cards_in_source(text: str) -> set[str]:
-    # max_words/min_length mirror _shared.TermAuthority.get_all_for_text so the
-    # verifier sees the same cards the lock builder would.
-    cands: set[str] = set()
+def _cards_in_source(text: str) -> list[str]:
+    """The card names of the text, once each, where the text has them.
+
+    max_words/min_length mirror _shared.TermAuthority.get_all_for_text so the
+    verifier sees the same cards the lock builder would.
+    """
+    cands: list[str] = []
     for n in extract_card_names(text):
-        cands.add(n.strip())
+        cands.append(n.strip())
     for n in extract_card_names_no_colon(text, max_words=5, min_length=4):
-        cands.add(n.strip())
-    return cands
+        cands.append(n.strip())
+    # Each extractor yields in text order, but the two run one after the other.
+    # A set here made finish's effect_check list change order from one hash
+    # seed to the next.
+    return sorted(dict.fromkeys(cands), key=text.find)
 
 
 def main() -> None:

@@ -31,6 +31,10 @@ Lock table format:
 
 `status` is "auto_locked", "ambiguous" (one base name, several cards — the
 entry carries `variants`) or "pending" (in no reference table, `cn` is empty).
+
+`terms` is in the order the source has them: each entry where its term first
+occurs, an entry whose term the source does not hold literally after those,
+by term (see _shared._text_order).
 """
 
 import argparse

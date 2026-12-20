@@ -1,5 +1,93 @@
 # Changelog
 
+## 2026-12-20 — 门禁报告的条目顺序固定，删 `--date` / `--type`
+
+- **背景**（仓库主人 2026-12-20 的两条裁决，即 2026-12-19「精简」一节「留给用户」的两项）：
+  - 门禁报告里条目的先后顺序每次运行可能不同，改成固定的。规则：能定位到译文位置的条目按在译文里出现的位置排，
+    其余按术语名排；在该排序的地方显式排序，不固定 `PYTHONHASHSEED`，不加开关
+  - `--date` / `--type` 没有任何逻辑用到，连参数一起删
+- **改了什么**：
+  - 顺序随哈希种子变化的来源共 7 类（按条目 / 机制计），逐类改成显式排序：
+    - `check_translation.py` 四处：`check_english_residue` 的英文候选、译文漏掉的链接、汉字数字、缩写，结果原来放进
+      集合再遍历。新增 `_in_text_order`（按在文本里首次出现的位置排，文本里找不到的排在后面、按名字），四处都用它。
+      术语检查的条目仍按检查类别分组（类别顺序不变），类别内是各自的原有顺序或译文位置
+    - `check_translation.py` 的 `check_chinese_residue`：原来按名字长度降序，也改用 `_in_text_order`。随排序存在的
+      `reported` 集合一并删除——键各不相同，那个判断从来不会命中
+    - `term_enforcer.py`：违规原来按锁表顺序输出。`enforce_terms` 现在返回前排序：译文里还留着源文形式的
+      （`found_in_translation`；没有时看锁定的术语本身，如裸的歧义基础名）按该形式在译文里首次出现的位置排，
+      术语缺失的排在后面、按术语名。定位和取上下文片段用同一个匹配（`_first_occurrence`，
+      `get_context_snippet` 改为调用它）；留在译文里的缩写带着处数（`GN ×2`），定位时去掉处数。非中文形式用
+      ASCII 边界 `(?<![A-Za-z0-9])…(?![A-Za-z0-9])`（原先的 `\b` 把汉字当词字符，紧贴汉字的 `两张GN卡组` 会被
+      当成找不到），单字中文形式也按子串定位；这类违规的 `context` / `offending_quote` 以前是空，现在有片段
+    - `_shared.py` 的 `get_all_for_text`：候选按（长度降序、小写）排序，只差大小写的两个候选（原文的
+      `Lined Pockets Crimes` 和词表记录的小写 `lined pockets crimes`）并列，集合先吐出谁，谁就成为锁表的键。
+      排序键加上候选本身，成为全序，原文的拼写胜出（大写字母排在小写前面）
+    - `_shared.py` 的 `get_all_for_text_cn`：模糊匹配的窗口原来放进集合再遍历，同一长度的几个错拼命中谁先谁后
+      随种子变，命中超过上限（25）时留下哪些也随种子变。改成按在原文里首次出现的顺序
+    - `_shared.py`：`get_all_for_text` / `get_all_for_text_cn` 的返回值经 `_text_order` 排序——锁表条目
+      （`context_lock.py`）按术语在原文里首次出现的位置排，原文里找不到的排在后面、按术语名。原来沿用抽取的顺序
+      （长名在前，再是变体）。`pre` 的术语列表、翻译包里跟着锁表顺序走的几节，随之变成原文顺序
+    - `effect_verifier.py`：`_cards_in_source` 的候选原来是集合，`finish --json` 里 `effect_check.not_found_terms`
+      的顺序随种子变。改成按在原文里出现的位置排
+    - 说明（已知限制）：`_text_position` 按字面（不区分大小写、整词边界）找术语在原文的位置；原文写成复数等
+      变形（`Rot Tossers` 对锁表里的 `Rot Tosser`）时找不到字面位置，该锁表条目固定地排在后面、按术语名——仍然
+      确定，不影响内容
+  - `phase_c_check.py`、`completeness_guard.py` 没有改：前者自己不遍历集合，encn-05 / cnen-03 的残留条目取自
+    `check_translation` 的顺序；后者只把各检查的列表拼起来
+  - `--date` / `--type`：`translate.py` 的 `prepare`、`run` 和 `auto_pipeline.py` 的 `pre` 两个参数删除；翻译包的
+    `- **Date**` / `- **Type**` 两行、`prepare` 和 `pre` 的 JSON 里的 `date` / `type` 字段删除；只为它们存在的
+    参数传递和签名（`build_pack`、`pre_translation`、`cmd_prepare`、`cmd_run`）一并删除。带这两个参数的旧命令
+    现在是参数错误（退出码 2）
+  - 文档：`AGENTS.md` 的 `pre` 一节去掉两个参数，JSON 示例去掉 `date` / `type`；`translation_workflow.md` 的
+    Step 0 不再说翻译包带文章日期和类型，对应的两条清单删除，留一句指向 `version_map.md`
+- **验证**：
+  - 证明脚本 `.scratch/od_prove_order.py`（不入库）：四组输入，各自用 `PYTHONHASHSEED=0..5` 跑
+    `completeness_guard.py --json --verbose-terms`、`auto_pipeline.py pre`、`translate.py prepare --json`
+    （连翻译包文件和锁快照的 terms）、`translate.py finish --json`，每条 6 次，数不同输出的种数（修改前 → 修改后；
+    修改前是 PR #5 合并后的 main `68cff0b`，与 PR #5 分支尖端 `e7aa8da` 同一棵树）：
+    - `samples/` 那一对（英→中）：guard 1 → 1，pre 4 → 1，prepare 4 → 1，finish 6 → 1
+    - 英文原文（卡名和链接多）+ 留了不少英文的译文（英→中）：guard 6 → 1，pre 2 → 1，prepare 2 → 1，finish 6 → 1
+    - 中文原文 + 英文译文（中→英）：guard 2 → 1，pre 4 → 1，prepare 4 → 1，finish 1 → 1
+    - PR #5 几条新规则各占几处的一篇（英→中：GN 在卡组名里和单独出现、阵营缩写、现起的卡组说法、误拼和复数的
+      卡名，译文里留着 GN / NR / NG / SK 和几处英文）：guard 6 → 1，pre 1 → 1，prepare 1 → 1，finish 6 → 1
+    修改前 16 种输出里 12 种有 2 到 6 个版本，修改后 16 种都只有 1 个版本。`pre` 的 `lock_path` 是随机临时文件名、
+    锁快照的 `created_at` 是时间戳，比较时前者换成固定值、后者去掉，其余逐字节比较
+  - 内容和条数（`.scratch/od_compare_content.py`，不入库；修改前后同为 `PYTHONHASHSEED=0`，条目按内容排序后比）：
+    四组输入五项检查的 passed、issue_count、条目内容全部相同（term_authority 条数 23 / 20 / 13 / 15）；
+    `finish` 汇总的违规条数和内容（23 / 76 / 22 / 30 条）、`effect_check`（34 / 9 / 0 / 2 条）相同；翻译包的行
+    （378 / 240 / 128 / 184 行，不计 Date / Type 两行）相同。唯一的内容差别是锁表键的拼写：同一个名字在原文和词表里
+    大小写不同的条目，修改前键随种子在两种拼写之间摆动，修改后固定为原文的拼写。`samples/` 涉及 3 个键
+    （`Fruits midrange` 在种子 0、1、2 是小写，3、4、5 是大写；`pro rank` 相反；`Lined Pockets Crimes`
+    只有种子 1 是小写），英→中那组涉及 1 个键（`lined pockets crimes` 在种子 0、1、2 是小写，3、4、5 是大写）。
+    这个键对应的一条 term_authority 违规，`term` 和 `found_in_translation` 两个字段随之变成原文的拼写
+  - 17 组用户自己译过的文章（英→中；同一份译文走 `translate.py prepare` + `finish` 真实入口）：
+    - 修改前后同为 `PYTHONHASHSEED=0`：每组通过与否、违规条数、五项检查的条目条数全部相同，翻译包的行相同，
+      只是顺序不同。唯一一处条目字段差别在 8 月 MD 帖：那条 `GN`（`GN ×3`）违规的 `context` / `offending_quote`
+      从空变成有片段（`…（GN莱里亚强弩手）…`）——紧贴汉字的缩写现在能定位了；仍是同一条违规
+    - 各用 `PYTHONHASHSEED=0..5` 跑 6 遍（`.scratch/od2/prove17.py`，不入库）：修改前 17 篇里 16 篇的门禁报告随
+      种子变（多数是 6 次运行 6 个版本），4 篇的锁表条目顺序随种子变，1 篇（6 月评测译文）连条目内容也随种子变
+      （锁表键的拼写）；修改后 17 篇的报告、锁表条目顺序、条目内容都只有 1 个版本
+  - 新断言在合并前的代码上会报：`git archive <合并前的提交>` 导出的隔离副本（拷进两个数据文件）放进新的
+    `scripts/test_rebuild.py` 跑。在 PR #5 合并后的 main（`68cff0b`，与分支尖端 `e7aa8da` 同一棵树）之上是
+    58 PASS / 5 FAIL。2 项新用例按行为 FAIL（报错原文见「用例」）；
+    另外 3 项（`_t_pack_context_and_ambiguity`、`_t_pack_and_gate_agree_on_collisions`、
+    `_t_pack_skips_repeated_cards_and_empty_advice`）FAIL 是因为它们按新签名调用 `build_pack`，旧代码上报
+    `TypeError: build_pack() missing 2 required positional arguments`，不是行为断言
+  - 回归 61 → 63 项全过，完整性检查 112 → 114 PASS / 0 FAIL / 1 WARN（WARN 是工作树没有 `pending_terms.md`；
+    基线是 PR #5 合并后的 main `68cff0b`）。整套回归实测 54–57 秒；新增两项在隔离计时里合计约 3.4 秒
+    （O1 约 2.7 秒、O2 约 0.66 秒；S2–S4 扩测前约 1.4 秒）
+- **用例**（新增 2 项）：
+  - `_t_gate_report_order_is_fixed`：同一份译文在 `PYTHONHASHSEED=0..5` 下各跑一次门禁，JSON 逐字节相同；
+    term_authority 里能定位的违规按译文位置、缺失的按术语名排，紧贴汉字的 `GN ×1`（`两张GN卡组`）也按位置排
+    且有片段；英文残留、汉字数字、缩写按译文位置；中→英门禁的中文残留按译文位置；两个方向的锁表和
+    `effect_verifier` 的卡名在 3 个种子下顺序相同，且都是原文顺序；锁表的键用原文的拼写；模糊匹配超过上限（25）
+    时留下的命中在 3 个种子下相同。旧代码上报 `the gate's JSON differs between hash seeds (0, 1, 2, 3, 4, 5): 6 distinct reports`
+  - `_t_date_and_type_are_retired`：`prepare`、`run`、`pre` 带 `--date` 或 `--type` 时退出码为 2 且不写翻译包；
+    `prepare --json` 和 `pre` 的输出里没有 `date` / `type` 字段，翻译包里没有 `Date` / `Type` 两行。
+    旧代码上报 `retired translate.py prepare --date is still accepted: exit 0`
+  - 改动的两处样本（`_t_direction_required`，新旧代码上都 PASS）：表格式命令样本由 `--type general` 换成
+    `--lite`；「参数里的逗号不结束命令」由 `--date 2026-05,2026-06` 换成带引号的文件名 `"patch, notes.md"`
+
 ## 2026-12-20 — 门禁：现起的卡组说法、误拼的卡名、复数卡名、no-unit、阵营缩写看语境、GN 一律译出
 
 - **背景**：仓库主人 2026-12-20 用问答题答复的几件事（裁决全文见 `term_decisions.md` 同日各条）：
