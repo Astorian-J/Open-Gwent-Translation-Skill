@@ -106,6 +106,12 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
 
 - **EN→CN**: Bilibili-player register — short sentences, active voice, Arabic
   numerals (5点 / 12人口 / R3), Chinese brackets 「（）」
+- **Locked abbreviations are written out**: a card's or faction's abbreviation
+  never stays in the Chinese (`GN卡组`, `两张GN`, `NR很强` all block). GN is
+  黄金孽鬼像, or 孽鬼 xx inside a deck name (孽鬼卡组, 孽鬼赏金); a faction
+  abbreviation alone is its full name (NR → 北方领域), inside a deck name the
+  name's last character (围攻北, 跳松). A gloss in brackets after a Chinese
+  name (黄金孽鬼像（GN）卡组) is no leftover
 - **CN→EN**: native-player register — casual, not academic, English parens (),
   and no Chinese left in the output (romanize Chinese IDs)
 - No dashes: never use 「——」 (or — in English output) to introduce or pad text;

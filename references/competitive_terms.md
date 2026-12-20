@@ -235,7 +235,7 @@
 | Constructs Tactical Decision | 帝国构造体（战术决策领袖） | lerio2 article |
 | Devotion Knights | 赤诚骑士北 | lerio2 article |
 | Viraxas Zeal | 大金北 | lerio2 article |
-| GN deck | 黄金孽鬼像卡组/孽鬼卡组 | Golden Nekker 卡组; 孽鬼卡组 in running text |
+| GN deck | 黄金孽鬼像卡组 | Golden Nekker 卡组 |
 | GN Movement | 孽鬼跳松 | lerio2 article |
 | Eist Warriors | 埃斯特征战 | lerio2 article |
 | Selfwound Armor Nekker | 孽鬼自残 | lerio2 article |
@@ -366,4 +366,4 @@ abbreviation inside a deck name: 孽鬼 on its own is the card Nekker.
 
 | Card Abbreviation | In Deck Names | Note |
 |---|---|---|
-| GN | 孽鬼 | GN Bounty decks → 孽鬼赏金卡组, GN Armor → 孽鬼护甲; the card itself is 黄金孽鬼像 |
+| GN | 孽鬼 | A GN deck name starts 孽鬼 (孽鬼赏金, 孽鬼护甲, and GN deck itself as 孽鬼卡组); the card is 黄金孽鬼像; a bare 孽鬼 is the card Nekker |

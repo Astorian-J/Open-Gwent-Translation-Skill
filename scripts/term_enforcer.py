@@ -87,6 +87,70 @@ def gloss_free_text(text: str) -> str:
     return _GLOSS_AFTER_CJK.sub("", text.lower().translate(_QUOTE_NORM))
 
 
+def _starts_own_word(text: str, prefix: str, suppress: set[str]) -> int:
+    """How often `prefix` starts a longer Chinese word of its own.
+
+    Used for the deck short form of a card abbreviation (GN → 孽鬼): 孽鬼卡组 and
+    孽鬼赏金 count. A bare 孽鬼 does not — that is the card Nekker — nor one
+    inside any other known name (孽鬼战士).
+    """
+    folded = cjk_name_text(text)
+    spans: list[tuple[int, int]] = []
+    for name in suppress:
+        n = cjk_name_text(name)
+        if len(n) > len(prefix) and prefix in n:
+            spans += [(m.start(), m.end()) for m in re.finditer(re.escape(n), folded)]
+    count = 0
+    for m in re.finditer(re.escape(prefix), folded):
+        s, e = m.start(), m.end()
+        if not re.match(r"[\u4e00-\u9fff]", folded[e:e + 1]):
+            continue  # bare 孽鬼: the card Nekker
+        if any(p <= s and e <= q for p, q in spans):
+            continue  # inside another known name (孽鬼战士)
+        count += 1
+    return count
+
+
+def _abbreviation_leftovers(translation: str, lock: dict) -> list[dict]:
+    """Violations for the abbreviations a Chinese output may never keep.
+
+    A card's (GN, OTB) and a faction's (NR, SK): the user ruled that GN is
+    always written out and that a faction abbreviation standing alone is the
+    faction's full name. Reported once per abbreviation, wherever it sits —
+    glued to Chinese (GN卡组) or inside a locked deck name (GN decks, NR
+    Devotion Knights) included — and not because the official name is missing
+    elsewhere: a gloss in brackets after a Chinese name is no leftover
+    (黄金孽鬼像（GN）卡组).
+    """
+    known: dict[str, str] = {}
+    try:
+        for entry in get_term_authority()._entries.values():
+            for abbrev in locked_abbreviations(entry):
+                known.setdefault(abbrev, entry.get("cn", ""))
+    except Exception:  # noqa: BLE001 - _build_cjk_suppress reports the failed load as a warning that blocks
+        return []
+    used: set[str] = set()
+    for info in lock.get("terms", {}).values():
+        used.update(locked_abbreviations(info))
+        used.update(token for token in re.findall(r"[A-Z0-9]{2,5}", info.get("canonical_en", ""))
+                    if token in known)
+    text = gloss_free_text(translation)
+    violations = []
+    for abbrev in sorted(used):
+        count = len(re.findall(rf"(?<![A-Za-z0-9]){re.escape(abbrev.lower())}(?![A-Za-z0-9])", text))
+        if count:
+            violations.append({
+                "term": abbrev,
+                "canonical_en": abbrev,
+                "expected_cn": known[abbrev],
+                "found_in_translation": f"{abbrev} ×{count}",
+                "issue_type": "term_left_untranslated",
+                "context": get_context_snippet(translation, abbrev),
+                "severity": "error",
+            })
+    return violations
+
+
 def _inflected_pattern(target: str) -> str:
     """``\b``-anchored pattern for a lowercase English target that also accepts
     the regular inflections of its last word.
@@ -280,8 +344,7 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     degraded: list[str] = []
     try:
         ta = get_term_authority()
-        # A name written with alternatives (黄金孽鬼像卡组/孽鬼卡组) absorbs under each.
-        suppress.update(part.strip().lower() for cn in ta.cn_entries for part in cn.split("/"))
+        suppress.update(cn.lower() for cn in ta.cn_entries)
     except Exception as e:
         # A failed TermAuthority load leaves the suppress set incomplete, so a
         # short official CN may be falsely counted inside a longer known name
@@ -339,6 +402,8 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
     locked_cn_phrases = extract_cn_variants(lock)
     # Known CJK names used to absorb false-positive substring matches.
     suppress, degraded_warnings = _build_cjk_suppress(lock)
+    if not is_cnen:
+        violations.extend(_abbreviation_leftovers(translation, lock))
 
     for term, info in lock.get("terms", {}).items():
         status = info.get("status", "pending")
@@ -441,32 +506,6 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         checked += 1
         canonical_en = info.get("canonical_en", term)
         cn_variants = [v.strip() for v in cn_term.split("/") if v.strip()]
-        # GN inside a deck name is 孽鬼 xx (孽鬼赏金), see _abbreviation_in_deck_context.
-        if info.get("deck_short"):
-            cn_variants.append(info["deck_short"])
-
-        # A card's or a faction's abbreviation is never left as is (user's
-        # ruling, 2026-12-20): GN is written out, and a faction abbreviation
-        # standing alone is the faction's full name. The official name used
-        # elsewhere in the translation does not cover a GN or NR left in it.
-        # A gloss in brackets after a Chinese name is no leftover:
-        # 黄金孽鬼像（GN）卡组 carries the name. A bracketed GN that follows
-        # nothing Chinese is text left untranslated, like a bare one.
-        abbrevs = locked_abbreviations(info)
-        if abbrevs:
-            left = [f"{a} ×{n}" for a in abbrevs
-                    for n in (count_occurrences(gloss_free_text(translation), [a]),) if n]
-            if left:
-                violations.append({
-                    "term": term,
-                    "canonical_en": canonical_en,
-                    "expected_cn": cn_term,
-                    "found_in_translation": ", ".join(left),
-                    "issue_type": "term_left_untranslated",
-                    "context": get_context_snippet(translation, abbrevs[0]),
-                    "severity": "error",
-                })
-                continue
 
         # Targets that should NOT appear in the target-language text.
         en_targets = [canonical_en, term]
@@ -477,6 +516,13 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
 
         en_in_translation = count_occurrences(translation, en_targets)
         cn_in_translation = count_occurrences(translation, cn_variants, cjk_suppress=suppress)
+        if not cn_in_translation and info.get("deck_short"):
+            # GN is also written 孽鬼 xx (see _abbreviation_leftovers): for the
+            # card, the short form has to start a longer word of its own.
+            if info.get("type") == "deck_name":
+                cn_in_translation = count_occurrences(translation, [info["deck_short"]], cjk_suppress=suppress)
+            else:
+                cn_in_translation = _starts_own_word(translation, info["deck_short"], suppress)
 
         if cn_in_translation > 0:
             passed += 1

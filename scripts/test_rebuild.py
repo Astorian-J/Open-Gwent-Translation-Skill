@@ -2615,8 +2615,37 @@ def _t_deck_expressions_cover_their_terms() -> tuple[str, str]:
                          ("Patricidal Fury is strong this patch.", "patricidal fury")):
         if term not in locked(source):
             return ("FAIL", f"{term!r} is no longer locked where it is mentioned on its own: {source!r}")
-    return ("PASS", "a deck said in passing (<term> with <term>) covers the terms inside it; "
-                    "a keyword in prose or a compound is still locked")
+    # The card after "with" stays locked, ambiguous bases included: it lies
+    # inside the expression but is still a term of its own.
+    for source, term in (("Nobody even played Knights, but Zeal with Viraxas.", "viraxas"),
+                         ("It fits aggressive engines, or even in greedy Patricidal Fury with Regis.", "regis")):
+        if term not in locked(source):
+            return ("FAIL", f"the card after \"with\" is no longer locked: {source!r}")
+    # The expression ends with that one card. A capitalized word on the next
+    # line is the next sentence, not part of the name; so is a second card on
+    # the same line.
+    for source, term in (("Patricidal Fury with Regis\nDevotion Knights is strong.", "devotion knights"),
+                         ("Zeal with Viraxas   \n\nRegis is strong.", "regis"),
+                         ("Zeal with Viraxas Devotion Knights is strong.", "zeal")):
+        if term not in locked(source):
+            return ("FAIL", f"the deck expression ran past its last card and swallowed {term!r}: {source!r}")
+    if "patricidal fury" in locked("Patricidal Fury with Regis\nDevotion Knights is strong."):
+        return ("FAIL", "a hard-wrapped deck expression is no longer covered")
+    # Prose is not a deck: a keyword after "with" describes a mechanic, and a
+    # verb in front of a card base does not make a name.
+    for source, term in (("Pair Order with Zeal.", "zeal"), ("Synergy with Zeal.", "zeal"),
+                         ("You want Devotion with Zeal.", "zeal"), ("Units with Zeal are strong.", "zeal"),
+                         ("I beat John with Geralt.", "geralt"), ("Zeal with Viraxas's help.", "zeal")):
+        if term not in locked(source):
+            return ("FAIL", f"prose is covered as a deck and {term!r} lost its lock: {source!r}")
+    if not [v for v in _gate("Pair Order with Zeal.", "指令配表。", "encn") if v.lower().startswith("zeal")]:
+        return ("FAIL", "a keyword left out of the translation is not reported because prose was read as a deck")
+    # A nickname of the table in front of "with" is a nickname plus a phrase.
+    for source in ("NR Devotion Knights with Zeal is strong.", "Devotion Knights with Armor spam is strong."):
+        if not any(name.endswith("devotion knights") for name in locked(source)):
+            return ("FAIL", f"a deck nickname before \"with\" lost its lock: {source!r}")
+    return ("PASS", "a deck said in passing (<term> with <card>) covers the term in front of \"with\"; "
+                    "the card after it stays locked; prose and nicknames are not covered")
 
 
 def _t_misspelt_card_name_locks_whole() -> tuple[str, str]:
@@ -2673,7 +2702,24 @@ def _t_plural_card_names_lock_whole() -> tuple[str, str]:
         violations = _gate(source, f"我昨天碰了两次{ta.resolve(en)['cn']}。", "encn")
         if violations:
             return ("FAIL", f"the official Chinese of the plural {plural(en)!r} is blocked: {violations}")
-    return ("PASS", "a card named in the plural is locked as the card, not as a different one")
+    # A short card whose plural ends a longer card's name: the translation may
+    # carry either Chinese (two Volunteers: 志愿军 or 玛哈坎志愿军).
+    for short, plural, long_cn in (("Beggar", "Beggars", "乞丐王"), ("Sapper", "Sappers", "维里赫德旅工兵"),
+                                   ("Volunteer", "Volunteers", "玛哈坎志愿军")):
+        source = f"I faced two {plural} yesterday."
+        for translation in (f"我昨天碰了两次{ta.resolve(short)['cn']}。", f"我昨天碰了两次{long_cn}。"):
+            if _gate(source, translation, "encn"):
+                return ("FAIL", f"{source!r} -> {translation!r} is blocked: {_gate(source, translation, 'encn')}")
+    # An ordinary plural whose singular happens to be a card is not a card
+    # mention: nothing is locked where nothing was locked before.
+    for source, term in (("Rats are strong this patch.", "rat"), ("Cows are strong this patch.", "cow"),
+                         ("Harpies are strong this patch.", "harpy")):
+        if term in {r["canonical_en"].lower() for r in ta.get_all_for_text(source)}:
+            return ("FAIL", f"an ordinary plural is locked as the card {term!r}: {source!r}")
+        if _gate(source, "鼠群很强。" if term == "rat" else "这些很烦。", "encn"):
+            return ("FAIL", f"an ordinary plural is reported as a missing card: {source!r}")
+    return ("PASS", "a card named in the plural is locked as the card, not as a different one; either Chinese "
+                    "of a plural that ends a longer card's name passes; ordinary plurals lock nothing")
 
 
 def _t_no_unit_is_not_the_keyword() -> tuple[str, str]:
@@ -2726,6 +2772,26 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
     if not [v for v in _gate("Devotion Knights (NR) is strong.", "NR 赤诚骑士北很强。", "encn")
             if v.startswith("NR")]:
         return ("FAIL", "a faction abbreviation left in the Chinese is not reported")
+    # The possessive is allowed between the abbreviation and the deck name.
+    if _gate("NR's Devotion Knights is strong.", "赤诚骑士北很强。", "encn"):
+        return ("FAIL", f"NR's Devotion Knights is not read as a deck name: {_gate('NR\'s Devotion Knights is strong.', '赤诚骑士北很强。', 'encn')}")
+    # A blank line, or any other word, ends the deck name: the abbreviation
+    # that follows is on its own.
+    for source, translation in (("NG\n\nDevotion Knights is strong.", "帝国的赤诚骑士北很强。"),
+                                ("Devotion Knights and NR are strong.", "赤诚骑士北很强。")):
+        left = [v for v in _enforce(source, translation, "encn")["violations"]
+                if v["canonical_en"] in ("Nilfgaard", "Northern Realms")]
+        if not left:
+            return ("FAIL", f"an abbreviation that is not next to the deck name is read into it: {source!r}")
+    # Inside a locked deck name the abbreviation itself never stays either.
+    if not [v for v in _enforce("NR Devotion Knights is strong.", "NR 赤诚骑士北很强。", "encn")["violations"]
+            if "NR" in v.get("found_in_translation", "")]:
+        return ("FAIL", "an NR left in front of its own deck name is not reported")
+    # A card's abbreviation next to a deck name is the card, not the deck.
+    left = [v for v in _enforce("GN Eist Warriors is strong.", "埃斯特征战很强。", "encn")["violations"]
+            if v["canonical_en"] == "Golden Nekker"]
+    if not left:
+        return ("FAIL", "GN next to a deck name was widened to that deck name's Chinese")
     return ("PASS", "a faction abbreviation alone is the full name, inside a deck name the deck name's "
                     "Chinese, and it never stays in the Chinese")
 
@@ -2760,8 +2826,50 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
     # The card itself is never 孽鬼: that is Nekker.
     if "Golden Nekker" not in {v["canonical_en"] for v in _enforce("Golden Nekker is a strong card.", "孽鬼是张强卡。", "encn")["violations"]}:
         return ("FAIL", "the card Golden Nekker is satisfied by 孽鬼 (the card Nekker)")
-    return ("PASS", "a card's abbreviation never stays in the Chinese; a gloss in brackets is no leftover; "
-                    "BC may stay; 孽鬼 xx serves GN inside a deck name only")
+    # The source names no deck with GN: 孽鬼 is not accepted, bare or longer.
+    for translation in ("孽鬼是张强卡。", "孽鬼卡组很强。"):
+        if "Golden Nekker" not in {v["canonical_en"] for v in _enforce("Golden Nekker is a strong card.", translation, "encn")["violations"]}:
+            return ("FAIL", f"the card Golden Nekker is satisfied by {translation!r} although the source names no deck")
+    # A bare 孽鬼 is the card Nekker, deck context or not.
+    if "Golden Nekker" not in {v["canonical_en"] for v in _enforce("GN\nDevotion Knights is strong.", "孽鬼很强。赤诚骑士北很强。", "encn")["violations"]}:
+        return ("FAIL", "a bare 孽鬼 satisfied GN (a line break is not a deck being named)")
+    # Once the source names a deck with GN, 孽鬼 xx serves the whole article —
+    # a documented limit: which GN was the deck cannot be told apart.
+    if _enforce("GN decks are strong. GN is the best card.", "孽鬼卡组很强。孽鬼是最强的卡。", "encn")["violations"]:
+        return ("FAIL", "孽鬼 xx does not serve an article that names a deck with GN")
+    # Glued to Chinese, or inside a locked deck name: still a leftover.
+    for source, translation, abbrev in (
+            ("Golden Nekker is strong.", "黄金孽鬼像很强。GN卡组也很强。", "GN"),
+            ("Golden Nekker is strong.", "黄金孽鬼像很强，两张GN。", "GN"),
+            ("NR is strong this patch.", "北方领域很强，NR卡组也多。", "NR"),
+            ("NR is strong this patch.", "北方领域很强，NR很强。", "NR"),
+            ("GN decks are strong.", "黄金孽鬼像卡组很强，GN decks也不弱。", "GN"),
+            ("GN Movement is strong.", "孽鬼跳松很强，GN Movement也不弱。", "GN"),
+            ("NR Devotion Knights is strong.", "赤诚骑士北很强，NR牌也多。", "NR")):
+        left = [v for v in _enforce(source, translation, "encn")["violations"]
+                if abbrev in v.get("found_in_translation", "")]
+        if not left:
+            return ("FAIL", f"{abbrev} left in the Chinese is not reported: {translation!r}")
+    # A gloss in brackets after a Chinese name, on a lock that carries the
+    # abbreviation itself.
+    if _gate("I faced GN twice.", "我碰了两次黄金孽鬼像（GN）。", "encn"):
+        return ("FAIL", f"a gloss in brackets is read as a leftover: {_gate('I faced GN twice.', '我碰了两次黄金孽鬼像（GN）。', 'encn')}")
+    # The nickname's short form; CN->EN still knows the one Chinese of the row.
+    if _gate("GN decks are strong.", "孽鬼卡组很强。", "encn"):
+        return ("FAIL", f"the nickname GN deck is not satisfied by 孽鬼卡组: {_gate('GN decks are strong.', '孽鬼卡组很强。', 'encn')}")
+    ta = TermAuthority()
+    if "GN deck" not in {r["canonical_en"] for r in ta.get_all_for_text_cn("黄金孽鬼像卡组很强。")}:
+        return ("FAIL", "CN->EN no longer reads 黄金孽鬼像卡组 as the deck GN deck")
+    if _gate("黄金孽鬼像卡组很强。", "GN decks are strong.", "cnen"):
+        return ("FAIL", f"CN->EN: 黄金孽鬼像卡组 -> GN decks is blocked: {_gate('黄金孽鬼像卡组很强。', 'GN decks are strong.', 'cnen')}")
+    # flash has no gate: its rules must say the same as the pack's.
+    flash = (SCRIPT_DIR.parent / "flash" / "SKILL.md").read_text(encoding="utf-8")
+    # (The CN->EN rule also names "Golden Nekker、GN、R1": in an English reply they may stay.)
+    if "可以留英文的有 GN、R1" in flash or "孽鬼卡组" not in flash:
+        return ("FAIL", "flash/SKILL.md still lets GN stay in a Chinese reply or lacks 孽鬼卡组")
+    return ("PASS", "a card's or faction's abbreviation never stays in the Chinese, glued or inside a deck "
+                    "name; a gloss in brackets is no leftover; 孽鬼 xx serves GN where the source names a "
+                    "deck; BC may stay")
 
 
 _TESTS = [

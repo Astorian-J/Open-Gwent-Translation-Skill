@@ -82,8 +82,11 @@ agent_created: true
 - **EN → CN**：B 站玩家口语。短句、主动语态、阿拉伯数字（5点 / 12人口 / R3）、中文括号「（）」
 - **CN → EN**：native player 口气。casual 不书面，英文括号 ( )
 - **回复的语言**
-  - EN → CN：行文都是中文。可以留英文的有 GN、R1 这类缩写，gg wp 这类短俚语，玩家 ID、
+  - EN → CN：行文都是中文。可以留英文的有 R1、BC 这类缩写，gg wp 这类短俚语，玩家 ID、
     赛事名、版本号、比分，以及查不到的专名按降级写法括注的英文原名
+  - EN → CN 的缩写要写出来：GN 不留在译文里，写成「黄金孽鬼像」，在卡组名里写成「孽鬼 xx」
+    （孽鬼卡组、孽鬼赏金）；阵营缩写 NR、SK 单独出现写全称（北方领域、史凯利格），在卡组名里
+    就是卡组名末尾那个字（围攻北、跳松）。名字后面的括号注释（黄金孽鬼像（GN）卡组）不算留
   - CN → EN (translate into English): **write the whole reply in English** — abbreviations (GN, R1)
     and short slang (gg wp) may stay; romanize Chinese player IDs with pinyin (use the Latin ID when
     the message itself gives one); keep code and links as they are. The English translation IS the
@@ -158,7 +161,7 @@ agent_created: true
 | Armor abuse (SK) | 互口岛 |
 | Enemy Boost (NG) | 帝国毒奶 |
 | Golden Nekker / GN | 黄金孽鬼像（中立特殊卡，GN=Golden Nekker，别和 NG=Nilfgaard 搞混！） |
-| GN deck | 黄金孽鬼像卡组 |
+| GN deck | 黄金孽鬼像卡组 / 孽鬼卡组 |
 | GN Movement / Golden Nekker Movement | 孽鬼跳松 |
 | Selfwound Armor Nekker | 孽鬼自残 |
 | GN Armor Selfwound | 孽鬼护甲自残 |

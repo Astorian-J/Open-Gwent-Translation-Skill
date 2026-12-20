@@ -378,46 +378,65 @@ def _at_word_edges(folded: str, m: "re.Match[str]") -> bool:
     return before and after
 
 
-# A deck described in the article's own words: "<term> with <term>" ("greedy
+# A deck described in the article's own words: "<term> with <card>" ("greedy
 # Patricidal Fury with Regis", "but Zeal with Viraxas"). The table's
-# descriptive names nearly all read this way; one made up on the spot is
-# covered like them (see is_descriptive_deck_name). The run in front of "with"
-# and the one after it are capitalized words; the expression counts only where
-# a locked term ends the first run and a locked term starts the second.
+# descriptive names nearly all read this way, and an article makes them up on
+# the spot. The term in front of "with" is then part of the deck's name and is
+# not locked on its own; the card after it is locked as anywhere else.
+# Prose is not a deck: the run before "with" has to end with a locked card,
+# keyword or term — an ambiguous card base does not do ("I beat John with
+# Geralt") — and the run after it has to be exactly one locked card, a base
+# included ("Pair Order with Zeal", "Zeal with Viraxas's help", "Units with
+# Zeal" and "…with Regis\nDevotion Knights is strong" are not covered). A
+# deck nickname in front of "with" is a nickname followed by a phrase, not a
+# new name: it stays locked, wherever it sits.
 _DECK_EXPRESSION_RE = re.compile(
-    r"(?<![A-Za-z0-9_])((?:[A-Z][\w'’:\-]*\s+)+)with\s+((?:[A-Z][\w'’:\-]*\s*)+)")
+    r"(?<![A-Za-z0-9_])((?:[A-Z][\w'\u2019:\-]*[ \t]+)+)with[ \t]+((?:[A-Z][\w'\u2019:\-]*[ \t]*)+)")
+
+# What may sit between a deck name and the faction abbreviation that belongs
+# to it: spaces, and an opening bracket when the abbreviation follows the
+# name ("Devotion Knights (NR)"), the possessive and a closing bracket when it
+# comes first ("NR's Devotion Knights"). Never a line break: the abbreviation
+# of one paragraph is not part of a deck named in the next.
+_AFTER_DECK_GAP = re.compile(r"[ \t]*(?:[(\[/][ \t]*)?")
+_BEFORE_DECK_GAP = re.compile(r"[ \t]*(?:['\u2019]s)?[ \t]*[\)/\]]*[ \t]*")
 
 
-def _cover_deck_expressions(results: list[dict], text: str, covers: list[str]) -> None:
-    """Add every "<term> with <term>" deck expression of `text` to `covers`.
+def _cover_deck_expressions(results: list[dict], text: str, covers: list[str]) -> set[str]:
+    """Cover every "<term> with <card>" deck expression of `text`.
 
-    "Units with Zeal" is prose, not a deck: "Units" is no locked term, so
-    nothing is covered and zeal stays locked. "Zeal with Viraxas" is a deck
-    said in passing, and its Zeal is part of the deck's name.
+    The expression joins `covers`, so the term in front of "with" is no longer
+    locked on its own where that is its only occurrence. Returns the canonical
+    names of the cards after "with": they lie inside the expression but stay
+    locked as anywhere else. An ambiguous base after "with" is kept too: the
+    entry is the base, and it is never dropped as subsumed.
     """
-    terms = [(r["term"], r.get("canonical_en", "")) for r in results]
-    heads = sorted({t.lower() for pair in terms for t in pair if t}, key=len, reverse=True)
-    tails = {t.lower().split()[0] for pair in terms for t in pair if t}
+    by_surface: dict[str, dict] = {}
+    for r in results:
+        for spelling in (r["term"], r.get("canonical_en", "")):
+            if spelling:
+                by_surface.setdefault(spelling.lower(), r)
+    heads = sorted((s for s, r in by_surface.items()
+                    if r.get("type") in ("card", "keyword", "terminology", "competitive")),
+                   key=len, reverse=True)
+    keep: set[str] = set()
     for m in _DECK_EXPRESSION_RE.finditer(text):
-        if re.match(r"[A-Za-z0-9_]+", m.group(2).lower()).group(0) not in tails:
-            continue
-        run = m.group(1).strip().lower()
-        head = next((h for h in heads if run.endswith(h)), None)
-        if head is None:
+        before, after = m.group(1).strip().lower(), m.group(2).strip().lower()
+        tail = by_surface.get(after)
+        head = next((h for h in heads if before.endswith(h)), None)
+        if head is None or tail is None or tail.get("type") not in ("card", "ambiguous"):
             continue
         start = m.start(1) + len(m.group(1).rstrip()) - len(head)
         covers.append(text[start:m.end()].rstrip())
+        keep.add(tail["canonical_en"].lower())
+    return keep
 
 
 def _deck_name_around(m: "re.Match[str]", text: str,
                       deck_spans: list[tuple[int, int, str, str]]) -> list[tuple[str, str]]:
-    """The deck names an abbreviation occurrence sits in or right next to.
+    """The deck names a faction abbreviation occurrence sits in or right next to.
 
-    Right next to: a deck name ends just before it with nothing between but
-    space and an opening bracket or slash ("Devotion Knights (NR)", "Armor
-    spam (SK)"), or starts just after it with nothing between but space, a
-    slash or a closing bracket ("NR Devotion Knights"). Returns
-    (canonical_en, cn) pairs.
+    Returns (canonical_en, cn) pairs.
     """
     before = text[:m.start()]
     after = text[m.end():]
@@ -425,57 +444,74 @@ def _deck_name_around(m: "re.Match[str]", text: str,
     for start, end, canonical_en, cn in deck_spans:
         if start <= m.start() and m.end() <= end:
             hits.append((canonical_en, cn))
-        elif end <= m.start() and re.fullmatch(r"[\s(\[/]*", before[end:]):
+        elif end <= m.start() and _AFTER_DECK_GAP.fullmatch(before[end:]):
             hits.append((canonical_en, cn))
-        elif m.end() <= start and re.fullmatch(r"[\s)/\]]*", after[:start - m.end()]):
+        elif m.end() <= start and _BEFORE_DECK_GAP.fullmatch(after[:start - m.end()]):
             hits.append((canonical_en, cn))
     return hits
 
 
-def _abbreviation_in_deck_context(abbrev: str, text: str) -> bool:
-    """True where `abbrev` is followed by a capitalized word or by deck / decks
-    ("GN Bounty decks", "GN Armor Dwarves", "GN decks"): a deck is being named."""
-    return re.search(
-        rf"(?<![A-Za-z0-9]){re.escape(abbrev)}(?![A-Za-z0-9])(?=\s+(?:[A-Z]\w*|decks?\b))", text) is not None
+def _deck_name_spans(text: str, surfaces: dict[str, set[str]], entries: dict[str, dict],
+                     archetypes_of: frozenset[str] = frozenset()) -> list[tuple[int, int, str, str]]:
+    """Where `text` holds the table's deck names: (start, end, canonical_en, cn).
 
-
-def _attach_abbreviations_to_decks(
-    results: list[dict], text: str, surfaces: dict[str, set[str]], entries: dict[str, dict],
-) -> None:
-    """An abbreviation that only ever occurs in a deck name is satisfied by
-    that deck name's Chinese (user's ruling, 2026-12-20: a faction abbreviation
-    stands alone as the full name 北方领域, and inside a deck name as its last
-    character 围攻北, 跳松, 呓语帝). Such a lock accepts the full name or any of
-    the deck names it sits in; one that also occurs on its own is left as it
-    was.
+    With `archetypes_of`, also the archetype terms of those factions
+    ("Armor spam (SK)"): the row says so in the abbreviations column
+    ("SK archetype").
     """
-    deck_spans: list[tuple[int, int, str, str]] = []
-    for canonical_en, found in sorted(surfaces.items()):
-        entry = entries.get(canonical_en.lower())
-        if not entry or entry.get("type") != "deck_name":
-            continue
-        for surface in sorted(found):
-            for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(surface) + r"(?![A-Za-z0-9])", text):
-                deck_spans.append((m.start(), m.end(), canonical_en, entry.get("cn", "")))
-    # An archetype of one faction is a deck name too ("Armor abuse (SK)"):
-    # its row says so in the abbreviations column ("SK archetype").
-    abbrevs_seen = {(a or "").strip() for r in results for a in r.get("abbrevs", [])}
+    spans: list[tuple[int, int, str, str]] = []
     for key, entry in sorted(entries.items()):
-        faction = next((a.split()[0] for a in entry.get("abbrevs", [])
-                        if re.fullmatch(r"[A-Z]{2} archetype", (a or "").strip())), None)
-        if faction not in abbrevs_seen:
+        flags = 0
+        if entry.get("type") == "deck_name":
+            spellings = sorted(surfaces.get(entry["canonical_en"], ()))
+        elif entry.get("type") == "competitive" and any(
+                a.strip() in {f"{faction} archetype" for faction in archetypes_of}
+                for a in entry.get("abbrevs", [])):
+            spellings = [entry["canonical_en"], *entry.get("aliases", [])]
+            flags = re.IGNORECASE
+        else:
             continue
-        for spelling in (entry["canonical_en"], *entry.get("aliases", [])):
-            for m in re.finditer(r"(?<![A-Za-z])" + re.escape(spelling) + r"(?![A-Za-z])", text, re.IGNORECASE):
-                deck_spans.append((m.start(), m.end(), entry["canonical_en"], entry.get("cn", "")))
-    if not deck_spans:
+        for spelling in spellings:
+            for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(spelling) + r"(?![A-Za-z0-9])", text, flags):
+                spans.append((m.start(), m.end(), entry["canonical_en"], entry.get("cn", "")))
+    return spans
+
+
+def _abbreviation_names_a_deck(abbrev: str, text: str,
+                               deck_spans: list[tuple[int, int, str, str]]) -> bool:
+    """True where `abbrev` occurs inside a deck name of the table or right
+    before what names a deck — a capitalized word, deck / decks, or "with"
+    ("GN Bounty decks", "GN with Musicians") — on the same line. A line break
+    after it is running text hard-wrapped ("free from GN\nMobilization…"), not
+    a deck being named.
+    """
+    for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(abbrev) + r"(?![A-Za-z0-9])", text):
+        if any(start <= m.start() and m.end() <= end for start, end, _canonical, _cn in deck_spans):
+            return True
+        if re.match(r"[ \t]+(?:[A-Z]\w*|decks?\b|with\b)", text[m.end():]):
+            return True
+    return False
+
+
+def _attach_faction_abbreviations(
+    results: list[dict], text: str, deck_spans: list[tuple[int, int, str, str]],
+) -> None:
+    """A faction abbreviation that only occurs inside a deck name is satisfied
+    by that deck name's Chinese (user's ruling, 2026-12-20: standing alone it
+    is the faction's full name 北方领域, inside a deck name it is the name's
+    last character 围攻北, 跳松, 呓语帝). Such a lock accepts the full name or
+    any of the deck names it sits in; one that also occurs on its own is left
+    as it was. A card's abbreviation is never widened: GN next to a deck name
+    is still the card Golden Nekker.
+    """
+    factions = [r for r in results
+                if r.get("type") in ("terminology", "faction")
+                and locked_abbreviations(r)]
+    if not factions or not deck_spans:
         return
-    for r in results:
-        abbrevs = [a.strip() for a in r.get("abbrevs", []) if re.fullmatch(r"[A-Z0-9]{2,4}", (a or "").strip())]
-        if not abbrevs or not r.get("cn"):
-            continue
+    for r in factions:
         attached: list[str] = []
-        for abbrev in abbrevs:
+        for abbrev in locked_abbreviations(r):
             for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(abbrev) + r"(?![A-Za-z0-9])", text):
                 names = _deck_name_around(m, text, deck_spans)
                 if not names:
@@ -485,8 +521,7 @@ def _attach_abbreviations_to_decks(
             if not attached:
                 break
         if attached:
-            accepted = list(dict.fromkeys([r["cn"], *attached]))
-            r["cn"] = "/".join(accepted)
+            r["cn"] = "/".join(dict.fromkeys([r["cn"], *attached]))
 
 
 def locked_abbreviations(info: dict) -> list[str]:
@@ -494,8 +529,9 @@ def locked_abbreviations(info: dict) -> list[str]:
 
     A card's (GN, OTB) and a faction's (NR, SK): the user ruled that GN is
     always written out and that a faction abbreviation standing alone is the
-    faction's full name. The community's (BC, OP) may stay, as the pack's
-    style rule says.
+    faction's full name. The community's (BC, OP) is not among them: one left
+    in the Chinese is judged like any other term, by whether the official
+    Chinese appears.
     """
     abbrevs = [a.strip() for a in info.get("abbrevs", []) if a.strip()]
     if info.get("type") == "card":
@@ -505,9 +541,18 @@ def locked_abbreviations(info: dict) -> list[str]:
     return []
 
 
+def _regular_plural(word: str) -> str:
+    """The regular English plural of `word` (Beggar → Beggars, Harmony → Harmonies)."""
+    if re.search(r"(?:s|x|z|ch|sh)$", word):
+        return word + "es"
+    if re.search(r"[^aeiou]y$", word):
+        return word[:-1] + "ies"
+    return word + "s"
+
+
 def _drop_subsumed(
     results: list[dict], text: str, cover_only: list[str] = (),
-    surfaces: dict[str, set[str]] | None = None,
+    surfaces: dict[str, set[str]] | None = None, keep: frozenset[str] = frozenset(),
 ) -> list[dict]:
     """Drop locked terms whose EVERY source occurrence sits strictly inside a
     LONGER name (e.g. "Avallac'h" within "Avallac'h: Sage", "Illusionist"
@@ -524,7 +569,9 @@ def _drop_subsumed(
     The covering names are the names locked in `results` and those in
     `cover_only`: known names of the text that are deliberately not locked
     (see get_all_for_text). Their words are still part of one name, not free
-    mentions of a card.
+    mentions of a card. The canonical names in `keep` are never dropped: the
+    card after "with" in a deck expression lies inside the expression and is
+    still a term of its own (see _cover_deck_expressions).
 
     `surfaces` maps a covering name to the spellings the text holds it with
     (see lookup_names): a name is looked for as the table spells it and as the
@@ -570,6 +617,9 @@ def _drop_subsumed(
 
     kept: list[dict] = []
     for r in results:
+        if str(r.get("canonical_en", "")).lower() in keep:
+            kept.append(r)
+            continue
         # Ambiguous bases (cn empty) participate too: a base occurring ONLY
         # inside a longer locked name ("Avallac'h" within "Avallac'h: Sage")
         # would otherwise widen the gate to accept ANY version of the base
@@ -1185,6 +1235,7 @@ class TermAuthority:
         # How a card's abbreviation is written at the start of a deck name
         # (competitive_terms.md, "Abbreviations Inside Deck Names").
         self._deck_abbrevs: dict[str, str] = {}
+        self._plural_homonyms: dict[str, str] | None = None
 
         self._loaded = False
         self._load_all()
@@ -1822,6 +1873,25 @@ class TermAuthority:
             return None
         return self._effects.get(en_name.strip().lower())
 
+    def plural_homonym(self, word: str) -> str:
+        """The Chinese of the one card whose name ends with the plural of the
+        one-word card `word`; "" when there is none, or more than one.
+
+        "two Volunteers" are two copies of Volunteer or of Mahakam Volunteers,
+        and the translation may carry either Chinese (see get_all_for_text).
+        """
+        index = self._plural_homonyms
+        if index is None:
+            tails: dict[str, list[str]] = {}
+            for entry in self._entries.values():
+                words = entry.get("canonical_en", "").split()
+                if entry.get("type") == "card" and len(words) > 1:
+                    tails.setdefault(words[-1].lower(), []).append(entry.get("cn", ""))
+            # One Chinese per last word; none where cards disagree.
+            index = {k: v[0] if len(v) == 1 else "" for k, v in tails.items()}
+            self._plural_homonyms = index
+        return index.get(_regular_plural(word.lower()), "")
+
     def lookup_names(self, text: str) -> Iterator[tuple[str, str]]:
         """Yield ``(canonical_en, surface)`` for every card and deck name of the table in `text`.
 
@@ -1931,14 +2001,15 @@ class TermAuthority:
             if norm in norm_to_display:
                 _emit(norm, span)
                 continue
-            # (a') a single-word card named in the plural ("two Beggars") is
-            #     the card: read its regular plural as the name before any
-            #     fuzzy step, which used to reach a different card (乞丐王).
+            # A single-word card named in the plural ("two Beggars") is the
+            # card. Its plural is read as the name only where the steps below
+            # would otherwise lock a DIFFERENT card for it (乞丐王 for Beggars):
+            # read on its own, it also turned ordinary plurals whose singular
+            # happens to be a card into locks (Rats, Cows, Harpies).
             singular = next((s for s in _singular_forms(norm) if s in norm_to_display), None)
-            if (singular and singular not in self._game_terms
-                    and singular not in AGGRESSIVE_SKIP_GAME_WORDS):
-                _emit(singular, span)
-                continue
+            if (singular and (singular in self._game_terms
+                              or singular in AGGRESSIVE_SKIP_GAME_WORDS)):
+                singular = None
             # (b) reverse containment (Dagur -> Dagur Two Blades, Froth -> Golden
             #     Froth) — ONLY when unambiguous: the token must be a whole word
             #     of EXACTLY ONE longer canonical name, and not a faction, a
@@ -1960,7 +2031,7 @@ class TermAuthority:
                 longer = [c for c in word_to_norms.get(norm, ())
                           if len(c) > len(norm)]
                 if len(longer) == 1:
-                    _emit(longer[0], span)
+                    _emit(singular or longer[0], span)
                     continue
             # (c) edit distance for single words (Geraltt -> Geralt) — the risky
             #     step, so guard against common words (blacklist + comparative) and
@@ -1972,7 +2043,7 @@ class TermAuthority:
                             else CARD_FUZZY_MAX_EDIT)
                 best = _best_fuzzy(norm, by_len, max_edit)
                 if best:
-                    _emit(best, span)
+                    _emit(singular if singular and best != singular else best, span)
 
         # 2. Unresolved candidates (phrases) -> accent-exact or edit distance.
         for cand in unresolved or ():
@@ -2127,14 +2198,33 @@ class TermAuthority:
             seen.add(seen_key)
             results.append({"term": variant, **resolved})
 
-        _cover_deck_expressions(results, text, covers)
-        _attach_abbreviations_to_decks(results, text, surfaces, self._entries)
+        # A one-word card locked through its plural may be named by the longer
+        # card whose name ends with that plural (Volunteer / Mahakam Volunteers).
         for r in results:
-            for abbrev in r.get("abbrevs", []):
-                short = self._deck_abbrevs.get((abbrev or "").strip())
-                if short and _abbreviation_in_deck_context(abbrev.strip(), text):
-                    r["deck_short"] = short
-        return _drop_subsumed(results, text, covers, surfaces)
+            if (r.get("type") == "card" and " " not in r["canonical_en"]
+                    and r["term"].lower() != r["canonical_en"].lower()):
+                longer = self.plural_homonym(r["canonical_en"])
+                if longer and longer not in r["cn"].split("/"):
+                    r["cn"] = r["cn"] + "/" + longer
+        keep = _cover_deck_expressions(results, text, covers)
+        factions = frozenset(a for r in results if r.get("type") in ("terminology", "faction")
+                             for a in locked_abbreviations(r))
+        deck_spans = _deck_name_spans(text, surfaces, self._entries, factions)
+        _attach_faction_abbreviations(results, text, deck_spans)
+        # GN is written out: the card 黄金孽鬼像, or 孽鬼 xx where the source
+        # names a deck with it (孽鬼赏金; the nickname GN deck as 孽鬼卡组).
+        for r in results:
+            for abbrev, short in self._deck_abbrevs.items():
+                if r.get("type") == "card" and abbrev in r.get("abbrevs", []):
+                    if _abbreviation_names_a_deck(abbrev, text, deck_spans):
+                        r["deck_short"] = short
+                elif r.get("type") == "deck_name" and r["canonical_en"].split()[:1] == [abbrev]:
+                    owner = next((e for e in self._entries.values()
+                                  if e.get("type") == "card" and abbrev in e.get("abbrevs", [])), None)
+                    card_cn = (owner or {}).get("cn", "")
+                    if card_cn and r["cn"].startswith(card_cn):
+                        r["deck_short"] = short + r["cn"][len(card_cn):]
+        return _drop_subsumed(results, text, covers, surfaces, frozenset(keep))
 
     # --- CN->EN source extraction (dictionary lookup) -------------------------
 
