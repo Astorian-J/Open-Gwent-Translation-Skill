@@ -2652,6 +2652,14 @@ def _t_deck_expressions_cover_their_terms() -> tuple[str, str]:
     for source in ("NR Devotion Knights with Zeal is strong.", "Devotion Knights with Armor spam is strong."):
         if not any(name.endswith("devotion knights") for name in locked(source)):
             return ("FAIL", f"a deck nickname before \"with\" lost its lock: {source!r}")
+    # Text pasted from a web page has a no-break space between words: the
+    # expression is still covered, also when the space sits inside a
+    # multi-word name before "with" (Patricidal Fury, Golden Nekker).
+    nb = "\u00a0"
+    for wrapped, term, card in ((f"It fits greedy Patricidal{nb}Fury with Regis.", "patricidal fury", "regis"),
+                                (f"But Zeal with Golden{nb}Nekker.", "zeal", "golden nekker")):
+        if term in locked(wrapped) or card not in locked(wrapped):
+            return ("FAIL", f"a deck said in passing is not covered when a no-break space sits inside a name: {wrapped!r}")
     return ("PASS", "a deck said in passing (<term> with <card>) covers the term in front of \"with\"; "
                     "the card after it stays locked; prose and nicknames are not covered")
 
@@ -2868,6 +2876,31 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
     if _enforce("GN Bounty is strong. GN is the best card.", "孽鬼赏金很强。雷蒂娅孽鬼或丹德里恩都行。", "encn")["violations"]:
         return ("FAIL", f"a 孽鬼 that is one deck in a list is read as the card written short: "
                         f"{_gate('GN Bounty is strong. GN is the best card.', '孽鬼赏金很强。雷蒂娅孽鬼或丹德里恩都行。', 'encn')}")
+    # A conjunction lists two decks: 孽鬼 itself names neither, so without
+    # another deck name in the article GN still needs 黄金孽鬼像. 和 is a
+    # conjunction too (雷蒂娅孽鬼和丹德里恩). 比/同/如 are function words: they
+    # show the card written short. 和谐 / 同化 are deck words, not 和 / 同.
+    for translation in ("雷蒂娅孽鬼或丹德里恩都行。", "雷蒂娅孽鬼和丹德里恩都行。", "孽鬼和丹德里恩都行。"):
+        if "Golden Nekker" not in {v["canonical_en"] for v in _enforce(deck_article, translation, "encn")["violations"]}:
+            return ("FAIL", f"a 孽鬼 in a list satisfies GN although it names no deck: {translation!r}")
+    for translation in ("孽鬼卡组很强。雷蒂娅孽鬼和丹德里恩都行。", "孽鬼卡组很强。雷蒂娅孽鬼或丹德里恩都行。"):
+        if _enforce(deck_article, translation, "encn")["violations"]:
+            return ("FAIL", f"a deck named 孽鬼卡组 with a 孽鬼 in a list is blocked: {translation!r}")
+    for translation in ("孽鬼卡组很强。孽鬼比丹德里恩强。", "孽鬼卡组很强。孽鬼同丹德里恩都行。",
+                        "孽鬼卡组很强。孽鬼如丹德里恩。"):
+        if "Golden Nekker" not in {v["canonical_en"] for v in _enforce(deck_article, translation, "encn")["violations"]}:
+            return ("FAIL", f"a function word after 孽鬼 does not show the card written short: {translation!r}")
+    for source, translation in (("GN Harmony decks are strong.", "孽鬼和谐卡组很强。"),
+                                ("GN Assimilate decks are strong.", "孽鬼同化卡组很强。")):
+        if _gate(source, translation, "encn"):
+            return ("FAIL", f"a deck word after 孽鬼 is read as a function word: {source!r} -> {translation!r}: "
+                            f"{_gate(source, translation, 'encn')}")
+    # "with" after GN / Golden Nekker also names a deck, on its own (something
+    # that is not a card, so no <term> with <card> expression covers it).
+    for source in ("GN with something strong.", "Golden Nekker with something strong."):
+        if _gate(source, "孽鬼卡组很强。", "encn"):
+            return ("FAIL", f"\"with\" after GN / Golden Nekker no longer names a deck: {source!r}: "
+                            f"{_gate(source, '孽鬼卡组很强。', 'encn')}")
     # The card itself is not written short, whichever form the deck's name
     # took: a 孽鬼 before a function word or a pronoun, or the card's own name
     # cut short, gives it away. Nor does another deck's name of the table
@@ -2906,6 +2939,20 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
     if [v for v in _gate(f"Nobody even played Knights, but Zeal{nb}with{nb}Viraxas.", "根本没人玩骑士，大家玩维拉克萨斯的灼心狂热。", "encn")
             if v.lower().startswith("zeal")]:
         return ("FAIL", "a deck said in passing is no longer covered when a no-break space separates its words")
+    # A multi-word card's full name split by no-break spaces triggers the
+    # deck context too (Golden Nekker decks); and a multi-word term before
+    # "with" is covered (greedy Patricidal Fury with Regis).
+    for source, translation in ((f"Golden{nb}Nekker{nb}decks are strong.", "孽鬼卡组很强。"),
+                                (f"Golden{nb}Nekker{nb}decks are strong.", "黄金孽鬼像卡组很强。")):
+        if _gate(source, translation, "encn"):
+            return ("FAIL", f"a deck named with a full name split by no-break spaces is blocked: {source!r}: "
+                            f"{_gate(source, translation, 'encn')}")
+    if "Golden Nekker" in {v["canonical_en"] for v in _enforce(
+            f"Golden{nb}Nekker{nb}with{nb}Musicians is strong.", "孽鬼配乐师很强。", "encn")["violations"]}:
+        return ("FAIL", "Golden Nekker with ... is not read as naming a deck when split by no-break spaces")
+    if _gate(f"It fits greedy Patricidal Fury{nb}with{nb}Regis.", "带雷吉斯的贪爆鸣镝动怒卡组。", "encn"):
+        return ("FAIL", f"a multi-word term before \"with\" is not covered when split by no-break spaces: "
+                        f"{_gate(f'It fits greedy Patricidal Fury{nb}with{nb}Regis.', '带雷吉斯的贪爆鸣镝动怒卡组。', 'encn')}")
     # A link, an address or a tag keeps its characters: they are no leftover.
     for translation in ("北方领域很强，见 [x](https://example.com/nr)。", "北方领域很强，见 https://example.com/nr/decks。",
                         "北方领域很强，#nr 的讨论很多。"):
@@ -2932,6 +2979,12 @@ def _t_abbreviation_never_stays() -> tuple[str, str]:
         left = [v for v in _enforce(source, translation, "encn")["violations"]
                 if abbrev in v.get("found_in_translation", "")]
         if not left:
+            return ("FAIL", f"{abbrev} left in the Chinese is not reported: {translation!r}")
+    # Other card abbreviations are leftovers too, not only GN: OTB, RSS.
+    for source, translation, abbrev in (("Off the Books is strong.", "黑市买卖很强，OTB 卡组也很强。", "OTB"),
+                                        ("Redanian Secret Service is strong.", "瑞达尼亚情报处很强，RSS 也强。", "RSS")):
+        if not [v for v in _enforce(source, translation, "encn")["violations"]
+                if abbrev in v.get("found_in_translation", "")]:
             return ("FAIL", f"{abbrev} left in the Chinese is not reported: {translation!r}")
     # A gloss in brackets after a Chinese name, on a lock that carries the
     # abbreviation itself.

@@ -90,21 +90,26 @@ def gloss_free_text(text: str) -> str:
 
 
 # A conjunction after a bare 孽鬼 makes it one deck in a list (雷蒂娅孽鬼或
-# 丹德里恩): not the card written short.
-_CONJUNCTIONS = frozenset("与或及而但并且即则")
+# 丹德里恩, 雷蒂娅孽鬼和丹德里恩): not the card written short, and not a
+# deck's name either. 和 is one of them; the deck words 和谐 and 同化 are
+# excepted in _short_form_uses.
+_CONJUNCTIONS = frozenset("与或及而但并且即则和")
 # What follows 孽鬼 when it is the card written short instead of its name
-# 黄金孽鬼像: a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的, 孽鬼这套).
-# None of these begins a deck's name, which is made of content words (孽鬼卡组,
-# 孽鬼赏金, 孽鬼跳松); neither does a conjunction. 和 is not among them:
-# 孽鬼和谐 is the deck GN Harmony.
+# 黄金孽鬼像: a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的, 孽鬼这套,
+# 孽鬼比它强, 孽鬼同丹德里恩). None of these begins a deck's name, which is
+# made of content words (孽鬼卡组, 孽鬼赏金, 孽鬼跳松); a conjunction is
+# neither (see above).
 _FUNCTION_WORDS = frozenset(
     "的了吗呢吧啊呀们"                                  # particles
     "是有会能可要应需想算属为"                         # the copula and the auxiliaries
-    "在把被对向从给跟替于按照依凭靠"                   # prepositions
+    "在把被对向从给跟替于按照依凭靠比同如"             # prepositions
     "很也都更最就才还再只太又却仍尚未非均皆便越稍略将刚竟必不没"  # adverbs
     "这那它其"                                         # pronouns
     "里"                                               # the locative
 )
+# 和 and 同 read as function words above, but these begin a deck's name:
+# 孽鬼和谐 is the deck GN Harmony, 孽鬼同化 the deck GN assimilate.
+_DECK_WORDS = ("和谐", "同化")
 
 
 def _short_form_uses(text: str, prefix: str, suppress: set[str], name: str = "") -> tuple[int, int]:
@@ -119,6 +124,9 @@ def _short_form_uses(text: str, prefix: str, suppress: set[str], name: str = "")
     黄金孽鬼像): `itself`. One inside any other known name is neither
     (孽鬼战士): that name's own lock verifies it.
 
+    A 孽鬼 followed by a conjunction (雷蒂娅孽鬼或丹德里恩, 雷蒂娅孽鬼和丹德里恩)
+    is one deck in a list: it neither names a deck nor shows the card written
+    short. 和谐 and 同化 are deck words, not 和 / 同 (孽鬼和谐, 孽鬼同化).
     A 孽鬼 followed by a verb or an adjective (孽鬼贵, 孽鬼赢) reads as a deck's
     name: the gate cannot tell it from one.
     """
@@ -136,7 +144,9 @@ def _short_form_uses(text: str, prefix: str, suppress: set[str], name: str = "")
         if any(p <= s and e <= q for p, q in spans):
             continue  # inside another known name (孽鬼战士)
         following = folded[e:e + 1]
-        if (not re.match(r"[\u4e00-\u9fff]", following) or following in _FUNCTION_WORDS
+        if folded.startswith(_DECK_WORDS, e):
+            named += 1
+        elif (not re.match(r"[\u4e00-\u9fff]", following) or following in _FUNCTION_WORDS
                 or (own_tail and folded.startswith(own_tail, e))):
             itself += 1
         elif following not in _CONJUNCTIONS:

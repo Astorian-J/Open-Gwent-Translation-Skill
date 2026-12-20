@@ -427,6 +427,9 @@ def _cover_deck_expressions(results: list[dict], text: str, covers: list[str]) -
     keep: set[str] = set()
     for m in _DECK_EXPRESSION_RE.finditer(text):
         before, after = m.group(1).strip().lower(), m.group(2).strip().lower()
+        # A no-break space between words is a space like any other (_GAP): read
+        # the expression's words as the table spells them.
+        before, after = re.sub(_GAP, " ", before), re.sub(_GAP, " ", after)
         tail = by_surface.get(after)
         head = next((h for h in heads if before.endswith(h)), None)
         if head is None or tail is None or tail.get("type") not in ("card", "ambiguous"):
@@ -490,9 +493,12 @@ def _names_a_deck(names: list[str], text: str,
     abbreviation and the card's own name are alike in this: "Golden Nekker
     decks" is 孽鬼卡组 as "GN decks" is. A line break after it is running text
     hard-wrapped ("free from GN\nMobilization…"), not a deck being named.
+    Spaces inside a name or after it may be no-break spaces from pasted web
+    text (_GAP).
     """
     for name in names:
-        for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", text):
+        words = rf"{_GAP}+".join(re.escape(word) for word in name.split())
+        for m in re.finditer(r"(?<![A-Za-z0-9])" + words + r"(?![A-Za-z0-9])", text):
             if any(start <= m.start() and m.end() <= end for start, end, _canonical, _cn in deck_spans):
                 return True
             if re.match(rf"{_GAP}+(?:[A-Z]\w*|decks?\b|with\b)", text[m.end():]):

@@ -428,17 +428,19 @@ nickname GN deck as 孽鬼卡组). A deck may carry the card's full name
 deck word counts as naming a deck just as the abbreviation does (Golden
 Nekker decks is 孽鬼卡组 as GN decks is). That holds for the whole article:
 which GN named the card and which the deck cannot be told apart. Written on
-its own, after a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的), or
-cut short (孽鬼像), 孽鬼 is not a deck's name: it is the official Chinese of
-the card Nekker and it shows Golden Nekker written short. Where the
-translation shows it so, naming the deck — with its short form or with the
-full name inside the longer deck name — no longer vouches for the card; the
-card's own 黄金孽鬼像 has to stand outside a deck name. The exception: the
-source also names Nekker, whose Chinese is 孽鬼, so a bare 孽鬼 may be that
-card. A 孽鬼 directly followed by a verb or an adjective (孽鬼贵, 孽鬼赢)
-reads as a deck's name; the gate cannot tell those apart. BC and OP are not
-among them: one left in the Chinese is judged like any other term, by
-whether the official Chinese appears.
+its own, after a function word or a pronoun (孽鬼是, 孽鬼很强, 孽鬼的, 孽鬼比它强),
+or cut short (孽鬼像), 孽鬼 is not a deck's name: it is the official Chinese of
+the card Nekker and it shows Golden Nekker written short. After a conjunction
+(雷蒂娅孽鬼和丹德里恩, 雷蒂娅孽鬼或丹德里恩) it is one deck in a list: neither
+a deck's name nor a short form of the card. 和谐 and 同化 are deck words, not
+和 and 同 (孽鬼和谐, 孽鬼同化). Where the translation shows it so, naming the
+deck — with its short form or with the full name inside the longer deck name
+— no longer vouches for the card; the card's own 黄金孽鬼像 has to stand
+outside a deck name. The exception: the source also names Nekker, whose
+Chinese is 孽鬼, so a bare 孽鬼 may be that card. A 孽鬼 directly followed by a
+verb or an adjective (孽鬼贵, 孽鬼赢) reads as a deck's name; the gate cannot
+tell those apart. BC and OP are not among them: one left in the Chinese is
+judged like any other term, by whether the official Chinese appears.
 
 A faction abbreviation that only occurs inside a deck name of the table
 (Devotion Knights (NR), NR Devotion Knights, NR's Devotion Knights) accepts
