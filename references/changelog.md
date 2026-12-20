@@ -74,7 +74,8 @@
     `_t_pack_skips_repeated_cards_and_empty_advice`）FAIL 是因为它们按新签名调用 `build_pack`，旧代码上报
     `TypeError: build_pack() missing 2 required positional arguments`，不是行为断言
   - 回归 61 → 63 项全过，完整性检查 112 → 114 PASS / 0 FAIL / 1 WARN（WARN 是工作树没有 `pending_terms.md`；
-    基线是 PR #5 合并后的 main `68cff0b`）。整套回归两次实测 47.6 秒和 61.0 秒，新增两项合计约 1.4 秒
+    基线是 PR #5 合并后的 main `68cff0b`）。整套回归实测 54–57 秒；新增两项在隔离计时里合计约 3.4 秒
+    （O1 约 2.7 秒、O2 约 0.66 秒；S2–S4 扩测前约 1.4 秒）
 - **用例**（新增 2 项）：
   - `_t_gate_report_order_is_fixed`：同一份译文在 `PYTHONHASHSEED=0..5` 下各跑一次门禁，JSON 逐字节相同；
     term_authority 里能定位的违规按译文位置、缺失的按术语名排，紧贴汉字的 `GN ×1`（`两张GN卡组`）也按位置排
