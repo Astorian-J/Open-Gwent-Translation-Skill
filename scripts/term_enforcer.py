@@ -117,12 +117,12 @@ def _short_form_uses(text: str, prefix: str, suppress: set[str], name: str = "")
     how often the translation shows the card itself written short.
 
     GN is 孽鬼 at the start of a deck's name (孽鬼卡组, 孽鬼赏金): `named` counts
-    those — 孽鬼 followed by a content word or a conjunction. The card itself is
-    黄金孽鬼像, so the translation shows it written short where 孽鬼 stands bare
-    (that is the card Nekker), before a function word or a pronoun (孽鬼是,
-    孽鬼很强, 孽鬼的), or as its own name cut short (孽鬼像 for `name`
-    黄金孽鬼像): `itself`. One inside any other known name is neither
-    (孽鬼战士): that name's own lock verifies it.
+    those — 孽鬼 followed by a content word, or by a deck word (和谐, 同化).
+    The card itself is 黄金孽鬼像, so the translation shows it written short
+    where 孽鬼 stands bare (that is the card Nekker), before a function word or
+    a pronoun (孽鬼是, 孽鬼很强, 孽鬼的), or as its own name cut short (孽鬼像
+    for `name` 黄金孽鬼像): `itself`. One inside any other known name is
+    neither (孽鬼战士): that name's own lock verifies it.
 
     A 孽鬼 followed by a conjunction (雷蒂娅孽鬼或丹德里恩, 雷蒂娅孽鬼和丹德里恩)
     is one deck in a list: it neither names a deck nor shows the card written
