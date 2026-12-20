@@ -1069,11 +1069,11 @@ def _t_single_char_official_cn() -> tuple[str, str]:
     the translation said: every article that mentioned Rain (下雨岛) was blocked
     on `rain`, with nothing to fix."""
     def rain_violations(translation: str) -> list[str]:
-        return [v for v in _gate("Rain with Fulmar is cool.", translation, "encn")
+        return [v for v in _gate("Rain is cool this patch.", translation, "encn")
                 if v.lower().startswith("rain")]
 
-    if rain_violations("富马尔配下雨就不酷了。"):
-        return ("FAIL", f"rain → 雨: 雨 inside 下雨 is still blocked: {rain_violations('富马尔配下雨就不酷了。')}")
+    if rain_violations("下雨的构筑不酷。"):
+        return ("FAIL", f"rain → 雨: 雨 inside 下雨 is still blocked: {rain_violations('下雨的构筑不酷。')}")
     if not rain_violations("这套很酷。"):
         return ("FAIL", "rain → 雨: a translation without 雨 is no longer blocked")
     # The counter itself: a one-character target is absent or present, never skipped.
@@ -1406,11 +1406,12 @@ def _t_slang_table_merge() -> tuple[str, str]:
     knew lives in the loaded tables (user ruling, term_decisions 2026-12-19).
 
     competitive_terms takes armor spam and the three single-word community
-    names (Compass, Constructs, Sesame); slang_map takes poison spam and
-    placeholder as hints. Not taken: PTS (the table already uses pts for the
-    test server — `ptr / pts`), and two phrases that are ordinary Chinese once
-    written down (full-fledged buff, two-step change), because a slang row's
-    Chinese is also registered as a CN->EN lock. The quick tables of the three
+    names (Compass, Constructs, Sesame); slang_map takes poison spam as a
+    hint. Not taken: PTS (the table already uses pts for the test server —
+    `ptr / pts`), and three phrases that are ordinary Chinese once written
+    down (full-fledged buff, two-step change, placeholder — taken out again
+    on 2026-12-20), because a slang row's Chinese is also registered as a
+    CN->EN lock. The quick tables of the three
     SKILL / AGENTS documents now agree with the gate: Arachas Swarm is the card
     不息虫群, and with the nickname locked the source's Enemy Boost needs
     帝国毒奶, not the bare 毒奶."""
@@ -1418,10 +1419,10 @@ def _t_slang_table_merge() -> tuple[str, str]:
     refs = SCRIPT_DIR.parent / "references"
     if "Community Slang" in (refs / "terminology_map.md").read_text(encoding="utf-8"):
         return ("FAIL", "terminology_map.md still carries the unloaded Community Slang table")
-    for row, cn in (("poison spam", "毒奶"), ("placeholder", "占位牌/占位式")):
+    for row, cn in (("poison spam", "毒奶"),):
         if ta._slang.get(row, {}).get("intended_cn") != cn:
             return ("FAIL", f"slang_map lacks {row!r} -> {cn!r}")
-    for row in ("full-fledged buff", "two-step change", "pts"):
+    for row in ("full-fledged buff", "two-step change", "placeholder", "pts"):
         if row in ta._slang:
             return ("FAIL", f"slang_map carries {row!r} although it was ruled out")
     if ta.resolve("PTS") is not None:
@@ -1436,13 +1437,8 @@ def _t_slang_table_merge() -> tuple[str, str]:
         if not ta.resolve(row):
             return ("FAIL", f"competitive_terms lacks the community name {row!r}")
 
-    from check_translation import check_translation
-    for source, text, warned in (("This is just a placeholder nerf.", "这只是占位式削弱。", False),
-                                 ("This is just a placeholder nerf.", "这只是占位符削弱。", True)):
-        # A slang miss is a warning: it never blocks.
-        _, warnings = check_translation(text, direction="encn", source_text=source)
-        if any("placeholder" in w for w in warnings) != warned:
-            return ("FAIL", f"placeholder hint wrong for {text!r}: {warnings}")
+    if "placeholder" in {r["canonical_en"].lower() for r in ta.get_all_for_text_cn("这是一张占位牌。")}:
+        return ("FAIL", "placeholder is still a CN->EN lock (a filler card was blocked on it)")
 
     for doc in ("lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md"):
         rows = [line for line in (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8").split("\n")
@@ -1458,7 +1454,7 @@ def _t_slang_table_merge() -> tuple[str, str]:
     if not [v for v in _gate("I faced Enemy Boost twice.", "我碰了两次毒奶。", "encn") if v.startswith("Enemy Boost")]:
         return ("FAIL", "Enemy Boost is no longer locked to 帝国毒奶")
     return ("PASS", "slang table merged: armor spam / Compass / Constructs / Sesame enforced or listed, "
-                    "poison spam / placeholder hinted, PTS and two ordinary phrases not taken; "
+                    "poison spam hinted, placeholder / PTS / two ordinary phrases not taken; "
                     "quick tables of lite / flash agree with the gate")
 
 
@@ -2588,6 +2584,184 @@ def _t_blocking_violation_is_an_error() -> tuple[str, str]:
     return ("PASS", "R2: term_missing_or_literal carries severity error in both directions")
 
 
+def _t_deck_expressions_cover_their_terms() -> tuple[str, str]:
+    """EN->CN extraction: a deck said in passing is covered like a descriptive deck name.
+
+    "<term> with <term>" ("greedy Patricidal Fury with Regis", "but Zeal with
+    Viraxas") is how the table's descriptive names read, and an article makes
+    them up on the spot. The user's 7月 L&S post rendered the first as 带雷吉斯
+    的贪爆鸣镝动怒卡组 and his 6月 review the second as 维拉克萨斯的灼心狂热;
+    both were blocked for the card / the keyword, whose Chinese only sat inside
+    a longer name. The term in front of "with" is part of the deck's name, not
+    a mention of the card or keyword on its own. Prose is not a deck:
+    "Units with Zeal" holds a real keyword, and so does "Zeal-driven"."""
+    ta = TermAuthority()
+
+    def locked(text: str) -> set[str]:
+        return {r["canonical_en"].lower() for r in ta.get_all_for_text(text)}
+
+    for source, translation, term in (
+            ("Nobody even played Knights, but Zeal with Viraxas.",
+             "根本没人玩骑士，大家玩的是维拉克萨斯的灼心狂热。", "zeal"),
+            ("It fits aggressive engines, or even in greedy Patricidal Fury with Regis.",
+             "能进激进的引擎卡组，甚至能进带雷吉斯的贪爆鸣镝动怒卡组。", "patricidal fury")):
+        if term in locked(source):
+            return ("FAIL", f"{term!r} is locked on its own inside a deck said in passing: {source!r}")
+        left = [v for v in _gate(source, translation, "encn") if v.lower().startswith(term)]
+        if left:
+            return ("FAIL", f"a deck said in passing, rendered with its nickname, is blocked: {left}")
+    for source, term in (("Units with Zeal are strong.", "zeal"),
+                         ("Inspired Zeal is strong. Zeal-driven builds are fun.", "zeal"),
+                         ("Patricidal Fury is strong this patch.", "patricidal fury")):
+        if term not in locked(source):
+            return ("FAIL", f"{term!r} is no longer locked where it is mentioned on its own: {source!r}")
+    return ("PASS", "a deck said in passing (<term> with <term>) covers the terms inside it; "
+                    "a keyword in prose or a compound is still locked")
+
+
+def _t_misspelt_card_name_locks_whole() -> tuple[str, str]:
+    """EN->CN extraction: a card name the article misspells is still the card.
+
+    The user's 9月 L&S post links "Crow-eye Rhizome" for Crow's-eye Rhizome.
+    The lookup wanted the table's spelling, so the name fell to the guessing
+    extractors, and its pieces locked three cards (Crow, Crow's Eye, the real
+    one): the post was blocked for 乌鸦, a card it never mentions."""
+    ta = TermAuthority()
+
+    def locked(text: str) -> set[str]:
+        return {r["canonical_en"].lower() for r in ta.get_all_for_text(text)}
+
+    for spelled in ("Crow's-eye Rhizome", "Crow’s-eye Rhizome", "Crows-eye Rhizome", "Crow-eye Rhizome"):
+        source = f"Play it with [{spelled}](https://gwent.one/en/card/202517) (x2)."
+        if locked(source) != {"crow's-eye rhizome"}:
+            return ("FAIL", f"{spelled!r} is not locked as the one card it is: {sorted(locked(source))}")
+        violations = _gate(source, "配合乌鸦眼块茎（两张）。", "encn")
+        if violations:
+            return ("FAIL", f"the official Chinese of {spelled!r} is blocked: {violations}")
+    return ("PASS", "a card name the article misspells is locked as the one card it is, pieces included")
+
+
+def _t_plural_card_names_lock_whole() -> tuple[str, str]:
+    """EN->CN extraction: a card named in the plural is the card.
+
+    "I faced two Beggars yesterday": the lookup did not read the plural, so
+    the name fell back to the fuzzy matcher, which locked a different card
+    (乞丐王 for Beggars, 玛哈坎志愿军 for Volunteers). 11 of the 1366 official
+    names were blocked while the translation carried theirs verbatim."""
+    ta = TermAuthority()
+
+    def plural(en: str) -> str:
+        words = en.split(" ")
+        last = words[-1]
+        if last.endswith(("s", "x", "z", "ch", "sh")):
+            last += "es"
+        elif last[-2:-1] not in "aeiou" and last.endswith("y"):
+            last = last[:-1] + "ies"
+        else:
+            last += "s"
+        return " ".join(words[:-1] + [last])
+
+    def locked(text: str) -> set[str]:
+        return {r["canonical_en"] for r in ta.get_all_for_text(text)}
+
+    for en in ("Alzur's Double-Cross", "Beggar", "Crow's-eye Rhizome", "Half-Elf Hunter", "Mutant", "Sapper",
+               "She-Troll of Vergen", "Temple of Melitele: Congregation", "Terror Crew Axe-wielder",
+               "Toussaintois Knight-Errant", "Volunteer", "Call of Harmony"):
+        source = f"I faced two {plural(en)} yesterday."
+        if en not in locked(source):
+            return ("FAIL", f"the plural of {en!r} is not locked as the card: {sorted(locked(source))}")
+        violations = _gate(source, f"我昨天碰了两次{ta.resolve(en)['cn']}。", "encn")
+        if violations:
+            return ("FAIL", f"the official Chinese of the plural {plural(en)!r} is blocked: {violations}")
+    return ("PASS", "a card named in the plural is locked as the card, not as a different one")
+
+
+def _t_no_unit_is_not_the_keyword() -> tuple[str, str]:
+    """EN->CN extraction: "no-unit" is a deck trait, not the keyword unit.
+
+    The compound was split at the hyphen and unit locked as the keyword, so
+    the gate demanded 单位; the quick tables render no-unit decks 气宗, and the
+    7月 sample writes 气宗遗愿. "no unit" with a space is the community term
+    气宗 and is locked as before."""
+    ta = TermAuthority()
+
+    def locked(text: str) -> set[str]:
+        return {r["canonical_en"].lower() for r in ta.get_all_for_text(text)}
+
+    if "unit" in locked("This card would be used in no-unit Deathwish with buffed Giant Toad."):
+        return ("FAIL", "unit is still locked as the keyword inside no-unit")
+    for translation in ("这张牌适合气宗构筑。", "这张牌适合无单位构筑。"):
+        violations = _gate("This card fits no-unit builds.", translation, "encn")
+        if violations:
+            return ("FAIL", f"no-unit rendered as {translation!r} is blocked: {violations}")
+    if "unit" not in locked("This card needs a unit on the board."):
+        return ("FAIL", "the keyword unit is no longer locked where it is mentioned on its own")
+    if "no unit" not in locked("This fits the no unit archetype."):
+        return ("FAIL", "no unit (community term) is no longer locked")
+    return ("PASS", "no-unit is one saying: the keyword unit is not locked inside it; "
+                    "unit on its own and no unit are locked as before")
+
+
+def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
+    """EN->CN gate: a faction abbreviation is read in context (user's ruling, 2026-12-20).
+
+    Standing alone it is the faction's full name (NR is 北方领域; 北 alone does
+    not do). Inside a deck name it is the deck name's last character:
+    "Devotion Knights (NR)" is 赤诚骑士北, and the gate used to demand 北方领域
+    on top of it. The abbreviation itself never stays in the Chinese."""
+    for source, translation in (("Devotion Knights (NR) is strong.", "赤诚骑士北很强。"),
+                                ("NR Devotion Knights is strong.", "赤诚骑士北很强。"),
+                                ("Devotion Knights (NR) is strong.", "北方领域的赤诚骑士北很强。"),
+                                ("Armor spam (SK) is strong.", "互口岛很强。")):
+        violations = _gate(source, translation, "encn")
+        if violations:
+            return ("FAIL", f"a faction abbreviation inside a deck name is blocked: {source!r}: {violations}")
+    if _gate("NR is strong this patch.", "北方领域这个版本很强。", "encn"):
+        return ("FAIL", "a faction abbreviation alone rendered as the full name is blocked")
+    if not [v for v in _gate("NR is strong this patch.", "北这个版本很强。", "encn") if v.startswith("NR")]:
+        return ("FAIL", "a faction abbreviation alone no longer requires the full name")
+    if not [v for v in _gate("NR is strong. Devotion Knights (NR) too.", "北很强。赤诚骑士北也是。", "encn")
+            if v.startswith("NR")]:
+        return ("FAIL", "a faction abbreviation that also stands alone no longer requires the full name")
+    if not [v for v in _gate("Devotion Knights (NR) is strong.", "NR 赤诚骑士北很强。", "encn")
+            if v.startswith("NR")]:
+        return ("FAIL", "a faction abbreviation left in the Chinese is not reported")
+    return ("PASS", "a faction abbreviation alone is the full name, inside a deck name the deck name's "
+                    "Chinese, and it never stays in the Chinese")
+
+
+def _t_abbreviation_never_stays() -> tuple[str, str]:
+    """EN->CN gate: a card's abbreviation is never left in the Chinese (user's ruling, 2026-12-20).
+
+    GN is always written out: 黄金孽鬼像, or 孽鬼 xx inside a deck name (孽鬼赏金).
+    The gate used to put up with a GN left here and there as long as the full
+    name stood somewhere else. A gloss in brackets is no leftover
+    (黄金孽鬼像（GN）卡组), and the community's BC may stay, as the pack's
+    style rule says."""
+    for source, translation in (
+            ("GN decks are strong. GN Bounty is too.", "黄金孽鬼像卡组很强。孽鬼赏金也是。"),
+            ("GN decks are strong. GN Bounty is too.", "黄金孽鬼像卡组很强。黄金孽鬼像赏金也是。"),
+            ("I faced GN decks twice.", "我碰了两次黄金孽鬼像（GN）卡组。"),
+            ("I faced GN decks twice.", "我碰了两次孽鬼卡组。"),
+            ("Golden Nekker is a strong card.", "黄金孽鬼像是张强卡。"),
+            ("The Balance Council meets monthly. BC proposals are due soon.", "平衡委员会每月开会。BC 提案很快截止。")):
+        violations = _gate(source, translation, "encn")
+        if violations:
+            return ("FAIL", f"a correct translation is blocked: {source!r} -> {translation!r}: {violations}")
+    for source, translation in (
+            ("GN decks are strong. GN Bounty is too.", "黄金孽鬼像卡组很强。GN 赏金也是。"),
+            ("Golden Nekker is strong. GN Bounty is too.", "黄金孽鬼像很强。GN 赏金也是。"),
+            ("GN decks are strong. GN Bounty is too.", "孽鬼卡组很强。GN 赏金也是。")):
+        left = [v for v in _enforce(source, translation, "encn")["violations"] if "GN" in v.get("found_in_translation", "")]
+        if not left:
+            return ("FAIL", f"a GN left in the Chinese is not reported: {translation!r}")
+    # The card itself is never 孽鬼: that is Nekker.
+    if "Golden Nekker" not in {v["canonical_en"] for v in _enforce("Golden Nekker is a strong card.", "孽鬼是张强卡。", "encn")["violations"]}:
+        return ("FAIL", "the card Golden Nekker is satisfied by 孽鬼 (the card Nekker)")
+    return ("PASS", "a card's abbreviation never stays in the Chinese; a gloss in brackets is no leftover; "
+                    "BC may stay; 孽鬼 xx serves GN inside a deck name only")
+
+
 _TESTS = [
     _t_en_extraction,
     _t_cn_extraction,
@@ -2625,6 +2799,12 @@ _TESTS = [
     _t_chinese_name_matching,
     _t_provision_above_power_is_normal,
     _t_slang_table_merge,
+    _t_deck_expressions_cover_their_terms,
+    _t_misspelt_card_name_locks_whole,
+    _t_plural_card_names_lock_whole,
+    _t_no_unit_is_not_the_keyword,
+    _t_faction_abbreviation_in_deck_names,
+    _t_abbreviation_never_stays,
     _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
     _t_repair_tracking,

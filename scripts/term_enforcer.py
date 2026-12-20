@@ -26,6 +26,7 @@ from _shared import (
     extract_cn_variants,
     get_term_authority,
     json_output,
+    locked_abbreviations,
     validate_direction,
 )
 
@@ -267,7 +268,8 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     degraded: list[str] = []
     try:
         ta = get_term_authority()
-        suppress.update(cn.lower() for cn in ta.cn_entries)
+        # A name written with alternatives (黄金孽鬼像卡组/孽鬼卡组) absorbs under each.
+        suppress.update(part.strip().lower() for cn in ta.cn_entries for part in cn.split("/"))
     except Exception as e:
         # A failed TermAuthority load leaves the suppress set incomplete, so a
         # short official CN may be falsely counted inside a longer known name
@@ -427,6 +429,30 @@ def enforce_terms(translated_path: Path, lock: dict, direction: str) -> dict:
         checked += 1
         canonical_en = info.get("canonical_en", term)
         cn_variants = [v.strip() for v in cn_term.split("/") if v.strip()]
+        # GN inside a deck name is 孽鬼 xx (孽鬼赏金), see _abbreviation_in_deck_context.
+        if info.get("deck_short"):
+            cn_variants.append(info["deck_short"])
+
+        # A card's or a faction's abbreviation is never left as is (user's
+        # ruling, 2026-12-20): GN is written out, and a faction abbreviation
+        # standing alone is the faction's full name. The official name used
+        # elsewhere in the translation does not cover a GN or NR left in it.
+        # A gloss in brackets is no leftover: 黄金孽鬼像（GN）卡组 carries the name.
+        abbrevs = locked_abbreviations(info)
+        if abbrevs:
+            left = [f"{a} ×{n}" for a in abbrevs
+                    for n in (count_occurrences(cjk_name_text(translation), [a]),) if n]
+            if left:
+                violations.append({
+                    "term": term,
+                    "canonical_en": canonical_en,
+                    "expected_cn": cn_term,
+                    "found_in_translation": ", ".join(left),
+                    "issue_type": "term_left_untranslated",
+                    "context": get_context_snippet(translation, abbrevs[0]),
+                    "severity": "error",
+                })
+                continue
 
         # Targets that should NOT appear in the target-language text.
         en_targets = [canonical_en, term]

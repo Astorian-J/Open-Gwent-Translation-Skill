@@ -184,6 +184,10 @@ SKIP_WORDS_MINIMAL: frozenset[str] = frozenset({
 COMMON_WORD_FRAMES: tuple[str, ...] = (
     "in order to", "in order for", "in order that",
     "gold mine", "gold mines",
+    # "no-unit Deathwish": the compound names a deck trait, not the keyword
+    # unit. Locked as the keyword it demanded 单位, while the quick tables
+    # render no-unit decks 气宗.
+    "no-unit",
 )
 # Any whitespace between the words, a line break included: hard-wrapped text
 # writes "in order\nto". The replacement keeps the length, see the scan.
@@ -374,8 +378,136 @@ def _at_word_edges(folded: str, m: "re.Match[str]") -> bool:
     return before and after
 
 
+# A deck described in the article's own words: "<term> with <term>" ("greedy
+# Patricidal Fury with Regis", "but Zeal with Viraxas"). The table's
+# descriptive names nearly all read this way; one made up on the spot is
+# covered like them (see is_descriptive_deck_name). The run in front of "with"
+# and the one after it are capitalized words; the expression counts only where
+# a locked term ends the first run and a locked term starts the second.
+_DECK_EXPRESSION_RE = re.compile(
+    r"(?<![A-Za-z0-9_])((?:[A-Z][\w'’:\-]*\s+)+)with\s+((?:[A-Z][\w'’:\-]*\s*)+)")
+
+
+def _cover_deck_expressions(results: list[dict], text: str, covers: list[str]) -> None:
+    """Add every "<term> with <term>" deck expression of `text` to `covers`.
+
+    "Units with Zeal" is prose, not a deck: "Units" is no locked term, so
+    nothing is covered and zeal stays locked. "Zeal with Viraxas" is a deck
+    said in passing, and its Zeal is part of the deck's name.
+    """
+    terms = [(r["term"], r.get("canonical_en", "")) for r in results]
+    heads = sorted({t.lower() for pair in terms for t in pair if t}, key=len, reverse=True)
+    tails = {t.lower().split()[0] for pair in terms for t in pair if t}
+    for m in _DECK_EXPRESSION_RE.finditer(text):
+        if re.match(r"[A-Za-z0-9_]+", m.group(2).lower()).group(0) not in tails:
+            continue
+        run = m.group(1).strip().lower()
+        head = next((h for h in heads if run.endswith(h)), None)
+        if head is None:
+            continue
+        start = m.start(1) + len(m.group(1).rstrip()) - len(head)
+        covers.append(text[start:m.end()].rstrip())
+
+
+def _deck_name_around(m: "re.Match[str]", text: str,
+                      deck_spans: list[tuple[int, int, str, str]]) -> list[tuple[str, str]]:
+    """The deck names an abbreviation occurrence sits in or right next to.
+
+    Right next to: a deck name ends just before it with nothing between but
+    space and an opening bracket or slash ("Devotion Knights (NR)", "Armor
+    spam (SK)"), or starts just after it with nothing between but space, a
+    slash or a closing bracket ("NR Devotion Knights"). Returns
+    (canonical_en, cn) pairs.
+    """
+    before = text[:m.start()]
+    after = text[m.end():]
+    hits: list[tuple[str, str]] = []
+    for start, end, canonical_en, cn in deck_spans:
+        if start <= m.start() and m.end() <= end:
+            hits.append((canonical_en, cn))
+        elif end <= m.start() and re.fullmatch(r"[\s(\[/]*", before[end:]):
+            hits.append((canonical_en, cn))
+        elif m.end() <= start and re.fullmatch(r"[\s)/\]]*", after[:start - m.end()]):
+            hits.append((canonical_en, cn))
+    return hits
+
+
+def _abbreviation_in_deck_context(abbrev: str, text: str) -> bool:
+    """True where `abbrev` is followed by a capitalized word or by deck / decks
+    ("GN Bounty decks", "GN Armor Dwarves", "GN decks"): a deck is being named."""
+    return re.search(
+        rf"(?<![A-Za-z0-9]){re.escape(abbrev)}(?![A-Za-z0-9])(?=\s+(?:[A-Z]\w*|decks?\b))", text) is not None
+
+
+def _attach_abbreviations_to_decks(
+    results: list[dict], text: str, surfaces: dict[str, set[str]], entries: dict[str, dict],
+) -> None:
+    """An abbreviation that only ever occurs in a deck name is satisfied by
+    that deck name's Chinese (user's ruling, 2026-12-20: a faction abbreviation
+    stands alone as the full name 北方领域, and inside a deck name as its last
+    character 围攻北, 跳松, 呓语帝). Such a lock accepts the full name or any of
+    the deck names it sits in; one that also occurs on its own is left as it
+    was.
+    """
+    deck_spans: list[tuple[int, int, str, str]] = []
+    for canonical_en, found in sorted(surfaces.items()):
+        entry = entries.get(canonical_en.lower())
+        if not entry or entry.get("type") != "deck_name":
+            continue
+        for surface in sorted(found):
+            for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(surface) + r"(?![A-Za-z0-9])", text):
+                deck_spans.append((m.start(), m.end(), canonical_en, entry.get("cn", "")))
+    # An archetype of one faction is a deck name too ("Armor abuse (SK)"):
+    # its row says so in the abbreviations column ("SK archetype").
+    abbrevs_seen = {(a or "").strip() for r in results for a in r.get("abbrevs", [])}
+    for key, entry in sorted(entries.items()):
+        faction = next((a.split()[0] for a in entry.get("abbrevs", [])
+                        if re.fullmatch(r"[A-Z]{2} archetype", (a or "").strip())), None)
+        if faction not in abbrevs_seen:
+            continue
+        for spelling in (entry["canonical_en"], *entry.get("aliases", [])):
+            for m in re.finditer(r"(?<![A-Za-z])" + re.escape(spelling) + r"(?![A-Za-z])", text, re.IGNORECASE):
+                deck_spans.append((m.start(), m.end(), entry["canonical_en"], entry.get("cn", "")))
+    if not deck_spans:
+        return
+    for r in results:
+        abbrevs = [a.strip() for a in r.get("abbrevs", []) if re.fullmatch(r"[A-Z0-9]{2,4}", (a or "").strip())]
+        if not abbrevs or not r.get("cn"):
+            continue
+        attached: list[str] = []
+        for abbrev in abbrevs:
+            for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(abbrev) + r"(?![A-Za-z0-9])", text):
+                names = _deck_name_around(m, text, deck_spans)
+                if not names:
+                    attached = []
+                    break
+                attached += [cn for _canonical, cn in names if cn]
+            if not attached:
+                break
+        if attached:
+            accepted = list(dict.fromkeys([r["cn"], *attached]))
+            r["cn"] = "/".join(accepted)
+
+
+def locked_abbreviations(info: dict) -> list[str]:
+    """The abbreviations of a lock that may never stay in a Chinese output.
+
+    A card's (GN, OTB) and a faction's (NR, SK): the user ruled that GN is
+    always written out and that a faction abbreviation standing alone is the
+    faction's full name. The community's (BC, OP) may stay, as the pack's
+    style rule says.
+    """
+    abbrevs = [a.strip() for a in info.get("abbrevs", []) if a.strip()]
+    if info.get("type") == "card":
+        return [a for a in abbrevs if re.fullmatch(r"[A-Z0-9]{2,5}", a)]
+    if info.get("type") in ("terminology", "faction"):
+        return [a for a in abbrevs if re.fullmatch(r"[A-Z]{2}", a)]
+    return []
+
+
 def _drop_subsumed(
     results: list[dict], text: str, cover_only: list[str] = (),
+    surfaces: dict[str, set[str]] | None = None,
 ) -> list[dict]:
     """Drop locked terms whose EVERY source occurrence sits strictly inside a
     LONGER name (e.g. "Avallac'h" within "Avallac'h: Sage", "Illusionist"
@@ -393,6 +525,11 @@ def _drop_subsumed(
     `cover_only`: known names of the text that are deliberately not locked
     (see get_all_for_text). Their words are still part of one name, not free
     mentions of a card.
+
+    `surfaces` maps a covering name to the spellings the text holds it with
+    (see lookup_names): a name is looked for as the table spells it and as the
+    article wrote it, or a misspelt name is never found and the words inside
+    it stay locked.
 
     Matching is done on words: the text, the term and the covering name are all
     folded by _fold_words, so apostrophes and accents do not split a name
@@ -417,13 +554,15 @@ def _drop_subsumed(
                       if r.get("canonical_en") and (r.get("cn") or r.get("type") == "ambiguous")]
     for name in covering_names + list(cover_only):
         f = _fold_words(name)
-        # The text may carry the name with its last word pluralized: the
-        # table says "Lippy deck", the article writes "Lippy decks".
-        for form in (f, f + "s"):
-            if len(form) >= 2:
-                canon_spans.setdefault(f, []).extend(
-                    (m.start(), m.end()) for m in _find_whole(folded_text, form)
-                )
+        spellings = {name, *(surfaces or {}).get(name, set())}
+        for spelling in sorted(spellings):
+            # The text may carry the name with its last word pluralized: the
+            # table says "Lippy deck", the article writes "Lippy decks".
+            for form in (_fold_words(spelling), _fold_words(spelling) + "s"):
+                if len(form) >= 2:
+                    canon_spans.setdefault(f, []).extend(
+                        (m.start(), m.end()) for m in _find_whole(folded_text, form)
+                    )
 
     def within(span: tuple[int, int], m: "re.Match[str]") -> bool:
         p, q = span
@@ -650,6 +789,17 @@ def is_descriptive_deck_name(name: str) -> bool:
     return any(word[:1].islower() and word not in _DECK_NOUNS for word in name.split())
 
 
+def _singular_forms(word: str) -> list[str]:
+    """The singular spellings a regular English plural `word` may carry."""
+    if len(word) > 4 and word.endswith("ies"):
+        return [word[:-3] + "y"]
+    if len(word) > 4 and word.endswith("es"):
+        return [word[:-2], word[:-1]]
+    if len(word) > 3 and word.endswith("s"):
+        return [word[:-1]]
+    return []
+
+
 def _name_pattern(name: str) -> "re.Pattern[str]":
     """Regex matching `name` as the table spells it, wherever it sits in a text.
 
@@ -657,11 +807,31 @@ def _name_pattern(name: str) -> "re.Pattern[str]":
     included; a hyphen may be any dash; a colon may be followed by any
     spacing; "deck" and "decks" are one word. The case is the table's: a card
     name written in lowercase English is the ordinary phrase, not the card.
+
+    Two spellings of the same name are accepted. An apostrophe, and the 's
+    after one, may be left out ("Crow's-eye Rhizome" is also written
+    "Crows-eye" and "Crow-eye"): found strict only when spelled right, the
+    misspelt name fell to the guessing extractors, and its pieces locked three
+    cards. And the last word may carry its regular plural ("I faced two
+    Beggars"), which used to send the name to the fuzzy matcher and lock a
+    different card (乞丐王 for Beggars).
     """
     words = name.split(" ")
     parts: list[str] = []
     for i, word in enumerate(words):
-        core = re.escape(word.rstrip(":")).replace(r"\-", f"[{_HYPHENS}]")
+        bare = word.rstrip(":")
+        core = re.escape(bare).replace("\\'", "'")
+        # One pass: the class written for an apostrophe holds one itself.
+        core = re.sub(r"['’]s?", lambda m: r"(?:['’]?s)?" if m.group(0)[-1] == "s" else "['’]?", core)
+        core = core.replace(r"\-", f"[{_HYPHENS}]")
+        # The plural ends the word also when a hyphen does ("Double-Crosses").
+        if i == len(words) - 1 and word not in _DECK_NOUNS and bare and bare[-1].isalpha():
+            if re.search(r"[^aeiou]y$", bare):
+                core = core[:-1] + r"(?:y|ies)"
+            elif re.search(r"(?:s|x|z|ch|sh)$", bare):
+                core += "(?:es)?"
+            else:
+                core += "s?"
         parts.append(r"decks?" if word in _DECK_NOUNS else core)
         if word.endswith(":"):
             parts.append(r":\s*")
@@ -1012,6 +1182,9 @@ class TermAuthority:
         # lookup_names): the letters a first word starts with -> [(pattern,
         # canonical_en)]. Built once per instance.
         self._name_index: dict[str, list[tuple["re.Pattern[str]", str]]] | None = None
+        # How a card's abbreviation is written at the start of a deck name
+        # (competitive_terms.md, "Abbreviations Inside Deck Names").
+        self._deck_abbrevs: dict[str, str] = {}
 
         self._loaded = False
         self._load_all()
@@ -1297,6 +1470,15 @@ class TermAuthority:
                 term_type = "deck_name"
 
             self._register(en, cn, "competitive_terms.md", term_type, aliases=aliases, abbrevs=abbrevs)
+
+        # GN Bounty decks is 孽鬼赏金卡组, not 黄金孽鬼像赏金卡组. EN->CN only, and
+        # only where the source has the abbreviation inside a deck name (see
+        # get_all_for_text): 孽鬼 on its own is the card Nekker, so it can never
+        # be a Chinese key of Golden Nekker.
+        for row in rows:
+            abbrev, written = row.get("card_abbreviation", "").strip(), row.get("in_deck_names", "").strip()
+            if abbrev and written:
+                self._deck_abbrevs[abbrev] = written
 
     def _load_keywords_map(self) -> None:
         path = self.ref_dir / "keywords_map.md"
@@ -1640,15 +1822,17 @@ class TermAuthority:
             return None
         return self._effects.get(en_name.strip().lower())
 
-    def lookup_names(self, text: str) -> Iterator[str]:
-        """Yield the ``canonical_en`` of every card and deck name of the table in `text`.
+    def lookup_names(self, text: str) -> Iterator[tuple[str, str]]:
+        """Yield ``(canonical_en, surface)`` for every card and deck name of the table in `text`.
 
         The names are looked up, not guessed: each word of the text is tried
         as the start of a name, and the name must follow as the table spells
-        it (see _name_pattern). So a name is found wherever it sits, however
-        the sentence continues, and nothing that is not in the table can be
-        found. A name may be yielded more than once (several occurrences, or
-        an alias next to its canonical name); callers collect the results.
+        it, give or take an apostrophe or a plural (see _name_pattern). So a
+        name is found wherever it sits, however the sentence continues, and
+        nothing that is not in the table can be found. ``surface`` is the name
+        as this text writes it. A name may be yielded more than once (several
+        occurrences, or an alias next to its canonical name); callers collect
+        the results.
         The other terms of the table (keywords, community phrases) are not
         names: they are found by the direct scans in get_all_for_text.
 
@@ -1669,9 +1853,15 @@ class TermAuthority:
                     index.setdefault(first, []).append(
                         (_name_pattern(name), entry["canonical_en"]))
         for word in re.finditer(r"\w+", text):
-            for pattern, canonical_en in index.get(word.group().lower(), ()):
-                if pattern.match(text, word.start()):
-                    yield canonical_en
+            # The index is keyed by the name's first word as the table spells
+            # it; the text may write that word in the plural ("Crows-eye").
+            spelled = word.group().lower()
+            keys = {spelled, *_singular_forms(spelled)}
+            for key in sorted(keys):
+                for pattern, canonical_en in index.get(key, ()):
+                    found = pattern.match(text, word.start())
+                    if found:
+                        yield canonical_en, found.group(0)
 
     def _aggressive_card_matches(
         self, text: str, unresolved: list[str] | None = None,
@@ -1740,6 +1930,14 @@ class TermAuthority:
             # (a) accent-insensitive exact (Schirru -> Schirrú).
             if norm in norm_to_display:
                 _emit(norm, span)
+                continue
+            # (a') a single-word card named in the plural ("two Beggars") is
+            #     the card: read its regular plural as the name before any
+            #     fuzzy step, which used to reach a different card (乞丐王).
+            singular = next((s for s in _singular_forms(norm) if s in norm_to_display), None)
+            if (singular and singular not in self._game_terms
+                    and singular not in AGGRESSIVE_SKIP_GAME_WORDS):
+                _emit(singular, span)
                 continue
             # (b) reverse containment (Dagur -> Dagur Two Blades, Froth -> Golden
             #     Froth) — ONLY when unambiguous: the token must be a whole word
@@ -1834,7 +2032,12 @@ class TermAuthority:
         # locked and the words inside it were. A lookup is a membership test,
         # so a name is found wherever it sits.
         covers: list[str] = []
-        candidates.update(self.lookup_names(text))
+        # The spellings the text holds each looked-up name with, by canonical
+        # name: the table's own, a plural, a dropped 's.
+        surfaces: dict[str, set[str]] = {}
+        for canonical_en, surface in self.lookup_names(text):
+            candidates.add(canonical_en)
+            surfaces.setdefault(canonical_en, set()).add(surface)
 
         # Single-word ambiguous base names (e.g. "Geralt", "Regis") are not caught
         # by the regex extractors above. Scan for them directly.
@@ -1924,7 +2127,14 @@ class TermAuthority:
             seen.add(seen_key)
             results.append({"term": variant, **resolved})
 
-        return _drop_subsumed(results, text, covers)
+        _cover_deck_expressions(results, text, covers)
+        _attach_abbreviations_to_decks(results, text, surfaces, self._entries)
+        for r in results:
+            for abbrev in r.get("abbrevs", []):
+                short = self._deck_abbrevs.get((abbrev or "").strip())
+                if short and _abbreviation_in_deck_context(abbrev.strip(), text):
+                    r["deck_short"] = short
+        return _drop_subsumed(results, text, covers, surfaces)
 
     # --- CN->EN source extraction (dictionary lookup) -------------------------
 

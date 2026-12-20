@@ -415,6 +415,18 @@ inside the name, with or without spaces around it (黄金孽鬼像（GN）卡组
 dot typed either way (弗农·罗契, 伊瓦‧邪眼). Brackets holding Chinese are part
 of the name (赤诚黑市（带剧情）).
 
+A card's or a faction's abbreviation never stays in the Chinese (GN, NR): each
+one left is a `term_left_untranslated` violation, wherever the official name
+may appear elsewhere. A gloss in brackets is no leftover (黄金孽鬼像（GN）卡组).
+The community's BC, OP and CA may stay. Where the source has GN inside a deck
+name (followed by a capitalized word or deck), a 孽鬼 wording serves too
+(孽鬼赏金); a GN on its own is 黄金孽鬼像.
+
+A faction abbreviation that only occurs inside a deck name (Devotion Knights
+(NR), NR Devotion Knights) accepts that deck name's Chinese (赤诚骑士北) as
+well as the faction's full name; one that also stands alone requires the full
+name (北方领域).
+
 ### `health_check.py`
 
 Verifies that the skill installation is complete and functional.
@@ -457,7 +469,9 @@ All translation rules and data live in `references/`:
 - `competitive_terms.md` — Community slang and deck names. A short deck nickname
   (GN deck, Eist Warriors) is locked wherever it sits in the source; a descriptive
   name (Traps with Mahakam Horn) is not locked and covers the cards named inside
-  it.
+  it, and so does one the article makes up on the spot (<term> with <term>).
+  "Abbreviations Inside Deck Names" says how a card's abbreviation is written at
+  the start of a deck name (GN → 孽鬼).
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.
