@@ -390,16 +390,21 @@ def _at_word_edges(folded: str, m: "re.Match[str]") -> bool:
 # Zeal" and "…with Regis\nDevotion Knights is strong" are not covered). A
 # deck nickname in front of "with" is a nickname followed by a phrase, not a
 # new name: it stays locked, wherever it sits.
+#
+# Space between words on one line: a space, a tab, or a no-break space — text
+# pasted from a web page often has one between every pair of words. Never a
+# line break: what the rules here read as one name ends with the line.
+_GAP = r"[ \t\u00a0\u202f]"
 _DECK_EXPRESSION_RE = re.compile(
-    r"(?<![A-Za-z0-9_])((?:[A-Z][\w'\u2019:\-]*[ \t]+)+)with[ \t]+((?:[A-Z][\w'\u2019:\-]*[ \t]*)+)")
+    rf"(?<![A-Za-z0-9_])((?:[A-Z][\w'\u2019:\-]*{_GAP}+)+)with{_GAP}+((?:[A-Z][\w'\u2019:\-]*{_GAP}*)+)")
 
 # What may sit between a deck name and the faction abbreviation that belongs
 # to it: spaces, and an opening bracket when the abbreviation follows the
 # name ("Devotion Knights (NR)"), the possessive and a closing bracket when it
 # comes first ("NR's Devotion Knights"). Never a line break: the abbreviation
 # of one paragraph is not part of a deck named in the next.
-_AFTER_DECK_GAP = re.compile(r"[ \t]*(?:[(\[/][ \t]*)?")
-_BEFORE_DECK_GAP = re.compile(r"[ \t]*(?:['\u2019]s)?[ \t]*[\)/\]]*[ \t]*")
+_AFTER_DECK_GAP = re.compile(rf"{_GAP}*(?:[(\[/]{_GAP}*)?")
+_BEFORE_DECK_GAP = re.compile(rf"{_GAP}*(?:['\u2019]s)?{_GAP}*[\)/\]]*{_GAP}*")
 
 
 def _cover_deck_expressions(results: list[dict], text: str, covers: list[str]) -> set[str]:
@@ -477,19 +482,21 @@ def _deck_name_spans(text: str, surfaces: dict[str, set[str]], entries: dict[str
     return spans
 
 
-def _abbreviation_names_a_deck(abbrev: str, text: str,
-                               deck_spans: list[tuple[int, int, str, str]]) -> bool:
-    """True where `abbrev` occurs inside a deck name of the table or right
+def _names_a_deck(names: list[str], text: str,
+                  deck_spans: list[tuple[int, int, str, str]]) -> bool:
+    """True where one of `names` occurs inside a deck name of the table or right
     before what names a deck — a capitalized word, deck / decks, or "with"
-    ("GN Bounty decks", "GN with Musicians") — on the same line. A line break
-    after it is running text hard-wrapped ("free from GN\nMobilization…"), not
-    a deck being named.
+    ("GN Bounty decks", "GN with Musicians") — on the same line. The
+    abbreviation and the card's own name are alike in this: "Golden Nekker
+    decks" is 孽鬼卡组 as "GN decks" is. A line break after it is running text
+    hard-wrapped ("free from GN\nMobilization…"), not a deck being named.
     """
-    for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(abbrev) + r"(?![A-Za-z0-9])", text):
-        if any(start <= m.start() and m.end() <= end for start, end, _canonical, _cn in deck_spans):
-            return True
-        if re.match(r"[ \t]+(?:[A-Z]\w*|decks?\b|with\b)", text[m.end():]):
-            return True
+    for name in names:
+        for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", text):
+            if any(start <= m.start() and m.end() <= end for start, end, _canonical, _cn in deck_spans):
+                return True
+            if re.match(rf"{_GAP}+(?:[A-Z]\w*|decks?\b|with\b)", text[m.end():]):
+                return True
     return False
 
 
@@ -2216,7 +2223,7 @@ class TermAuthority:
         for r in results:
             for abbrev, short in self._deck_abbrevs.items():
                 if r.get("type") == "card" and abbrev in r.get("abbrevs", []):
-                    if _abbreviation_names_a_deck(abbrev, text, deck_spans):
+                    if _names_a_deck([abbrev, r["canonical_en"], *r.get("aliases", [])], text, deck_spans):
                         r["deck_short"] = short
                 elif r.get("type") == "deck_name" and r["canonical_en"].split()[:1] == [abbrev]:
                     owner = next((e for e in self._entries.values()

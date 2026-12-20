@@ -366,4 +366,4 @@ abbreviation inside a deck name: 孽鬼 on its own is the card Nekker.
 
 | Card Abbreviation | In Deck Names | Note |
 |---|---|---|
-| GN | 孽鬼 | A GN deck name starts 孽鬼 (孽鬼赏金, 孽鬼护甲, and GN deck itself as 孽鬼卡组); the card is 黄金孽鬼像; a bare 孽鬼 is the card Nekker |
+| GN | 孽鬼 | A GN deck name starts 孽鬼 (孽鬼赏金, 孽鬼护甲, and GN deck itself as 孽鬼卡组); the card is 黄金孽鬼像; a bare 孽鬼 is the card Nekker, and so is 孽鬼 after a function word or pronoun (孽鬼是, 孽鬼很强) or cut short (孽鬼像) |
