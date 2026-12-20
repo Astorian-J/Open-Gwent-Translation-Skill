@@ -668,6 +668,42 @@ def _drop_subsumed(
     return kept
 
 
+def _text_position(text: str, term: str) -> int:
+    """Offset of the first occurrence of ``term`` in ``text``; -1 when the text
+    does not hold it.
+
+    Case aside: a name may be recorded in lowercase ("lined pockets crimes")
+    and written capitalized in the text. A Chinese term is a plain substring,
+    as Chinese has no word boundaries; any other term must stand as whole
+    words, so the abbreviation GN is not found inside signature.
+    """
+    term = term.translate(_QUOTE_NORM)
+    if not term:
+        return -1
+    if re.search(r"[一-鿿]", term):
+        return text.find(term)
+    match = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE)
+    return match.start() if match else -1
+
+
+def _text_order(results: list[dict], text: str) -> list[dict]:
+    """``results`` the way ``text`` reads: each entry at the offset where its
+    term first occurs (see _text_position); an entry whose term the text does
+    not hold after those, by term. The sort is stable, so between entries that
+    share a term the extractors' own order still decides.
+
+    The lock is written in this order, and so are the term lists pre reports.
+    The extractors' order as found (longest name first, then the variants) is
+    an order of resolving, not one anything reads.
+    """
+    def key(result: dict) -> tuple[bool, int, str, str]:
+        pos = _text_position(text, result["term"])
+        term = result["term"]
+        return pos < 0, pos, term.lower(), term
+
+    return sorted(results, key=key)
+
+
 def _edit_distance(a: str, b: str) -> int:
     """Levenshtein edit distance (pure stdlib, two-row DP)."""
     if a == b:
@@ -2088,6 +2124,7 @@ class TermAuthority:
         inside a longer locked card name yields no standalone lock (the CJK
         absorb rule would make it unpassable at the gate), and so does one that
         sits inside a deck nickname that is not locked. See _drop_subsumed.
+        The terms come back in the order the text has them (see _text_order).
         """
         # Typographic apostrophes/quotes -> ASCII (position-preserving 1:1
         # translate): sources write "Dragon’s Dream" while card data uses
@@ -2173,8 +2210,13 @@ class TermAuthority:
             if re.search(rf"\b{re.escape(en_lower)}\b", text_lower):
                 candidates.add(display_en)
 
-        # Sort by length descending so full names are resolved before abbreviations.
-        candidates = sorted(candidates, key=lambda x: (-len(x), x.lower()))
+        # Sort by length descending so full names are resolved before
+        # abbreviations. The candidate itself breaks ties, which makes the
+        # order total: two spellings of one name (the text's "Lined Pockets
+        # Crimes" and the table's lowercase one) are the same length, and
+        # whichever the set yielded first became the term of the lock — a
+        # different one under each hash seed.
+        candidates = sorted(candidates, key=lambda x: (-len(x), x.lower(), x))
 
         results: list[dict] = []
         seen: set[tuple[str, str]] = set()
@@ -2237,7 +2279,7 @@ class TermAuthority:
                     card_cn = (owner or {}).get("cn", "")
                     if card_cn and r["cn"].startswith(card_cn):
                         r["deck_short"] = short + r["cn"][len(card_cn):]
-        return _drop_subsumed(results, text, covers, surfaces, frozenset(keep))
+        return _text_order(_drop_subsumed(results, text, covers, surfaces, frozenset(keep)), text)
 
     # --- CN->EN source extraction (dictionary lookup) -------------------------
 
@@ -2325,7 +2367,8 @@ class TermAuthority:
 
         Each hit resolves to its official English; a CN name shared by several
         cards (迪门家族水手 -> Dimun Pirate AND Dimun Corsair) is reported as a
-        collision carrying every candidate.
+        collision carrying every candidate. The terms come back in the order
+        the text has them (see _text_order).
         """
         if not text:
             return []
@@ -2395,9 +2438,11 @@ class TermAuthority:
             keys = by_len.get(L)
             if not keys:
                 continue
-            windows: set[str] = set()
-            for m in re.finditer(rf"(?=([一-鿿]{{{L}}}))", text):
-                windows.add(m.group(1))
+            # In the order the text has them, once each. A set made the order
+            # of these hits (and, past the cap, which hits) depend on the
+            # process's hash seed.
+            windows = dict.fromkeys(
+                m.group(1) for m in re.finditer(rf"(?=([一-鿿]{{{L}}}))", text))
             for w in windows:
                 if w in matched or w in seen_terms:
                     continue
@@ -2407,9 +2452,9 @@ class TermAuthority:
                                          hit, results, seen_terms)
                     fuzzy_emitted += 1
                     if fuzzy_emitted >= FUZZY_CAP:
-                        return results
+                        return _text_order(results, text)
 
-        return results
+        return _text_order(results, text)
 
     def get_slang_for_text(self, text: str) -> list[dict]:
         """Scan source text for community slang/jargon (lowercase-prose tolerant).

@@ -200,7 +200,7 @@ def run_script(name: str, args: list[str]) -> tuple[bool, str]:
     return result.returncode == 0, output
 
 
-def pre_translation(source_path: Path, date: str | None, article_type: str, direction: str, verbose_terms: bool = False) -> tuple[dict, bool]:
+def pre_translation(source_path: Path, direction: str, verbose_terms: bool = False) -> tuple[dict, bool]:
     """Run all preprocessing steps. Returns the report and overall success."""
     all_ok = True
     # 清理上次 pre 遗留的陈旧临时文件（>1 小时），避免 /tmp 长期累积。不能清理本次/
@@ -275,8 +275,6 @@ def pre_translation(source_path: Path, date: str | None, article_type: str, dire
     data = {
         "command": "pre",
         "source": str(source_path),
-        "date": date or "auto",
-        "type": article_type,
         "direction": direction,
         "lock_built": lock_built,
         "lock_path": str(lock_file),
@@ -297,9 +295,6 @@ def main():
 
     pre = subparsers.add_parser("pre", help="Pre-translation preprocessing (prints a JSON envelope)")
     pre.add_argument("source", help="Source file to translate")
-    pre.add_argument("--date", help="Article date (YYYY-MM)")
-    pre.add_argument("--type", choices=["meta", "bc-proposal", "card-analysis", "patch-notes", "general"],
-                     default="general", help="Article type")
     pre.add_argument("--direction", choices=DIRECTIONS, required=True,
                      help="Translation direction (EN->CN or CN->EN): selects how the source's terms are extracted")
     pre.add_argument("--verbose-terms", action="store_true", help="Emit full term lists (default: counts + top 5)")
@@ -310,8 +305,7 @@ def main():
     if not source_path.exists():
         json_output(None, errors=[f"Source file not found: {args.source}"], exit_code=1)
 
-    report, ok = pre_translation(source_path, args.date, args.type, args.direction,
-                                 verbose_terms=args.verbose_terms)
+    report, ok = pre_translation(source_path, args.direction, verbose_terms=args.verbose_terms)
     json_output(report, exit_code=0 if ok else 1)
 
 

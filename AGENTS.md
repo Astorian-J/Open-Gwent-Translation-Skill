@@ -182,13 +182,6 @@ python3 scripts/auto_pipeline.py pre source.md --direction encn
 - `--direction`: REQUIRED. Translation direction, `encn` (EN→CN) or `cnen`
   (CN→EN). Selects how the source is extracted for the lock: English card
   names/terms for `encn`, Chinese ones for `cnen`. Never inferred from the text.
-- `--date`: Article date in `YYYY-MM` format. Optional; used for metadata only.
-- `--type`: Article type. Choices:
-  - `meta` — meta report / tier list
-  - `bc-proposal` — Balance Committee proposal
-  - `card-analysis` — single card or small set analysis
-  - `patch-notes` — official patch notes
-  - `general` — default, catch-all
 - `--verbose-terms`: emit the FULL `card_references` / `locked_terms` /
   `ambiguous_terms` / `pending_terms` lists. By default the envelope carries complete
   counts plus a top-5 sample of each big list (so a card-heavy article cannot
@@ -201,8 +194,6 @@ JSON data:
 {
   "command": "pre",
   "source": "source.md",
-  "date": "2026-05",
-  "type": "general",
   "direction": "encn",
   "lock_built": true,
   "lock_path": "/tmp/lock.json",
