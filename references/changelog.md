@@ -66,7 +66,7 @@
     `pending_terms.md`，与改动无关）。`_t_official_keyword_data` 加的断言在 `6449cbd` 上报 FAIL（`a variant of 罪行迪迦 is
     registered as a name of its own: ['宝箱罪行迪迦']`）；只做第一个提交（删罪行迪迦那一行）之后仍报 FAIL
     （`传统破烂岛 is registered as a name: it is the Skellige deck, not Fruits Midrange`）
-  - 变异（`.scratch/r1221b_mutations.py`，不入库）：17 个里抓住 15 个。抓住的：把删掉的三行原样加回来、换一个英文键加回来、
+  - 变异（源仓库的 `.scratch/rows-1221/author/r1221b_mutations.py`，不入库）：17 个里抓住 15 个。抓住的：把删掉的三行原样加回来、换一个英文键加回来、
     加回来一个别的变体写法（罪行迪迦、破烂怪各一种；在反向词表里另登记一个键指向含「破烂怪」的名字也算）；把生效的中文换成
     别的写法（罪行迪迦、破烂怪、cultist）或列出两个写法（罪行迪迦、破烂怪）；把生效的中文删掉；去掉 cultist 的
     `SK archetype` 标记。存活的 2 个是故意做的：删掉那两处备注，用例照过，说明备注列不参与匹配
@@ -91,11 +91,14 @@
   - 终审（对第三个提交和「留给用户」的补充）Must 0 / Should 1 / Nice 3，都在第七个提交里处理：「没报的 3 个」里
     `armor sk`、`rain sk` 其实仍被拦（要的是 Armor abuse / Rain deck），说法改准；指向的裁决条目写明是 2026-12-18 的；
     破烂怪那段的清单式断言在用例注释和这里都写明「新加合法卡组名时同步清单」；PR 正文的标题写明编号
+  - 补核（README 同步 + 终审意见的处理）Must 0 / Should 0 / Nice 1，在第八个提交里处理：指向草稿脚本的路径写明在源仓库的
+    `.scratch/` 下
   - 复审时审查者遇到过一次、之后没再出现的失败（`the registered alias stopped passing for '互口岛这个版本很弱。'`，当时三个
-    任务并行），根因没查到。作者做的一个实验（`.scratch/rows-1221/torn_table.py`，不入库）：把 `competitive_terms.md`
-    截到 `cultist` 那一行之后，用例报的就是这一条——门禁每次建锁都另起子进程从磁盘重读词表，词表只写了一半时读到的
-    是半份（自然写法 Armor abuse 来自反向词表、照旧通过，别名 armor sk 来自被截掉的那一行、被拦）。审查者当时的变异
-    正是改写这份词表，但并行任务是否撞上了这一点没法证实
+    任务并行），根因没查到。作者做的一个实验（源仓库的 `.scratch/rows-1221/torn_table.py`，不入库；审查者补核时重跑属实）：
+    把 `competitive_terms.md` 截到 `cultist` 那一行之后，用例报的就是这一条——门禁每次建锁都另起子进程从磁盘重读词表，
+    词表只写了一半时读到的是半份（自然写法 Armor abuse 来自反向词表、照旧通过，别名 armor sk 来自被截掉的那一行、被拦）。
+    这个实验只说明读到半份词表会得到一模一样的失败，不说明那一次确实读到了半份：按审查者的记录，那份副本是他的脚本
+    串行准备的（删旧目录、整份拷贝、改写词表、再起子进程），没有别的任务往里写
 - **没有改的两行**（仓库主人裁决，现状就是对的）：
   - `siege`：打法词行 `siege → 攻城` 被同名卡牌 `Siege → 围攻` 盖住，英→中不生效。首字母大写的 `Siege decks`、`Siege lists`、
     `Siege archetype` 被当成卡牌锁成「围攻」：译「围攻卡组」（`Siege archetype` 译「围攻体系」）通过，译「攻城卡组」被报
