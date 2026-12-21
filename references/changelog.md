@@ -96,7 +96,20 @@
     能办到的，另开改动
   - 中→英方向（审查者顺带发现，既有行为）：`迪迦` 是 `Syndicate` 的社区叫法，纠错层只看中文源文里有没有「迪迦」。中文里出现
     任何一个以「迪迦」结尾的卡组名（词表里有 11 个：大奖迪迦、罪行迪迦、火誓者迪迦等），都会要求英文译文里有 `Syndicate`：
-    「大奖迪迦很强。」译 `Jackpot Yago is strong.` 被报 `迪迦 -> Syndicate`。17 组译文都是英→中，不受影响
+    「罪行迪迦很强。」译 `Lined Pockets Crimes is strong.` 被报 `迪迦 -> Syndicate`，英文里带上 `Syndicate`
+    （`Lined Pockets Crimes is a strong Syndicate deck.`）就通过。17 组译文都是英→中，不受影响
+  - 中→英方向另一类既有行为（核对上一条的例句时量到）：英文键以阵营缩写结尾的条目有 40 个（`jackpot sy`、`firesworn sy`、
+    `siege nr`、`alchemy sk` 这类）。「大奖迪迦很强。」译 `Jackpot Yago is a strong Syndicate deck.` 被报
+    `大奖迪迦 -> jackpot sy`，写成 `Jackpot SY is a strong Syndicate deck.` 才通过。40 个逐个量过（中文源文写这个词，
+    英文写去掉阵营缩写的样子，如 `Jackpot is a strong deck.`）：37 个被自己的锁拦；没报的 3 个是 `armor sk`、`rain sk`
+    （它们的锁要的是英文列里的 Armor abuse / Rain deck，这两个键是 2026-12-18 留下的别名，见 `term_decisions.md` 同日
+    条目）和 `vampires mo`（「吸血鬼」在中→英索引里另有英文 `vampire`，译文里有 `Vampire` 就满足）。2026-12-18 只改了
+    互口岛 / 下雨岛 / 蛆妈 三个，其余没动；17 组译文都是英→中，不受影响
+  - 中→英方向的模糊比对会误拦（既有行为）：提取时把源文里每 4–6 个汉字的窗口和卡名比，编辑距离为 1 就当成那张卡。
+    「吸血鬼女」（Alp）和「鹰身女妖蛋」（Harpy Egg）去掉最后一个字都是另一个已知的名字，于是中文里「吸血鬼」「鹰身女妖」
+    后面跟任何一个汉字都会被当成这两张卡：「吸血鬼很强。」译 `Vampires are strong this patch.` 被报 `吸血鬼很 -> Alp`，
+    「鹰身女妖很强。」译 `Harpy is strong.` 被报 `鹰身女妖很 -> Harpy Egg`。这样的卡名在模糊比对的 727 个里只有这 2 个
+    （按「去掉最后一个字是已知名字」数）；别的形式的误拦没有量。17 组译文都是英→中，不受影响
   - `competitive_terms.md` 缩写列里有一百多行填的是类型标注（`SY deck`、`SK archetype`、`SY leader` 这类），门禁把它们当缩写
     处理，影响没有实测（审查者顺带发现）。按「阵营缩写 + deck / archetype / leader / strategy / mechanic / resource」数是
     111 行；口径略有出入：不算 `SY/ST` 是 110，再算上 `NG/SY`、`Neutral` 是 113
