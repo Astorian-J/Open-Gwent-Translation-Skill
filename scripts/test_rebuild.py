@@ -1367,26 +1367,36 @@ def _t_official_keyword_data() -> tuple[str, str]:
     if left != ["Lined Pockets Crimes -> 罪行迪迦"]:
         return ("FAIL", f"encn: Lined Pockets Crimes is no longer locked to 罪行迪迦 alone: {left}")
     # CN->EN: a variant carries the deck type, so it asks for the English too.
-    # (Syndicate is asked for by another lock: 迪迦 is Syndicate's nickname.)
-    if _gate("宝箱罪行迪迦很强。", "Lined Pockets Crimes is a strong Syndicate deck.", "cnen"):
-        return ("FAIL", f"cnen: the variant 宝箱罪行迪迦 is blocked: "
-                        f"{_gate('宝箱罪行迪迦很强。', 'Lined Pockets Crimes is a strong Syndicate deck.', 'cnen')}")
+    # (Syndicate is asked for by another lock of this source: 迪迦 is
+    # Syndicate's nickname.)
+    left = _gate("宝箱罪行迪迦很强。", "Lined Pockets Crimes is a strong Syndicate deck.", "cnen")
+    if left:
+        return ("FAIL", f"cnen: the variant 宝箱罪行迪迦 is blocked: {left}")
     left = _gate("宝箱罪行迪迦很强。", "The treasure-crime deck is strong.", "cnen")
     if not [v for v in left if "罪行迪迦" in v]:
         return ("FAIL", f"cnen: 宝箱罪行迪迦 no longer asks for Lined Pockets Crimes: {left}")
     # 破烂怪 is the Monsters deck with the Fruits leader; 破烂岛 is the
     # Skellige deck of the same kind. The deck-name row "Fruits Midrange |
     # 传统破烂岛" named the Skellige one, so it is no name for Fruits Midrange.
+    # The only longer known names around 破烂怪 are the table's own deck
+    # names; another one would absorb 破烂怪 inside it, as 宝箱罪行迪迦 did.
     if "传统破烂岛" in ta.cn_entries or "传统破烂岛" in ta._cn_to_ens:
         return ("FAIL", "传统破烂岛 is registered as a name: it is the Skellige deck, not Fruits Midrange")
+    longer = sorted(c for c in ta.cn_entries if "破烂怪" in c and c != "破烂怪")
+    if longer != ["带丹德里恩传奇诗人的破烂怪", "蟹蜘蛛破烂怪", "蟹蜘蛛领袖破烂怪", "雅加婆婆破烂怪"]:
+        return ("FAIL", f"another name around 破烂怪 is registered: {longer}")
     left = _gate("Fruits Midrange is strong this patch.", "破烂怪这个版本很强。", "encn")
     if left:
         return ("FAIL", f"encn: 破烂怪 for Fruits Midrange is blocked: {left}")
+    left = _gate("Fruits Midrange is strong this patch.", "传统破烂怪这个版本很强。", "encn")
+    if left:
+        return ("FAIL", f"encn: 破烂怪 with a modifier is blocked for Fruits Midrange: {left}")
     left = _gate("Fruits Midrange is strong this patch.", "传统破烂岛这个版本很强。", "encn")
     if left != ["Fruits Midrange -> 破烂怪"]:
         return ("FAIL", f"encn: Fruits Midrange is no longer locked to 破烂怪 alone: {left}")
-    if _gate("破烂怪这个版本很强。", "Fruits Midrange is strong this patch.", "cnen"):
-        return ("FAIL", f"cnen: 破烂怪 is blocked: {_gate('破烂怪这个版本很强。', 'Fruits Midrange is strong this patch.', 'cnen')}")
+    left = _gate("破烂怪这个版本很强。", "Fruits Midrange is strong this patch.", "cnen")
+    if left:
+        return ("FAIL", f"cnen: 破烂怪 is blocked: {left}")
     left = _gate("传统破烂岛这个版本很强。", "The Skellige jank deck is strong this patch.", "cnen")
     if left:
         return ("FAIL", f"cnen: 传统破烂岛 still asks for Fruits Midrange: {left}")
@@ -1398,18 +1408,20 @@ def _t_official_keyword_data() -> tuple[str, str]:
         return ("FAIL", f"cultist is no longer 邪教徒 with the SK archetype mark: {entry['cn']!r} {entry['abbrevs']}")
     if "cultist" in [e.lower() for e in ta._cn_to_ens.get("火誓者", [])]:
         return ("FAIL", f"火誓者 still takes cultist as its English: {ta._cn_to_ens['火誓者']}")
-    if _gate("SK cultist is strong.", "岛邪教徒很强。", "encn"):
-        return ("FAIL", f"encn: SK next to cultist no longer takes 邪教徒: {_gate('SK cultist is strong.', '岛邪教徒很强。', 'encn')}")
-    if _gate("火誓者这个版本很强。", "Firesworn are strong this patch.", "cnen"):
-        return ("FAIL", f"cnen: 火誓者 is blocked: {_gate('火誓者这个版本很强。', 'Firesworn are strong this patch.', 'cnen')}")
+    left = _gate("SK cultist is strong.", "岛邪教徒很强。", "encn")
+    if left:
+        return ("FAIL", f"encn: SK next to cultist no longer takes 邪教徒: {left}")
+    left = _gate("火誓者这个版本很强。", "Firesworn are strong this patch.", "cnen")
+    if left:
+        return ("FAIL", f"cnen: 火誓者 is blocked: {left}")
     left = _gate("火誓者这个版本很强。", "Cultists are strong this patch.", "cnen")
     if left != ["火誓者 -> firesworn"]:
         return ("FAIL", f"cnen: 火誓者 is no longer locked to firesworn alone: {left}")
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
-                    "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
-                    "but neither the bare word fruits nor capitalized Fruits / Tutor as cards; "
-                    "罪行迪迦 is a deck type whose variants are no names of their own; Fruits "
-                    "Midrange is 破烂怪 alone; 火誓者 is Firesworn alone")
+                     "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
+                     "but neither the bare word fruits nor capitalized Fruits / Tutor as cards; "
+                     "罪行迪迦 is a deck type whose variants are no names of their own; Fruits "
+                     "Midrange is 破烂怪 alone; 火誓者 is Firesworn alone")
 
 
 def _t_chinese_name_matching() -> tuple[str, str]:
