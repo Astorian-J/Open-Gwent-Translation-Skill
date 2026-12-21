@@ -12,7 +12,7 @@ Machine translation of Gwent content breaks in predictable ways: official card n
 
 - **Bidirectional & direction-aware** — EN→CN with a Bilibili-player community tone (short punchy sentences, active voice); CN→EN into natural English that keeps community terms and never flags the English card names in its own output as residue. The direction is a required argument of every pipeline command (`--direction encn` / `cnen`) and drives the pack, the term lock and the gate; it is never inferred from the text.
 - **1381 cards, locked verbatim** — Every card's official EN/CN name, category, attributes (rarity / faction), and ability text is loaded from CDPR's official data and enforced verbatim. Card info is never re-translated freely. Card data is fetched at install time (run `install.sh` or `scripts/build_effect_reference.py --fetch`); it is not committed to the repo — see NOTICE.
-- **58 community deck names + 194 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
+- **56 community deck names + 194 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
 - **Untranslated output is blocked** — `finish` refuses an output that is not a translation: Chinese left in a CN→EN result, an EN→CN result that is still mostly English (judged by proportion — see the known gaps in [AGENTS.md](AGENTS.md)), or a verbatim copy of the source. The full and the lite gate both enforce it.
 - **Slang & jargon injection** — English slang (op, brick, tutor, mulligan, on steroids, sweet spot...) is detected in the source and pre-injected with the intended translation, so it stops coming out as gibberish.
 - **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud". The pack also tells the translator to read the whole text before writing, keep every reference clear, and write for the target-language reader.
@@ -140,7 +140,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 58 deck names + 194 competitive terms / slang
+│   ├── competitive_terms.md     # 56 deck names + 194 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched by build_effect_reference.py; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -191,7 +191,7 @@ A small sample — the full set lives in `references/`.
 | Devotion Knights | 赤诚骑士北 |
 | GN Movement | 孽鬼跳松 |
 | Aristocrats | 状态帝国 |
-| Lined Pockets Crimes | 宝箱罪行迪迦 |
+| Lined Pockets Crimes | 罪行迪迦 |
 | Blaze of Glory Eist Warriors | 荣耀圣焰征战 |
 
 **Faction aliases**: Northern Realms → 北, Skellige → 岛, Monsters → 怪, Nilfgaard → 帝, Scoia'tael → 松, Syndicate → 迪迦.

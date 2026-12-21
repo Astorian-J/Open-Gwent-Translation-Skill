@@ -145,7 +145,7 @@
 | elves | 精灵 | ST archetype | Pointy-ear deck |
 | dwarves | 矮人 | ST archetype | Short deck |
 | crimes | 罪行 | SY mechanic | Trigger Intimidate |
-| lined pockets crimes | 罪行迪迦 | SY deck | Lined Pockets + Crimes archetype |
+| lined pockets crimes | 罪行迪迦 | SY deck | Lined Pockets + Crimes archetype. 罪行迪迦 is the deck type; words around it only name a variant (宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号), so no variant is a name of its own |
 | coins | 硬币 | SY resource | Spend for effects |
 | hoard | 囤积 | SY mechanic | Effect with enough coins |
 | tribute | 献金 | SY cost | Pay coins for effect |
@@ -159,14 +159,13 @@
 | machine | 机械 | NR archetype | Siege engines |
 | siege | 攻城 | | Siege row focus |
 | revenant | 亡魂 | | Undead unit |
-| cultist | 邪教徒 | | Worship-related unit |
+| cultist | 邪教徒 | SK archetype | Worship-related unit; 火誓者 is Firesworn, the SY archetype |
 | knight | 骑士 | | Cavalry unit |
 | bandit | 匪徒 | | Criminal unit |
 | druid | 德鲁伊 | SK archetype | Nature magic |
 | pirate | 海盗 | SK archetype | Ship/sea theme |
 | self-wound | 自残 | SK archetype | Damage own units |
 | warrior | 战士 | SK archetype | Combat focus |
-| cultist | 火誓者 | SK archetype | Fire worshippers |
 | rain | 雨 | SK archetype | Weather damage |
 | alchemy | 炼金 | SY/ST archetype | Potion deck |
 | firesworn | 火誓者 | SY archetype | Fire cult |
@@ -240,8 +239,6 @@
 | GN Movement | 孽鬼跳松 | lerio2 article |
 | Eist Warriors | 埃斯特征战 | lerio2 article |
 | Selfwound Armor Nekker | 孽鬼自残 | lerio2 article |
-| Lined Pockets Crimes | 宝箱罪行迪迦 | lerio2 article |
-| Fruits Midrange | 传统破烂岛 | lerio2 article |
 | Inspired Zeal Viraxas (Homelander deck) | 大金北 | lerio2 article |
 | Melitele / Temple decks | 神庙北 | lerio2 article |
 | Tactical Decision Constructs | 帝国构造体（战术决策领袖） | lerio2 article |

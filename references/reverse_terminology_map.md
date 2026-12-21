@@ -33,7 +33,7 @@ For translating Chinese Gwent articles into English.
 | 互口岛 | Armor abuse | SK deck nickname; armor sk / Armor Exploit deck stay as aliases; the Armor abuse row of competitive_terms.md (2026-12-21) only adds the SK archetype mark to this entry |
 | 下雨岛 | Rain deck | SK deck nickname; rain sk stays as an alias |
 | 蛆妈 | Fruits | MO deck nickname |
-| 破烂怪 | Fruits midrange | |
+| 破烂怪 | Fruits midrange | 破烂怪 is the Monsters deck with the Fruits leader; 破烂岛 is the Skellige deck of the same kind, so 传统破烂岛 is no name for it |
 | 蟹蜘蛛 | Arachas Swarm | |
 | 毒奶 | enemy boost (NG) / poison | Context-dependent |
 | 铺场惩罚 | wide punish | Board-wide removal / punish |

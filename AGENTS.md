@@ -496,7 +496,13 @@ All translation rules and data live in `references/`:
   Patricidal Fury with Regis); the term in front of "with" is not locked on its
   own, the card after it is locked as anywhere else. "Abbreviations Inside Deck
   Names" says how a card's abbreviation is written at the start of a deck name
-  (GN → 孽鬼).
+  (GN → 孽鬼). A name registered again by a later row keeps its first Chinese
+  and type: that row adds only its aliases and abbreviations to the entry, but
+  its own Chinese still becomes a known name and a CN->EN key. So no second
+  row for a variant of a deck type — 罪行迪迦 is the type, 宝箱罪行迪迦 only
+  a variant: a term's Chinese is not counted inside a longer known name, and
+  the type would be absorbed inside its own variant — and none that carries
+  another term's Chinese (cultist is 邪教徒; 火誓者 is firesworn).
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.
