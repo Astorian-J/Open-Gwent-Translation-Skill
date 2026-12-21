@@ -188,6 +188,7 @@
 | self-wound sk | 自残岛 | SK archetype | Self-damage |
 | armor sk | 互口岛 | SK archetype | Armor abuse |
 | armor spam | 互口岛 | SK archetype | Armor abuse |
+| Armor abuse | 互口岛 | SK archetype | Same deck, spelled as in the quick tables |
 | soldiers nr | 士兵北 | NR archetype | Soldier synergy |
 | mages nr | 法师北 | NR archetype | Mage synergy |
 | siege nr | 攻城北 | NR archetype | Machine focus |
