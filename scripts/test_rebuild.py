@@ -1295,6 +1295,12 @@ def _t_official_keyword_data() -> tuple[str, str]:
             return ("FAIL", f"cnen: natural English blocked for {source!r}: {_gate(source, translation, 'cnen')}")
         if alias and _gate(source, alias, "cnen"):
             return ("FAIL", f"cnen: the registered alias stopped passing for {source!r}")
+    # The English the gate asks for 互口岛 still begins with Armor abuse, as
+    # decided on 2026-12-18: the row that marks it an SK archetype in
+    # competitive_terms.md (2026-12-21) must not re-spell or re-order it.
+    left = [v for v in _gate("互口岛这个版本很弱。", "这个版本很弱。", "cnen") if v.startswith("互口岛")]
+    if not left or "Armor abuse /" not in left[0]:
+        return ("FAIL", f"cnen: the English asked for 互口岛 no longer begins with Armor abuse: {left}")
     # The other direction gains from the same rows: lowercase armor abuse / rain deck
     # used to be locked only as their single words (armor, rain).
     source = "The armor abuse deck and the rain deck are strong."
@@ -2777,10 +2783,17 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
     not do). Inside a deck name it is the deck name's last character:
     "Devotion Knights (NR)" is 赤诚骑士北, and the gate used to demand 北方领域
     on top of it. The abbreviation itself never stays in the Chinese."""
+    # "Armor abuse (SK)" is how the quick tables spell the deck (lite/SKILL.md,
+    # lite/AGENTS.md, flash/SKILL.md). The gate knew only armor spam and armor
+    # sk, so it demanded 史凯利格 on top of 互口岛 (user's ruling, 2026-12-21:
+    # the table takes the spelling, the quick tables stay as they are).
     for source, translation in (("Devotion Knights (NR) is strong.", "赤诚骑士北很强。"),
                                 ("NR Devotion Knights is strong.", "赤诚骑士北很强。"),
                                 ("Devotion Knights (NR) is strong.", "北方领域的赤诚骑士北很强。"),
-                                ("Armor spam (SK) is strong.", "互口岛很强。")):
+                                ("Armor spam (SK) is strong.", "互口岛很强。"),
+                                ("Armor abuse (SK) is strong.", "互口岛很强。"),
+                                ("armor abuse (SK) is strong.", "互口岛很强。"),
+                                ("Armor abuse (SK) is strong.", "史凯利格的互口岛很强。")):
         violations = _gate(source, translation, "encn")
         if violations:
             return ("FAIL", f"a faction abbreviation inside a deck name is blocked: {source!r}: {violations}")
@@ -2818,6 +2831,14 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
     if not [v for v in _enforce("NR Devotion Knights is strong.", "NR 赤诚骑士北很强。", "encn")["violations"]
             if "NR" in v.get("found_in_translation", "")]:
         return ("FAIL", "an NR left in front of its own deck name is not reported")
+    # The same for the quick tables' spelling: SK still never stays, and an SK
+    # that also stands alone still needs the full name.
+    if not [v for v in _enforce("Armor abuse (SK) is strong.", "SK 的互口岛很强。", "encn")["violations"]
+            if "SK" in v.get("found_in_translation", "")]:
+        return ("FAIL", "an SK left in front of Armor abuse is not reported")
+    if not [v for v in _gate("SK is strong this patch. Armor abuse (SK) is strong too.", "互口岛很强。", "encn")
+            if v.startswith("SK")]:
+        return ("FAIL", "an SK that also stands alone no longer requires the full name next to Armor abuse")
     # A card's abbreviation next to a deck name is the card, not the deck.
     left = [v for v in _enforce("GN Eist Warriors is strong.", "埃斯特征战很强。", "encn")["violations"]
             if v["canonical_en"] == "Golden Nekker"]

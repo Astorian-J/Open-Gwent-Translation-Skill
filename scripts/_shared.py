@@ -464,17 +464,19 @@ def _deck_name_spans(text: str, surfaces: dict[str, set[str]], entries: dict[str
     """Where `text` holds the table's deck names: (start, end, canonical_en, cn).
 
     With `archetypes_of`, also the archetype terms of those factions
-    ("Armor spam (SK)"): the row says so in the abbreviations column
-    ("SK archetype").
+    ("Armor spam (SK)", "Armor abuse (SK)"): the row says so in the
+    abbreviations column ("SK archetype"), whichever table registered the
+    term. "Armor abuse" is registered by the reverse map and only marked in
+    competitive_terms.md — the first table to register a name decides its
+    type (see TermAuthority._register).
     """
     spans: list[tuple[int, int, str, str]] = []
     for key, entry in sorted(entries.items()):
         flags = 0
         if entry.get("type") == "deck_name":
             spellings = sorted(surfaces.get(entry["canonical_en"], ()))
-        elif entry.get("type") == "competitive" and any(
-                a.strip() in {f"{faction} archetype" for faction in archetypes_of}
-                for a in entry.get("abbrevs", [])):
+        elif any(a.strip() in {f"{faction} archetype" for faction in archetypes_of}
+                 for a in entry.get("abbrevs", [])):
             spellings = [entry["canonical_en"], *entry.get("aliases", [])]
             flags = re.IGNORECASE
         else:

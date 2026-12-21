@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-21 — 门禁：`Armor abuse (SK)` 按互口岛处理；用户确认四条边界保持现状
+
+- **背景**（仓库主人 2026-12-21 用问答题答复，全文见 `term_decisions.md` 同日各条）：
+  - `Armor abuse (SK)`：三份速查表（`lite/SKILL.md`、`lite/AGENTS.md`、`flash/SKILL.md`）都写着 `Armor abuse (SK) → 互口岛`，
+    门禁却只认词表里的 `armor spam`、`armor sk`。原文写 `Armor abuse (SK) is strong this patch.`、译文照速查表写
+    「互口岛很强。」会被拦，要求括号里的 SK 写成「史凯利格」；同一句写成 `Armor spam (SK)` 就能过。用户选了「词表收进
+    Armor abuse」，速查表不动
+  - 另外四件同时确认保持现状，都不改代码：「北方」「群岛」单独出现不算全称；「<关键词或阵营术语> with <一张卡>」的句子
+    继续按现起的卡组名处理；锁表条目保持原文首次出现的顺序（上一节 PR 的延伸）；描述性卡组名不强制
+- **改了什么**：
+  - `competitive_terms.md`：在 `armor spam` 后加一行 `| Armor abuse | 互口岛 | SK archetype | … |`。`Armor abuse` 这个名字
+    原本由 `reverse_terminology_map.md` 先登记成普通术语（2026-12-18 定的中→英写法）；同一个键再登记时只合并别名和缩写，
+    类型以先登记的为准（`TermAuthority._register`），所以这一行只是给它并进「SK archetype」这个标记
+  - `_shared.py` 的 `_deck_name_spans`：认「某一阵营的打法词」时不再要求词条类型是 competitive，只看缩写列有没有
+    「<阵营> archetype」——函数的说明文字本来就是这么写的。不去掉这个判断，上面那一行不生效。带这种标记的只有
+    `competitive_terms.md` 里的打法词行和这一行，其余词条不受影响
+  - 三份速查表没动
+- **验证**：
+  - `Armor abuse (SK) is strong this patch.` 译「互口岛很强。」通过，小写的 `armor abuse (SK)` 同样。SK 另有单独出现时仍只认
+    全称（`SK is strong this patch. Armor abuse (SK) is strong too.` 译「互口岛很强。」仍报 SK）；SK 留在译文里照报
+    （`SK 的互口岛很强。`）。中→英方向期望的英文仍是 `Armor abuse / armor sk / armor spam / Armor Exploit deck`
+  - 17 组用户自己译过的文章（`41cc349` → 本分支，同一份译文、同为 `PYTHONHASHSEED=0`，走完整门禁）：17 组的通过与否、
+    违规条目逐条相同（少 0 条、多 0 条）。17 篇原文里都没有 armor abuse
+  - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（用例数和检查项数都不变）
+  - 新断言在 `41cc349` 上：`_t_faction_abbreviation_in_deck_names` 报 FAIL
+    （`a faction abbreviation inside a deck name is blocked: 'Armor abuse (SK) is strong.': ['SK -> 史凯利格']`）；
+    `_t_official_keyword_data` 在旧代码上也 PASS，它新加的那条是防回归的
+  - 变异（`.scratch/r1221_mutations.py`，不入库）：7 个抓住 6 个。存活的 1 个是把词表那一行的英文改成小写——等价变异，
+    同一个名字的写法以先登记的表为准
+- **用例**（用例数不变，仍是 63 项）：`_t_faction_abbreviation_in_deck_names` 加了 `Armor abuse (SK)` 与小写写法译互口岛通过、
+  写全称也通过、SK 留在译文里报、SK 另有单独出现仍要求全称；`_t_official_keyword_data` 加了中→英期望的英文仍以
+  `Armor abuse` 开头
+
 ## 2026-12-20 — 门禁报告的条目顺序固定，删 `--date` / `--type`
 
 - **背景**（仓库主人 2026-12-20 的两条裁决，即 2026-12-19「精简」一节「留给用户」的两项）：
@@ -197,14 +230,17 @@
     7 个说法全都是卡组名，其中 5 个的前一段是单个词——关键词 `Rain`（`Rain with Fulmar and Rioghan`）、`Zeal`
     （`but Zeal with Viraxas`）、`Assimilate`（`Assimilate with Cadaverine`），阵营 `Scoia'tael`（`Scoia'tael with
     Prism Pendant`），卡组俗称 `Jackpot`（`Cache and Jackpot with Imke`）；另两个是多词卡名开头（`Tactical Decision
-    with Nauzicca Brigade`、`greedy Patricidal Fury with Regis`）。代价是这类句子里被漏掉的关键词门禁不查
+    with Nauzicca Brigade`、`greedy Patricidal Fury with Regis`）。代价是这类句子里被漏掉的关键词门禁不查。
+    **2026-12-21 用户确认保持现状**
   - 已知边界 6：with 两侧硬换行不覆盖（`Fury\nwith Regis`、`with\nRegis`）；`Devotion Knights` 和 `(NR)` 之间只隔
     一个换行时只认全称；`Fulmar with Rain` 不覆盖（`rain` 先落到词条「雨」）
   - 已知边界 7：GN 在卡组名末尾（`Movement GN`、`Spella'tael GN`）不触发「卡组语境」——你的文章里这些篇另有别处
     的卡组语境，所以没处理
   - `Armor abuse (SK)`：`Armor abuse` 这个写法不在词表里（只有 `armor spam`、`armor sk`）。速查表这一行原文真写出
-    括号里的 `(SK)` 时，括号里的 SK 仍会被要求写成「史凯利格」。要么把 `armor abuse` 收进词表，要么改速查表那一行
-  - 「北方」「群岛」单独出现不算全称。按「单独出现写全称」执行；用户 6 月的译文里写了 7 次和 4 次
+    括号里的 `(SK)` 时，括号里的 SK 仍会被要求写成「史凯利格」。要么把 `armor abuse` 收进词表，要么改速查表那一行。
+    **2026-12-21 已处理**：用户选了把 `Armor abuse` 收进词表，见「2026-12-21」一节
+  - 「北方」「群岛」单独出现不算全称。按「单独出现写全称」执行；用户 6 月的译文里写了 7 次和 4 次。
+    **2026-12-21 用户确认：不算全称**
 
 ## 2026-12-19 — 精简：删掉不在执行路径上的代码和命令清单，命令统一写 python3
 
