@@ -1295,12 +1295,19 @@ def _t_official_keyword_data() -> tuple[str, str]:
             return ("FAIL", f"cnen: natural English blocked for {source!r}: {_gate(source, translation, 'cnen')}")
         if alias and _gate(source, alias, "cnen"):
             return ("FAIL", f"cnen: the registered alias stopped passing for {source!r}")
-    # The English the gate asks for 互口岛 still begins with Armor abuse, as
-    # decided on 2026-12-18: the row that marks it an SK archetype in
-    # competitive_terms.md (2026-12-21) must not re-spell or re-order it.
+    # The English the gate asks for 互口岛 is still spelled and ordered as
+    # decided on 2026-12-18, and it is asked for 互口岛 alone. The row that
+    # marks Armor abuse an SK archetype in competitive_terms.md (2026-12-21)
+    # registers the name a second time, and a second table only adds to the
+    # entry: another order would show in what is asked, another Chinese in
+    # that row would add a CN->EN lock of its own without EN->CN noticing.
     left = [v for v in _gate("互口岛这个版本很弱。", "这个版本很弱。", "cnen") if v.startswith("互口岛")]
-    if not left or "Armor abuse /" not in left[0]:
-        return ("FAIL", f"cnen: the English asked for 互口岛 no longer begins with Armor abuse: {left}")
+    asked = left[0].split(" -> ", 1)[-1] if left else ""
+    if asked != "Armor abuse / armor sk / armor spam / Armor Exploit deck":
+        return ("FAIL", f"cnen: the English asked for 互口岛 was re-spelled or re-ordered: {left}")
+    stray = sorted(cn for cn, ens in TermAuthority()._cn_to_ens.items() if "Armor abuse" in ens and cn != "互口岛")
+    if stray:
+        return ("FAIL", f"cnen: Armor abuse is asked for another Chinese than 互口岛: {stray}")
     # The other direction gains from the same rows: lowercase armor abuse / rain deck
     # used to be locked only as their single words (armor, rain).
     source = "The armor abuse deck and the rain deck are strong."
@@ -2839,6 +2846,18 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
     if not [v for v in _gate("SK is strong this patch. Armor abuse (SK) is strong too.", "互口岛很强。", "encn")
             if v.startswith("SK")]:
         return ("FAIL", "an SK that also stands alone no longer requires the full name next to Armor abuse")
+    # The same the other way round: an archetype term does not reach an SK
+    # that stands alone after it.
+    for deck in ("Armor abuse (SK)", "Armor spam (SK)"):
+        if not [v for v in _gate(f"{deck} is strong. SK is fine too.", "互口岛很强。", "encn") if v.startswith("SK")]:
+            return ("FAIL", f"an SK that stands alone after {deck} no longer requires the full name")
+    # An archetype is whatever row carries the mark in its abbreviations
+    # column, so no card name and no keyword may carry it.
+    marked = [e["canonical_en"] for e in TermAuthority()._entries.values()
+              if e.get("type") not in ("competitive", "terminology")
+              and any(a.strip().endswith(" archetype") for a in e.get("abbrevs", []))]
+    if marked:
+        return ("FAIL", f"a card, keyword or deck name carries an archetype mark: {marked}")
     # A card's abbreviation next to a deck name is the card, not the deck.
     left = [v for v in _enforce("GN Eist Warriors is strong.", "埃斯特征战很强。", "encn")["violations"]
             if v["canonical_en"] == "Golden Nekker"]

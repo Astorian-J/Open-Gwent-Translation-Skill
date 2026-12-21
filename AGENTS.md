@@ -434,14 +434,16 @@ tell those apart. BC and OP are not among them: one left in the Chinese is
 judged like any other term, by whether the official Chinese appears.
 
 A faction abbreviation that only occurs inside a deck name of the table
-(Devotion Knights (NR), NR Devotion Knights, NR's Devotion Knights) or right
-after an archetype of that faction (Armor spam (SK), and Armor abuse (SK) as
-the quick tables spell it — both are 互口岛) accepts that deck name's Chinese
-(赤诚骑士北, 互口岛) as well as the faction's full name; one that also stands
-alone requires the full name (北方领域 — 北方 and 群岛 on their own are not
-the full name). A card's abbreviation is never widened that way: GN next to
-a deck name is the card. An archetype is a row whose abbreviations column
-says "<faction> archetype", whichever table registered the term.
+(Devotion Knights (NR), NR Devotion Knights, NR's Devotion Knights) or next
+to an archetype of that faction, before or after it on the same line (Armor
+spam (SK), SK Armor abuse, and Armor abuse (SK) as the quick tables spell it
+— all are 互口岛) accepts that deck name's Chinese (赤诚骑士北, 互口岛) as
+well as the faction's full name; one that also stands alone requires the full
+name (北方领域 — 北方 and 群岛 on their own are not the full name). A card's
+abbreviation is never widened that way: GN next to a deck name is the card.
+An archetype is a row whose abbreviations column says "<faction> archetype",
+whichever table registered the term. A word in between, or a line break,
+ends the name.
 Deck names the table spells in lowercase (knights nr) carry their faction
 abbreviation the same way. A no-break space (U+00A0, U+202F) in pasted web
 text counts as a space on the same line; a line break always ends a name.

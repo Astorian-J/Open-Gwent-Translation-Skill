@@ -14,8 +14,10 @@
     原本由 `reverse_terminology_map.md` 先登记成普通术语（2026-12-18 定的中→英写法）；同一个键再登记时只合并别名和缩写，
     类型以先登记的为准（`TermAuthority._register`），所以这一行只是给它并进「SK archetype」这个标记
   - `_shared.py` 的 `_deck_name_spans`：认「某一阵营的打法词」时不再要求词条类型是 competitive，只看缩写列有没有
-    「<阵营> archetype」——函数的说明文字本来就是这么写的。不去掉这个判断，上面那一行不生效。带这种标记的只有
-    `competitive_terms.md` 里的打法词行和这一行，其余词条不受影响
+    「<阵营> archetype」——函数的说明文字本来就是这么写的。不去掉这个判断，上面那一行不生效。按代码能匹配的口径
+    （缩写恰好是「某个已登记阵营 + archetype」），带这种标记的词条从 45 个变成 46 个，全是 `competitive_terms.md` 的
+    打法词行，多出来的就是 `Armor abuse`；没有卡名或关键词带这种标记（用例里有断言）。`reverse_terminology_map.md` 里
+    互口岛那一行的备注补了一句：`competitive_terms.md` 的 `Armor abuse` 行只给这个词条并进标记
   - 三份速查表没动
 - **验证**：
   - `Armor abuse (SK) is strong this patch.` 译「互口岛很强。」通过，小写的 `armor abuse (SK)` 同样。SK 另有单独出现时仍只认
@@ -26,12 +28,19 @@
   - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（用例数和检查项数都不变）
   - 新断言在 `41cc349` 上：`_t_faction_abbreviation_in_deck_names` 报 FAIL
     （`a faction abbreviation inside a deck name is blocked: 'Armor abuse (SK) is strong.': ['SK -> 史凯利格']`）；
-    `_t_official_keyword_data` 在旧代码上也 PASS，它新加的那条是防回归的
-  - 变异（`.scratch/r1221_mutations.py`，不入库）：7 个抓住 6 个。存活的 1 个是把词表那一行的英文改成小写——等价变异，
+    `_t_official_keyword_data` 在旧代码上也 PASS，它新加的那几条是防回归的
+  - 变异（`.scratch/r1221_mutations.py`，不入库）：10 个抓住 9 个。存活的 1 个是把词表那一行的英文改成小写——等价变异，
     同一个名字的写法以先登记的表为准
+- **审查**（报告 `review-report-armor-abuse-1221.md`，不入库）：首轮 Must 0 / Should 5 / Nice 3。Should 都在第二个提交里
+  处理：中→英期望的英文改成逐字比较（原来只查子串，顺序变了也过）；补上「缩写在打法词之后单独出现」的句序
+  （`Armor abuse (SK)`、`Armor spam (SK)` 各一条，后者是 main 上就有的缺口）；`term_decisions.md` 里「7 月以后的译文都写全称」
+  和「Order（精准指令）」两处说法改准；词表新行的中文列补了断言（写成别的中文时中→英会多一把硬锁）。Nice 里改了 `AGENTS.md`
+  的说法（打法词前后的缩写都算，中间隔词或换行不算），加了一条「带标记的词条不能是卡名或关键词」的断言，
+  给 `reverse_terminology_map.md` 那一行的备注补了一句同步说明
 - **用例**（用例数不变，仍是 63 项）：`_t_faction_abbreviation_in_deck_names` 加了 `Armor abuse (SK)` 与小写写法译互口岛通过、
-  写全称也通过、SK 留在译文里报、SK 另有单独出现仍要求全称；`_t_official_keyword_data` 加了中→英期望的英文仍以
-  `Armor abuse` 开头
+  写全称也通过、SK 留在译文里报、SK 在打法词之前或之后另有单独出现仍要求全称、带 archetype 标记的词条不能是卡名或
+  关键词；`_t_official_keyword_data` 加了中→英期望的英文逐字等于 `Armor abuse / armor sk / armor spam / Armor Exploit deck`，
+  以及 `Armor abuse` 只从「互口岛」这一种中文被要求
 
 ## 2026-12-20 — 门禁报告的条目顺序固定，删 `--date` / `--type`
 
