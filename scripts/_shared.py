@@ -16,7 +16,7 @@ _QUOTE_NORM = str.maketrans({
     "“": '"', "”": '"',
     "‘": "'", "’": "'",
 })
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -721,6 +721,30 @@ def _edit_distance(a: str, b: str) -> int:
                          prev[j - 1] + (0 if ca == b[j - 1] else 1))
         prev = cur
     return prev[lb]
+
+
+def stands_alone(text: str, name: str, known: Iterable[str]) -> bool:
+    """True where `name` occurs in `text` outside every longer name in `known`.
+
+    A name that only sits inside a longer known name is part of that name:
+    怀柔 inside the card 怀柔兼济, 夜宴 inside 女巫夜宴. The English -> Chinese
+    checks read old names this way (user's ruling, 2026-12-21).
+    """
+    covered: list[tuple[int, int]] = []
+    for key in known:
+        if len(key) <= len(name) or name not in key:
+            continue
+        pos = text.find(key)
+        while pos != -1:
+            covered.append((pos, pos + len(key)))
+            pos = text.find(key, pos + 1)
+    pos = text.find(name)
+    while pos != -1:
+        end = pos + len(name)
+        if all(end <= s or pos >= e for s, e in covered):
+            return True
+        pos = text.find(name, pos + 1)
+    return False
 
 
 _card_variant_index_cache: dict[str, dict] = {}

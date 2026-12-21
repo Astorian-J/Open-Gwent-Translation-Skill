@@ -121,8 +121,14 @@ def _t_cn_extraction() -> tuple[str, str]:
     # 怀柔 is the shorthand of 怀柔兼济 (Double Cross), not of Tactical Decision.
     if "siege nr" not in [e.lower() for e in ta._cn_to_ens.get("围攻北", [])]:
         detail.append(f"围攻北 is not a CN->EN key of siege nr: {ta._cn_to_ens.get('围攻北')}")
-    if "crimes" not in [e.lower() for e in ta._cn_to_ens.get("罪行迪迦", [])]:
-        detail.append(f"Crimes is not an English of 罪行迪迦: {ta._cn_to_ens.get('罪行迪迦')}")
+    # The Crimes row merges into the `crimes` entry and must not take it over:
+    # the first row decides an entry's Chinese.
+    if ta._cn_to_ens.get("罪行迪迦") != ["lined pockets crimes", "Crimes"]:
+        detail.append(f"the English of 罪行迪迦 is not [lined pockets crimes, Crimes]: {ta._cn_to_ens.get('罪行迪迦')}")
+    if ta.resolve("crimes")["cn"] != "罪行":
+        detail.append(f"the Crimes row took over the crimes entry: {ta.resolve('crimes')}")
+    if ta._cn_entries.get("罪行迪迦", {}).get("canonical_en") != "lined pockets crimes":
+        detail.append("罪行迪迦 no longer points at the lined pockets crimes entry")
     hr = ta.resolve("怀柔") or {}
     if (hr.get("canonical_en"), hr.get("cn")) != ("Double Cross", "怀柔兼济"):
         detail.append(f"怀柔 resolves to {hr.get('canonical_en')!r} {hr.get('cn')!r}, not Double Cross 怀柔兼济")
@@ -1458,20 +1464,23 @@ def _t_official_keyword_data() -> tuple[str, str]:
     left = _gate("怀柔兼济是张好卡。", "Double Cross is a good card.", "cnen")
     if left:
         return ("FAIL", f"cnen: the card 怀柔兼济 is blocked: {left}")
-    # EN->CN: the outdated-card-name check reads the same table. 怀柔 inside the
-    # card 怀柔兼济 is that card, not the old name; on its own it still is.
-    def outdated(translation: str) -> list[str]:
-        return [i for i in check_translation.check_translation(translation, direction="encn")[0]
-                if "outdated card name" in i]
-    found = outdated("不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。")
-    if found:
-        return ("FAIL", f"encn: the card 怀柔兼济 is reported as an outdated name: {found}")
-    found = outdated("这张怀柔很强。")
-    if found != ["outdated card name: 「怀柔」→ 「怀柔兼济」"]:
-        return ("FAIL", f"encn: a bare 怀柔 is no longer reported with the card's full name: {found}")
-    found = outdated("伊魅柯很强。")
-    if found != ["outdated card name: 「伊魅柯」→ 「伊魅珂」"]:
-        return ("FAIL", f"encn: a real outdated name is no longer reported: {found}")
+    # EN->CN: two checks of the style checker read these tables — outdated card
+    # names and typos — and each used to flag an old name inside a longer card
+    # name (怀柔 inside 怀柔兼济, 夜宴 inside 女巫夜宴). The whole result is
+    # asserted, not one category: when only the first check was fixed, the
+    # second went on flagging 女巫夜宴 as a typo.
+    def issues_of(translation: str) -> list[str]:
+        return check_translation.check_translation(translation, direction="encn")[0]
+    for translation in ("不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。", "还是女巫夜宴更好。"):
+        found = issues_of(translation)
+        if found:
+            return ("FAIL", f"encn: a correct card name is reported: {found}")
+    for translation, want in (("这张怀柔很强。", "outdated card name: 「怀柔」→ 「怀柔兼济」"),
+                              ("这张夜宴很强。", "outdated card name: 「夜宴」→ 「女巫夜宴」"),
+                              ("伊魅柯很强。", "outdated card name: 「伊魅柯」→ 「伊魅珂」")):
+        found = issues_of(translation)
+        if found != [want]:
+            return ("FAIL", f"encn: {translation!r} is reported as {found}, not as {[want]}")
     # 罪行迪迦 is the crime archetype as a whole: in Chinese -> English, Crimes
     # passes beside Lined Pockets Crimes.
     for translation in ("Crimes is strong.", "Lined Pockets Crimes is strong."):
@@ -1763,8 +1772,16 @@ def _t_cjk_absorb() -> tuple[str, str]:
         return ("FAIL", "a deck nickname no longer absorbs the keyword inside it")
     if count_occurrences("赤诚骑士北回来了。赤诚很关键。", ["赤诚"], cjk_suppress=sup) != 1:
         return ("FAIL", "a keyword mentioned on its own next to the nickname is no longer found")
+    # A slashed cell lists several writings of one term (攻城北 / 围攻北). The
+    # string as a whole is no name: left in the set, it absorbed both writings
+    # when a translation copied the cell as written.
+    if any("/" in n for n in sup):
+        return ("FAIL", "a slashed list of writings is in the absorb set")
+    copied = _gate("Siege NR is strong this patch.", "攻城北 / 围攻北这个版本很强。", "encn")
+    if copied:
+        return ("FAIL", f"a translation that copies the slashed cell is blocked: {copied}")
     return ("PASS", "CJK absorb: 希里 in 冒牌希里 -> NOT-present; real adjacency stays; "
-                    "a nickname absorbs its keyword the same way")
+                    "a nickname absorbs its keyword the same way; a slashed cell is no name")
 
 
 def _t_true_unknown() -> tuple[str, str]:

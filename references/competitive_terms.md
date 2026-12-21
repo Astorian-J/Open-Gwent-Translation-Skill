@@ -146,7 +146,7 @@
 | dwarves | 矮人 | ST archetype | Short deck |
 | crimes | 罪行 | SY mechanic | Trigger Intimidate |
 | lined pockets crimes | 罪行迪迦 | SY deck | Lined Pockets + Crimes archetype. 罪行迪迦 is the deck type; words around it only name a variant (宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号), so no variant is a name of its own |
-| Crimes | 罪行迪迦 | SY deck | Chinese -> English only: 罪行迪迦 is the crime archetype as a whole, so Crimes passes beside Lined Pockets Crimes (user's ruling, 2026-12-21) |
+| Crimes | 罪行迪迦 | | Chinese -> English only: 罪行迪迦 is the crime archetype as a whole, so Crimes passes beside Lined Pockets Crimes (user's ruling, 2026-12-21). Keep this row below the crimes row ("crimes → 罪行"): the first row decides an entry's Chinese, and the entry's stays 罪行 |
 | coins | 硬币 | SY resource | Spend for effects |
 | hoard | 囤积 | SY mechanic | Effect with enough coins |
 | tribute | 献金 | SY cost | Pay coins for effect |

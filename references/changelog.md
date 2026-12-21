@@ -1,6 +1,85 @@
 # Changelog
 
-## 2026-12-22 — 词表：攻城北 / 围攻北 两个都认，怀柔 = 怀柔兼济，罪行迪迦中→英也认 Crimes；英→中的「过时卡名」检查不再误报卡名里的旧名
+## 2026-12-22 — 词表：攻城北 / 围攻北 两个都认，怀柔 = 怀柔兼济，罪行迪迦中→英也认 Crimes；英→中的「过时卡名」「错字」两项检查不再误报卡名里的旧名
+
+- **背景**：PR #8 之后留给仓库主人的几件，仓库主人 2026-12-21 晚用问答题逐条答完（全文见 `term_decisions.md` 同日各条）。
+  这一节是词表和英→中检查的部分；中→英方向的三处改动（`迪迦` 纠错、带阵营缩写的英文键、模糊比对）另开一个 PR
+- **裁决**（仓库主人 2026-12-21 晚，问答题）：
+  - `Siege NR` 的中文**两个都认**。仓库主人此前原话「其实攻城北就是围攻北，都是卡组名称。其他都对」
+  - `怀柔`：**改成「怀柔 = 怀柔兼济」**。「怀柔」是怀柔兼济（Double Cross）的简称；那一行自己的备注就这么写
+  - `罪行迪迦` 的中→英：**`Crimes` 和 `Lined Pockets Crimes` 都算**。泛指的罪行迪迦英文是 Crimes（仓库主人 7 月 MD 帖原文
+    "devotion versions of Firesworn and Crimes"）
+  - 不改的三件：`Lined Pockets Crimes` 的英→中保持现状（译文里有「罪行迪迦」就行，带不带「宝箱」都放行）；
+    `Pockets Crimes → 军备罪行` 先不动（仓库主人不确定是不是同一个卡组，原话见 `term_decisions.md`）；
+    `competitive_terms.md` 缩写列里的类型标注不改
+- **改了什么**：
+  - `competitive_terms.md`：`siege nr` 那一行写成 `攻城北 / 围攻北`，后面加两行同义写法的行（每个写法一行）；`lined pockets crimes`
+    那一行之后加一行 `Crimes | 罪行迪迦`（缩写栏留空；这一行要留在 `crimes → 罪行` 那一行之后，先登记的那一行决定词条的中文）。
+    卡组名行数不变（56），术语与黑话多 3 行（194 → 197）
+  - `card_overrides.md`：纠错表「怀柔」那一行的修正后一栏由「战术决策」改成「怀柔兼济」
+  - `scripts/_shared.py` 新增 `stands_alone`：一个名字在文本里有没有一次出现不被更长的已知名字盖住。`scripts/check_translation.py`
+    里读旧名的两项检查，第 5 项（过时卡名）和第 12a 项（错字），都改成只在旧名单独出现时才报。这是 17 组对比带出来的：
+    用户 8 月欧菲尔帖里正确的卡名「怀柔兼济」一直被报 `outdated card name: 「怀柔」→ 「战术决策」`。纠错表 8 条、错字表 6 条里，
+    旧名会被更长的已知卡名包含的只有「怀柔」（在怀柔兼济里）和「夜宴」（在女巫夜宴里，两张表里都有）两个
+  - `scripts/term_enforcer.py` 的吸收表（`_build_cjk_suppress`）不再收带斜杠的整串：词表一格写了几种写法时（攻城北 / 围攻北），
+    整串不是名字；收进去的话，译文照抄这一格反而被拦，提示语和译文一字不差。英→中会锁到的带斜杠词条在 `265e5b9` 上有 5 个，
+    照抄整串时 4 个被拦（先后手 / 硬币、天胡 / 上限发挥 / 狗运、废卡 / 死卡、果实 / 蛆妈），AOE / 场面清理 通过；
+    这个 PR 新写的攻城北 / 围攻北 在修之前同样被拦。修之后这 6 个照抄整串都通过
+  - 文档：`term_decisions.md` 加 6 行（并给 PR #8 那条 Siege 裁决里的遗留说明加了指向）；`AGENTS.md`（同义写法才加第二行；
+    一行可以给一个中文第二个英文）；`common_pitfalls.md` Trap 2.2 补一句；四份 README 的术语与黑话行数 194 → 197
+- **验证**（「通过」「被拦」是术语锁这一层的整句结果；样本脚本不入库）：
+  - 28 句术语锁样本改前改后各跑一遍，11 句不同，其余 17 句逐条相同。不同的 11 句：
+    - 英→中 `Siege NR is strong this patch.` 译「围攻北这个版本很强。」被拦 → 通过；译「攻城卡组这个版本很强。」改前改后
+      都被拦（报的写法从 `Siege NR -> 攻城北` 变成 `Siege NR -> 攻城北 / 围攻北`）；`Siege and Siege NR are both strong.`
+      译「围攻和围攻北都很强。」被拦 → 通过
+    - 中→英「围攻北这个版本很强。」译 `Whatever deck is strong.` 改前只报 `围攻 -> Siege`，改后报 `围攻北 -> siege nr`
+    - 中→英「怀柔很强。」译 `Double Cross is strong.` 被拦 → 通过，译 `Tactical Decision is strong.` 通过 → 被报
+      `怀柔 -> Double Cross`；「怀柔兼济是张好卡。」译 `Double Cross is a good card.` 被拦 → 通过
+    - 中→英「罪行迪迦很强。」译 `Crimes is strong.` 或 `SY Crimes is strong.`，改前报 `罪行迪迦 -> lined pockets crimes`，
+      改后这把锁满足（仍报 `迪迦 -> Syndicate`，那是中→英那个 PR 要处理的）；译 `Crime Syndicate is strong.` 或
+      `Whatever is strong.` 改前改后都被这把锁拦
+  - 没变的 17 句里有：`Lined Pockets Crimes` 英→中（「罪行迪迦」「宝箱罪行迪迦」都通过）、`Pockets Crimes` 译「军备罪行」通过、
+    `Tactical Decision` 译「怀柔」被报 `Tactical Decision -> 战术决策`、`Crimes trigger Intimidate.` 译「罪行触发恐吓。」通过
+  - 风格检查两项的整句结果（`check_translation.check_translation`，改前是 `265e5b9`）：
+    - 改后一条提示都没有的 3 句：「还是女巫夜宴更好。」「女巫夜宴。」（改前都被报 `outdated card name: 「夜宴」→ 「女巫夜宴」`），
+      「不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。」（改前被报 `outdated card name: 「怀柔」→ 「战术决策」`）。
+      第一句带原文 `Witches' Sabbath is better.` 走 `check_translation.py` 和 `completeness_guard.py`，改后都是 rc=0
+    - 单独写的旧名改前改后各报一条 `outdated card name`：「这张夜宴很强。」「女巫夜宴和这张夜宴都行。」「用沙暴解场。」
+      「布洛妮很强。」「伊魅柯很强。」「埃斯特·图尔赛赫很强。」「咯咯哒 艾伯伦特很强。」；「这张怀柔很强。」改前改后也各报一条，
+      提示由「怀柔 → 战术决策」变成「怀柔 → 怀柔兼济」。谐音表的「户口岛很强。」改前改后都报 `homophone`
+    - 另外两句改前改后结果相同，只是「怀柔」那条提示的文字跟着变：「埃斯特‧图尔赛赫很强。」（U+2027 分隔符）都不报，
+      「怀柔（DC）兼济很强。」都被报
+  - 照抄带斜杠的一格：`Siege NR is strong this patch.` 译「攻城北 / 围攻北这个版本很强。」修这一处之前被报
+    `Siege NR -> 攻城北 / 围攻北`，修之后通过；「先后手 / 硬币」「天胡 / 上限发挥 / 狗运」「废卡 / 死卡」「果实 / 蛆妈」
+    在 `265e5b9` 上照抄整串各自被报，修之后都通过。只写其中第一种写法的，除了下面顺带发现里的 AOE，改前改后都通过
+  - 17 组用户译文（`265e5b9` → 本分支，同一份译文、`PYTHONHASHSEED=0`、走完整门禁）：16 组逐条相同；8 月欧菲尔帖少 1 条
+    （15 → 14），少的正是 `outdated card name: 「怀柔」→ 「战术决策」`
+  - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（缺 gitignore 的 `pending_terms.md`）
+  - 新断言在 `265e5b9` 上报 FAIL：`_t_cjk_absorb`（a slashed list of writings is in the absorb set）、`_t_cn_extraction`
+    （围攻北 is not a CN->EN key of siege nr…）、`_t_official_keyword_data`（encn: '围攻北这个版本很强。' is blocked for Siege NR）。
+    第一个提交的 `check_translation.py`（只改了第 5 项）配新断言也报 FAIL（encn: a correct card name is reported，
+    报的是 `typo: 「夜宴」→ 「女巫夜宴」`）
+  - 变异 18 个抓住 16 个；存活的 2 个是故意做的（删掉备注，备注列不参与匹配）
+- **用例**（用例数不变，仍是 63 项）：`_t_cn_extraction` 加 5 条（围攻北是 `siege nr` 的中→英键；罪行迪迦的英文写法、顺序和
+  指向的词条；查词「怀柔」得到 Double Cross）；`_t_official_keyword_data` 加四段（Siege NR 的两个写法两个方向、怀柔三句、
+  罪行迪迦认 Crimes、风格检查两项的整句结果五句）；`_t_cjk_absorb` 加两条（吸收表里没有带斜杠的整串；照抄斜杠那一格能通过）
+- **审查**（报告 `review-report-table-rulings-1221.md`，不入库）：首轮 Must 1 / Should 3 / Nice 6，都在第二个提交里处理：
+  - Must-1：我写了「还是女巫夜宴更好。」改后不报，实测仍然被拦——第 5 项不报之后，同一函数里的第 12a 项（错字，也是只看
+    有没有这个写法）接着把它报成 `typo`。没发现是因为新断言和我量样本时都只保留了 `outdated card name` 这一类提示。
+    第 12a 项改成同一个判断，断言改成断言整句结果
+  - Should-1：`Crimes | 罪行迪迦` 那一行挪位置时行为会变，用例抓不住——用例改成把罪行迪迦的英文写法、顺序和指向的词条都钉住
+  - Should-2、Should-3：`term_decisions.md` 里两句说法不准（「英→中用不到这张表」；类型标注「一百多行」「第一个登记」），改准
+  - Nice：`Crimes` 那一行的 `SY deck` 标签并进了 `crimes` 词条，去掉；照抄斜杠写法被拦（上面吸收表的改动）；
+    「单独出现」的判断只留一份，放在 `_shared.stands_alone`，第 5 项和第 12a 项共用它——第 5 项原来借用术语锁的
+    计数函数，会按折叠后的文本找旧名，多出两处文档没写的行为变化
+- **顺带发现（没改）**：
+  - `wide removal` 译「AOE这个版本很强。」（英文写法紧贴汉字）改前改后都被报 `wide removal -> AOE / 场面清理`
+  - 第 12b 项（谐音）仍只看有没有这个写法：表里只有「户口岛」一个键，不落在更长的已知名字里
+  - 英→中单独写「怀柔」时，第 5 项现在提示改成「怀柔兼济」；原文如果是 Tactical Decision，要靠卡名锁那条
+    `Tactical Decision -> 战术决策` 才看得出该改成「战术决策」
+  - `_abbrev_to_en` 是后登记的覆盖先登记的，所以查词 `resolve("SK ARCHETYPE")` 给出的是最后一行带这个标签的卡组（互口岛）
+- **留给下一个 PR**：中→英的三处——`迪迦` 纠错只在单独出现时生效；带阵营缩写的英文键，缩写前面的部分出现就算过；
+  模糊比对不再把「已知名字 + 一个汉字」当成卡名
 
 - **背景**：PR #8 之后留给仓库主人的几件，仓库主人 2026-12-21 晚用问答题逐条答完（全文见 `term_decisions.md` 同日各条）。
   这一节是词表和一处英→中检查的部分；中→英方向的三处改动（`迪迦` 纠错、带阵营缩写的英文键、模糊比对）另开一个 PR
