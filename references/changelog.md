@@ -40,6 +40,8 @@
     `english_deck_name / community_chinese` 的行数；其余能登记的行算术语与黑话）。按这个数法，`41cc349` 上是 58 / 194，
     和 README 一致；PR #7 加了 `Armor abuse` 那行后是 58 / 195，README 没跟着改；这次删掉两行卡组名和
     `cultist → 火誓者` 一行，是 56 / 194
+  - 四份 README 的卡组名示例表里 `Lined Pockets Crimes` 一行由「宝箱罪行迪迦」改成「罪行迪迦」，和词表一致
+    （示例表五行逐行对过词表里生效的中文）
 - **验证**（下面的「通过」「被拦」都是术语锁这一层的整句结果）：
   - 罪行迪迦，英→中：`Lined Pockets Crimes is strong this patch.` 译「宝箱罪行迪迦这个版本很强。」、译
     「宝箱罪行迪迦 (Lined Pockets Crimes) 这个版本很强。」通过（改前这两种写法都被报 `Lined Pockets Crimes -> 罪行迪迦`）；

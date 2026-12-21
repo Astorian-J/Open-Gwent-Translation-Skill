@@ -191,7 +191,7 @@ gwent-translation-pro/
 | Devotion Knights | 赤诚骑士北 |
 | GN Movement | 孽鬼跳松 |
 | Aristocrats | 状态帝国 |
-| Lined Pockets Crimes | 宝箱罪行迪迦 |
+| Lined Pockets Crimes | 罪行迪迦 |
 | Blaze of Glory Eist Warriors | 荣耀圣焰征战 |
 
 **阵营别名**：Northern Realms→北、Skellige→岛、Monsters→怪、Nilfgaard→帝、Scoia'tael→松、Syndicate→迪迦。
