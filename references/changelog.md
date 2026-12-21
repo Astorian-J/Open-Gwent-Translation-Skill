@@ -36,6 +36,10 @@
     但它自己的中文照样成为已知中文名和中→英的键
   - 顺带修正：`term_decisions.md` 里 Armor abuse 那一行（上一节）在单元格和反引号里写了竖线，Markdown 表格把它拆成了 8 格；
     改成不会拆格子的写法，内容不变
+  - 四份 README 的行数同步（各两处）：卡组名 58 → 56，术语与黑话仍是 194。数法是加载器能登记的行（卡组表
+    `english_deck_name / community_chinese` 的行数；其余能登记的行算术语与黑话）。按这个数法，`41cc349` 上是 58 / 194，
+    和 README 一致；PR #7 加了 `Armor abuse` 那行后是 58 / 195，README 没跟着改；这次删掉两行卡组名和
+    `cultist → 火誓者` 一行，是 56 / 194
 - **验证**（下面的「通过」「被拦」都是术语锁这一层的整句结果）：
   - 罪行迪迦，英→中：`Lined Pockets Crimes is strong this patch.` 译「宝箱罪行迪迦这个版本很强。」、译
     「宝箱罪行迪迦 (Lined Pockets Crimes) 这个版本很强。」通过（改前这两种写法都被报 `Lined Pockets Crimes -> 罪行迪迦`）；
