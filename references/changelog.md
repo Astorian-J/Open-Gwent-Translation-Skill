@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026-12-22 — 门禁（中→英）：迪迦纠错只在单独出现时生效；带阵营缩写的英文键，缩写前面的部分出现就算过；模糊比对不再把「已知名字 + 一个汉字」当成卡名
+
+- **背景**：三件都是仓库主人 2026-12-21 晚用问答题裁决的（全文见 `term_decisions.md` 同日末尾 3 行）。都只影响中→英方向：
+  用户的 17 组译文都是英→中，这个 PR 对它们逐条相同
+- **改了什么**（都在 `scripts/_shared.py` 的中→英提取里；词表没动）：
+  1. `get_all_for_text_cn` 第 2 步（纠错表）：旧名只在单独出现时生效（用 PR #9 引入的 `stands_alone`，和英→中那两项检查共用：旧名落在任何一个更长的已知名字里，就不算出现）
+  2. `_emit_cn_result`：只有一个英文写法的条目，如果英文键以阵营缩写结尾（`FACTION_ABBREVIATIONS`：sy、sk、nr、mo、ng、st），
+     锁表条目的 `aliases` 里加上缩写前面的部分（`stem_before_faction`）。门禁和翻译包本来就把 `aliases` 当作可接受的英文写法，
+     所以 `knights nr` 也认 `knights`，翻译包的强制术语表的 Aliases 一栏也会列出 `knights`
+  3. `get_all_for_text_cn` 第 3 步（模糊比对）：窗口去掉最后一个字正好是已知名字时跳过
+- **为什么第 2 条只用于只有一个英文写法的条目**：以阵营缩写结尾的（中文, 英文）对有 42 个（PR #9 给 `siege nr` 多登记了两行，
+  所以比再上一节的 40 多 2），其中 39 个中文键只有一个英文写法，另外 3 个是多候选——互口岛的 `armor sk`、下雨岛的 `rain sk`、
+  吸血鬼的 `vampires mo`，都是 2026-12-18 留下的别名，缩写前面是 armor、rain 这类普通关键词。给它们也加的话，「互口岛很强。」
+  译成光秃秃的 `Armor is strong.` 就能过；这三个本来就有自然的英文写法（Armor abuse、Rain deck、vampire），不需要放宽
+- **验证**（「通过」「被拦」是术语锁这一层的整句结果；改前是 PR #9 的状态；样本脚本不入库）：
+  - 30 句样本改前改后各跑一遍，16 句不同，14 句相同。不同的 16 句分两类：
+    - 13 句由被拦变成通过：「大奖迪迦很强。」译 `Jackpot SY is a strong deck.` 或 `Jackpot is a strong deck.`；「火誓者迪迦很强。」
+      译 `Firesworn is strong.`；「罪行迪迦很强。」译 `Crimes is strong.` 或 `Lined Pockets Crimes is strong.`；「骑士北这个版本很强。」
+      译 `Knights is strong this patch.` 或 `Northern Realms Knights is strong this patch.`；「炼金岛这个版本很强。」译
+      `Skellige Alchemy is strong this patch.`；「炼金迪迦这个版本很强。」译 `Syndicate Alchemy is strong this patch.`；
+      「攻城北这个版本很强。」译 `Siege is strong this patch.`；「吸血鬼是这套卡组的核心。」译
+      `Vampires are the core of this deck.`；「吸血鬼很强。」译 `Vampires are strong this patch.`；「鹰身女妖很多。」译
+      `There are many Harpies.`
+    - 3 句仍然被拦，只是少了一条违规：「迪迦和大奖迪迦都强。」译 `SY and Jackpot are strong.` 改前报 `大奖迪迦 -> jackpot sy` 和
+      `迪迦 -> Syndicate`，改后只剩 `迪迦 -> Syndicate`（单独的迪迦还在）；「罪行迪迦很强。」译 `Lined Pockets is strong.` 或
+      `Whatever is strong.` 改前还多一条 `迪迦 -> Syndicate`，改后只剩 `罪行迪迦 -> lined pockets crimes / crimes`
+  - 相同的 14 句里该拦的照旧拦：单独的「迪迦很强。」译 `SY is strong.` 仍被报 `迪迦 -> Syndicate`；「骑士北这个版本很强。」译
+    `Whatever deck is strong.` 仍被报 `骑士北 -> knights nr`；「鬼画天蛾号船工是张好卡。」两句都仍被模糊比对拦；其余是通过的
+    对照：单独的「迪迦很强。」译 `Syndicate is strong.`、「骑士北」译 `Knights NR is strong this patch.`、真写卡名「吸血鬼女是张好卡。」
+    译 `Alp is a good card.`、打错别的位置的「吸血女女」「鹰身妖妖蛋」，以及英→中 5 句
+  - 模糊比对的命中：「吸血鬼是这套卡组的核心。」改前命中 `吸血鬼是 → Alp`，改后无；「鹰身女妖很多。」改前命中 `鹰身女妖很 → Harpy Egg`，
+    改后无；打错别的位置的「吸血女女是张好卡。」改前改后都命中 `吸血女女 → Alp`，「鹰身妖妖蛋是张好卡。」改前改后都命中
+    `鹰身妖妖蛋 → Harpy Egg`；不相关的「鬼画天蛾号船工是张好卡。」改前改后都命中 `鬼画天蛾号 → The Acherontia`
+  - 锁表条目「骑士北」：改前英文 `knights nr`、`aliases` 为空；改后 `aliases` 是 `['knights']`
+  - 39 个只有一个英文写法的键逐个量过：中文写成「××这个版本很强。」、英文写成「缩写前面的部分 + is strong this patch.」，
+    39 个全部通过
+  - 17 组用户译文：对 PR #9 的结果 17 组逐条相同；对 `265e5b9` 仍只有 8 月欧菲尔帖少 1 条（PR #9 带来的）
+  - 回归 64 项全过（新增一项），完整性检查 115 PASS / 0 FAIL / 1 WARN（缺 gitignore 的 `pending_terms.md`）；四份 README 的
+    用例数和检查项数同步成 64 和 115
+  - 新用例 `_t_cnen_false_blocks` 放到改前的代码上报 FAIL（cnen: 迪迦 inside deck nicknames is still taken for the faction nickname）
+  - 变异 8 个抓住 7 个；存活的是故意做的（删掉注释）
+- **用例**（63 → 64 项）：新增 `_t_cnen_false_blocks`，三条规则各一段，每段都带「该拦的仍然拦」的对照，外加一条「多候选的条目不放宽」
+  （「互口岛这个版本很弱。」译 `Armor is weak this patch.` 仍被报 `互口岛 -> Armor abuse / armor sk / armor spam / Armor Exploit deck`）
+- **已知代价**（裁决时说过的）：「炼金岛」「炼金迪迦」都只要求英文里出现 Alchemy，不再区分阵营；「吸血鬼女」「鹰身女妖蛋」
+  最后一个字打错时不再被模糊比对认出
+
 ## 2026-12-22 — 词表：攻城北 / 围攻北 两个都认，怀柔 = 怀柔兼济，罪行迪迦中→英也认 Crimes；英→中的「过时卡名」「错字」两项检查不再误报卡名里的旧名
 
 - **背景**：PR #8 之后留给仓库主人的几件，仓库主人 2026-12-21 晚用问答题逐条答完（全文见 `term_decisions.md` 同日各条）。

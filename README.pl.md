@@ -179,8 +179,8 @@ gwent-translation-pro/
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (114 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (63 tests)
+    ├── health_check.py          # Integrity check (115 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (64 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 
