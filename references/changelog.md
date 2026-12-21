@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-21 — 词表：`Lined Pockets Crimes` 只留「罪行迪迦」一个名字，变体写法不再被拦
+
+- **背景**：PR #7 的审查指出，`competitive_terms.md` 里有 5 行英文与已登记的名字重名而中文不同。逐行查下来不是同一类问题
+  （全文见 `term_decisions.md` 同日各条）：
+  - `Lined Pockets Crimes`：打法词行 `lined pockets crimes → 罪行迪迦` 先登记、生效；卡组名行 `Lined Pockets Crimes → 宝箱罪行迪迦`
+    在英→中不起作用，却把「宝箱罪行迪迦」登记成了一个已知的更长名字。门禁数「罪行迪迦」时，把「宝箱罪行迪迦」里的那一段当成
+    「另一个更长名字里的一部分」吸收掉，算作没出现：用户 6 月评测译文写的「宝箱罪行迪迦 (Lined Pockets Crimes)」被报
+    `Lined Pockets Crimes -> 罪行迪迦`（不带括号英文注释时报 `term_missing_or_literal`，带注释报 `term_left_untranslated`）
+  - 其余四行这次没有改：`highroll` 没有问题（后一行的中文是前一行列出的写法之一）；`cultist`、`Fruits Midrange`、`siege`
+    各有各的情况，等仓库主人逐行答复后另办（见下面「留给用户」）
+- **裁决**（用户原话）：「你要知道这两个词的关系，罪行迪迦是一个卡组种类名称，意思为“卡组中使用大量罪行卡为核心的辛迪加阵营
+  卡组”。那么之后或者之前加入其他的名词只是为了说明这种卡组有各种具体的变体，比如带宝箱的罪行迪迦就是宝箱罪行迪迦，
+  带鬼面天蛾号的罪行迪迦就是罪行迪迦配鬼面天蛾号」
+- **改了什么**：删掉卡组名那一行。打法词行的中文不变，仍是「罪行迪迦」；备注里写明它是种类名、变体不是单独的名字，
+  免得以后有人把变体加回来。代码没改。`AGENTS.md` 在 `competitive_terms.md` 那一条补了两句：同名再登记只往词条里加东西、
+  类型以先登记的为准；种类名只有一个，变体不进词表
+- **验证**：
+  - 英→中：`Lined Pockets Crimes is the top deck.` 译「宝箱罪行迪迦是最强卡组。」、译「宝箱罪行迪迦 (Lined Pockets Crimes)
+    是最强卡组。」、译「带宝箱的那套罪行迪迦是最强卡组。」都通过（原先前两种写法被拦）；`Lined Pockets Crimes with
+    Acherontia are strong.` 译「罪行迪迦配鬼面天蛾号很强。」照旧通过；不带「罪行迪迦」的写法（盆满钵满罪行、辛迪加罪行）
+    照旧被拦
+  - 中→英：「宝箱罪行迪迦是最强卡组。」译 `Lined Pockets Crimes is the top deck.` 通过，译 `The treasure-crime deck is the
+    top deck.` 仍被拦，和改前一样（报的条目名从「宝箱罪行迪迦」变成它所含的「罪行迪迦」）
+  - 17 组用户译文（`6449cbd` → 本分支，同一份译文、同为 `PYTHONHASHSEED=0`，走完整门禁）：只有 6 月评测译文少 1 条
+    （上面那条），371 → 370；其余 16 组逐条相同
+  - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（用例数和检查项数都不变）；`_t_official_keyword_data` 加的断言
+    在 `6449cbd` 上报 FAIL（`a variant of 罪行迪迦 is registered as a name of its own: ['宝箱罪行迪迦']`）
+  - 变异（`.scratch/r1221b_mutations.py`，不入库）：6 个抓住 6 个——把卡组名行原样加回来、换个英文键加回来、加回来一个
+    别的变体写法、把生效的中文换成「宝箱罪行迪迦」或列出两个写法、把生效的中文删掉
+- **用例**（用例数不变，仍是 63 项）：`_t_official_keyword_data` 加了——词表里不再有含「罪行迪迦」的更长名字；带修饰的四种写法
+  英→中通过；不带「罪行迪迦」仍被拦；中→英带修饰的写法仍要求 Lined Pockets Crimes
+- **留给用户**（其余三行，等答复后另办）：
+  - `cultist`：词表里第二行 `cultist → 火誓者` 的中文写错了。卡库里 `Firesworn` 才是「火誓…」（火誓书吏、火誓狂热者），
+    `Cultist` 是「邪教徒 / 教徒」（斯瓦勃洛邪教徒、梅路辛教徒）；词表另有 `firesworn → 火誓者`。实测影响只在中→英：把
+    「火誓者」译成 `Cultists` 现在能过；英→中这个词是单个词，本来就不锁
+  - `Fruits Midrange`：生效的中文是「破烂怪」，卡组名行的「传统破烂岛」英→中不认。用户 6 月评测译文写的
+    「传统破烂岛 (Fruits Midrange)」现在没被拦，只是因为同篇别处还有 2 处单独的「破烂怪」
+  - `siege`：打法词行被同名卡牌 `Siege → 围攻` 盖住。首字母大写的 `Siege decks`、`Siege lists`、`Siege archetype` 会被当成
+    卡牌锁成「围攻」，译「攻城卡组」被拦；`Siege NR`、`Siege engines`、小写的 `siege decks` 不受影响。用户 17 篇里没出现过
+
 ## 2026-12-21 — 门禁：`Armor abuse (SK)` 按互口岛处理；用户确认四条边界保持现状
 
 - **背景**（仓库主人 2026-12-21 用问答题答复，全文见 `term_decisions.md` 同日各条）：

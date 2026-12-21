@@ -1282,7 +1282,9 @@ def _t_official_keyword_data() -> tuple[str, str]:
     data pairs "Armor" with 护甲 in all 65 cards; 破甲 is the rendering of
     Exposed. CN->EN deck nicknames 互口岛 / 下雨岛 / 蛆妈 carried internal keys
     (armor abuse SK, rain deck (SK), Fruits (MO)) as their English, so natural
-    English was blocked for three of the most common deck nicknames."""
+    English was blocked for three of the most common deck nicknames. The
+    deck-name row "Lined Pockets Crimes | 宝箱罪行迪迦" (2026-12-21) made the
+    gate absorb 罪行迪迦 inside the variant 宝箱罪行迪迦."""
     if TermAuthority().resolve("armor")["cn"] != "护甲":
         return ("FAIL", "armor still does not resolve to 护甲")
     if _gate("Deploy: gain 2 armor.", "部署：获得2点护甲。", "encn"):
@@ -1337,9 +1339,38 @@ def _t_official_keyword_data() -> tuple[str, str]:
     if not [v for v in _gate("Fruits of Ysgith is a good card.", "这张卡不错。", "encn")
             if v.startswith("Fruits of Ysgith")]:
         return ("FAIL", "encn: the full card name Fruits of Ysgith is no longer locked")
+    # 罪行迪迦 is a deck type; the words around it only name a variant
+    # (user's ruling, 2026-12-21: 宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号). The deck-name
+    # row "Lined Pockets Crimes | 宝箱罪行迪迦" added nothing to EN->CN — the
+    # archetype row had registered the name first — but it made the variant a
+    # longer known name, so the gate absorbed 罪行迪迦 inside 宝箱罪行迪迦 and
+    # blocked the user's own June translation. A variant is no name of its own.
+    longer = sorted(c for c in TermAuthority().cn_entries if "罪行迪迦" in c and c != "罪行迪迦")
+    if longer:
+        return ("FAIL", f"a variant of 罪行迪迦 is registered as a name of its own: {longer}")
+    for source, translation in (
+            ("Lined Pockets Crimes is the top deck.", "宝箱罪行迪迦是最强卡组。"),
+            ("Lined Pockets Crimes is the top deck.", "宝箱罪行迪迦 (Lined Pockets Crimes) 是最强卡组。"),
+            ("Lined Pockets Crimes with Acherontia are strong.", "罪行迪迦配鬼面天蛾号很强。"),
+            ("Lined Pockets Crimes is the top deck.", "带宝箱的那套罪行迪迦是最强卡组。")):
+        left = [v for v in _gate(source, translation, "encn") if v.startswith("Lined Pockets Crimes")]
+        if left:
+            return ("FAIL", f"encn: a variant of 罪行迪迦 is blocked: {translation!r}: {left}")
+    if not [v for v in _gate("Lined Pockets Crimes is the top deck.", "盆满钵满罪行是最强卡组。", "encn")
+            if v.startswith("Lined Pockets Crimes")]:
+        return ("FAIL", "encn: Lined Pockets Crimes is no longer locked to 罪行迪迦")
+    # CN->EN: a variant carries the deck type, so it asks for the English too.
+    if [v for v in _gate("宝箱罪行迪迦是最强卡组。", "Lined Pockets Crimes is the top deck.", "cnen")
+            if "罪行迪迦" in v]:
+        return ("FAIL", f"cnen: the variant 宝箱罪行迪迦 is blocked: "
+                        f"{_gate('宝箱罪行迪迦是最强卡组。', 'Lined Pockets Crimes is the top deck.', 'cnen')}")
+    if not [v for v in _gate("宝箱罪行迪迦是最强卡组。", "The treasure-crime deck is the top deck.", "cnen")
+            if "罪行迪迦" in v]:
+        return ("FAIL", "cnen: 宝箱罪行迪迦 no longer asks for Lined Pockets Crimes")
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
-                     "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
-                     "but neither the bare word fruits nor capitalized Fruits / Tutor as cards")
+                    "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
+                    "but neither the bare word fruits nor capitalized Fruits / Tutor as cards; "
+                    "罪行迪迦 is a deck type whose variants are no names of their own")
 
 
 def _t_chinese_name_matching() -> tuple[str, str]:
