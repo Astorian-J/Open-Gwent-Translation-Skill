@@ -1,44 +1,92 @@
 # Changelog
 
-## 2026-12-21 — 词表：`Lined Pockets Crimes` 只留「罪行迪迦」一个名字，变体写法不再被拦
+## 2026-12-21 — 词表：三行「英文重名、中文不同」的纠正——罪行迪迦只留一个名字，Fruits Midrange 只认破烂怪，cultist 删掉写错的火誓者
 
 - **背景**：PR #7 的审查指出，`competitive_terms.md` 里有 5 行英文与已登记的名字重名而中文不同。逐行查下来不是同一类问题
-  （全文见 `term_decisions.md` 同日各条）：
+  （裁决全文见 `term_decisions.md` 同日各条）：
+  - 机制：同一个名字再登记一行时，词条保留先登记的中文和类型，这一行只把自己的别名和缩写并进词条；但它自己的中文照样成为
+    一个已知的中文名字（吸收表的来源），也成为一个中→英的键。所以这一行的中文对英→中不起作用（生效的是先登记的那个），
+    它的别名、缩写和它自己的中文在别处起作用
   - `Lined Pockets Crimes`：打法词行 `lined pockets crimes → 罪行迪迦` 先登记、生效；卡组名行 `Lined Pockets Crimes → 宝箱罪行迪迦`
     在英→中不起作用，却把「宝箱罪行迪迦」登记成了一个已知的更长名字。门禁数「罪行迪迦」时，把「宝箱罪行迪迦」里的那一段当成
     「另一个更长名字里的一部分」吸收掉，算作没出现：用户 6 月评测译文写的「宝箱罪行迪迦 (Lined Pockets Crimes)」被报
     `Lined Pockets Crimes -> 罪行迪迦`（不带括号英文注释时报 `term_missing_or_literal`，带注释报 `term_left_untranslated`）
-  - 其余四行这次没有改：`highroll` 没有问题（后一行的中文是前一行列出的写法之一）；`cultist`、`Fruits Midrange`、`siege`
-    各有各的情况，等仓库主人逐行答复后另办（见下面「留给用户」）
-- **裁决**（用户原话）：「你要知道这两个词的关系，罪行迪迦是一个卡组种类名称，意思为“卡组中使用大量罪行卡为核心的辛迪加阵营
-  卡组”。那么之后或者之前加入其他的名词只是为了说明这种卡组有各种具体的变体，比如带宝箱的罪行迪迦就是宝箱罪行迪迦，
-  带鬼面天蛾号的罪行迪迦就是罪行迪迦配鬼面天蛾号」
-- **改了什么**：删掉卡组名那一行。打法词行的中文不变，仍是「罪行迪迦」；备注里写明它是种类名、变体不是单独的名字，
-  免得以后有人把变体加回来。代码没改。`AGENTS.md` 在 `competitive_terms.md` 那一条补了两句：同名再登记只往词条里加东西、
-  类型以先登记的为准；种类名只有一个，变体不进词表
-- **验证**：
-  - 英→中：`Lined Pockets Crimes is the top deck.` 译「宝箱罪行迪迦是最强卡组。」、译「宝箱罪行迪迦 (Lined Pockets Crimes)
-    是最强卡组。」、译「带宝箱的那套罪行迪迦是最强卡组。」都通过（原先前两种写法被拦）；`Lined Pockets Crimes with
-    Acherontia are strong.` 译「罪行迪迦配鬼面天蛾号很强。」照旧通过；不带「罪行迪迦」的写法（盆满钵满罪行、辛迪加罪行）
-    照旧被拦
-  - 中→英：「宝箱罪行迪迦是最强卡组。」译 `Lined Pockets Crimes is the top deck.` 通过，译 `The treasure-crime deck is the
-    top deck.` 仍被拦，和改前一样（报的条目名从「宝箱罪行迪迦」变成它所含的「罪行迪迦」）
+  - `Fruits Midrange`：反向词表的 `破烂怪 → Fruits midrange` 先登记、生效；卡组名行 `Fruits Midrange → 传统破烂岛` 在英→中不认。
+    用户 6 月评测译文在卡组名单里写的「传统破烂岛 (Fruits Midrange)」没被拦，只是因为同篇别处还有 2 处单独的「破烂怪」
+  - `cultist`：两行都在 `competitive_terms.md` 里。`cultist → 邪教徒` 在前、生效；`cultist → 火誓者 | SK archetype` 在后，
+    中文写错了：卡库里 `Firesworn` 才是「火誓…」（火誓书吏、火誓狂热者），`Cultist` 是「邪教徒 / 教徒」（斯瓦勃洛邪教徒、
+    梅路辛教徒），词表另有 `firesworn → 火誓者`。后一行并进词条的只有 `SK archetype` 标记，它的中文成了「火誓者」的又一个
+    英文：中→英把「火誓者」译成 `Cultists` 能过
+- **裁决**（仓库主人 2026-12-21，原话）：
+  - 罪行迪迦：「你要知道这两个词的关系，罪行迪迦是一个卡组种类名称，意思为“卡组中使用大量罪行卡为核心的辛迪加阵营卡组”。
+    那么之后或者之前加入其他的名词只是为了说明这种卡组有各种具体的变体，比如带宝箱的罪行迪迦就是宝箱罪行迪迦，
+    带鬼面天蛾号的罪行迪迦就是罪行迪迦配鬼面天蛾号」
+  - 破烂怪：「只认破烂怪。破烂怪专门指带了果实领袖的怪兽卡组，特点是有很多没效果但是点数很大的单位卡，所以被称为破烂怪；
+    破烂岛也是一样的意思，指有很多无效果但是点数很大的单位的群岛卡组」
+  - cultist：问答题选了「删掉火誓者那行」，只留「邪教徒」，`SK archetype` 标记挪到这一行
+  - Siege：「这个要看具体的语义，比如用在卡组名称上面，就作为“围攻”使用，作为单独词条说明使用就用“攻城”」；
+    确认边界时把 Siege NR 归到了词条用法，仓库主人更正：「其实攻城北就是围攻北，都是卡组名称。其他都对」
+- **改了什么**（代码没改）：
+  - 卡组名小节删两行：`Lined Pockets Crimes → 宝箱罪行迪迦`、`Fruits Midrange → 传统破烂岛`
+  - 删掉 `cultist → 火誓者` 那行，`SK archetype` 标记挪到 `cultist → 邪教徒`，备注里写明火誓者是 Firesworn
+  - 两处备注写明关系，免得以后有人加回来：`lined pockets crimes` 那一行（罪行迪迦 is the deck type, words around it only
+    name a variant），反向词表 `破烂怪` 那一行（破烂怪 is the Monsters deck with the Fruits leader; 破烂岛 is the Skellige
+    deck of the same kind）。备注列不参与匹配（变异里试过，删掉备注门禁结果不变）
+  - `AGENTS.md` 在 `competitive_terms.md` 那一条补了：同名再登记时词条保留先登记的中文和类型，那一行只并入自己的别名和缩写，
+    但它自己的中文照样成为已知中文名和中→英的键
+  - 顺带修正：`term_decisions.md` 里 Armor abuse 那一行（上一节）在单元格和反引号里写了竖线，Markdown 表格把它拆成了 8 格；
+    改成不会拆格子的写法，内容不变
+- **验证**（下面的「通过」「被拦」都是术语锁这一层的整句结果）：
+  - 罪行迪迦，英→中：`Lined Pockets Crimes is strong this patch.` 译「宝箱罪行迪迦这个版本很强。」、译
+    「宝箱罪行迪迦 (Lined Pockets Crimes) 这个版本很强。」通过（改前这两种写法都被报 `Lined Pockets Crimes -> 罪行迪迦`）；
+    译「带宝箱的那套罪行迪迦这个版本很强。」改前改后都通过；`Lined Pockets Crimes with Acherontia are strong.` 译
+    「罪行迪迦配鬼面天蛾号很强。」改前改后都通过；译「盆满钵满罪行这个版本很强。」、译「辛迪加罪行这个版本很强。」改前改后
+    都只报 `Lined Pockets Crimes -> 罪行迪迦`
+  - 罪行迪迦，中→英：「宝箱罪行迪迦很强。」译 `Lined Pockets Crimes is a strong Syndicate deck.` 改前改后都通过；译
+    `The treasure-crime deck is strong.` 改前改后都被拦，报的条目名从「宝箱罪行迪迦」变成它所含的「罪行迪迦」。这两句里
+    `Syndicate` 是另一把锁要的（见下面「留给用户」第二件）
+  - 破烂怪，英→中：`Fruits Midrange is strong this patch.` 译「破烂怪这个版本很强。」改前改后都通过；译「传统破烂岛这个版本
+    很强。」改前改后都只报 `Fruits Midrange -> 破烂怪`。中→英：「破烂怪这个版本很强。」译 `Fruits Midrange is strong this
+    patch.` 改前改后都通过；「传统破烂岛这个版本很强。」译 `The Skellige jank deck is strong this patch.` 改前被报
+    `传统破烂岛 -> Fruits midrange`，改后通过——「传统破烂岛」不再是 Fruits Midrange 的中文，不再锁
+  - cultist，中→英：「火誓者这个版本很强。」译 `Firesworn are strong this patch.` 改前改后都通过；译 `Cultists are strong
+    this patch.` 改前通过，改后被报 `火誓者 -> firesworn`。「邪教徒这个版本很强。」译 `Cultists are strong this patch.`
+    改前改后都通过。英→中 `SK cultist is strong.` 译「岛邪教徒很强。」改前改后都通过（标记还在）；`cultist` 是单个词，
+    英→中本来就不锁
   - 17 组用户译文（`6449cbd` → 本分支，同一份译文、同为 `PYTHONHASHSEED=0`，走完整门禁）：只有 6 月评测译文少 1 条
-    （上面那条），371 → 370；其余 16 组逐条相同
-  - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（用例数和检查项数都不变）；`_t_official_keyword_data` 加的断言
-    在 `6449cbd` 上报 FAIL（`a variant of 罪行迪迦 is registered as a name of its own: ['宝箱罪行迪迦']`）
-  - 变异（`.scratch/r1221b_mutations.py`，不入库）：6 个抓住 6 个——把卡组名行原样加回来、换个英文键加回来、加回来一个
-    别的变体写法、把生效的中文换成「宝箱罪行迪迦」或列出两个写法、把生效的中文删掉
-- **用例**（用例数不变，仍是 63 项）：`_t_official_keyword_data` 加了——词表里不再有含「罪行迪迦」的更长名字；带修饰的四种写法
-  英→中通过；不带「罪行迪迦」仍被拦；中→英带修饰的写法仍要求 Lined Pockets Crimes
-- **留给用户**（其余三行，等答复后另办）：
-  - `cultist`：词表里第二行 `cultist → 火誓者` 的中文写错了。卡库里 `Firesworn` 才是「火誓…」（火誓书吏、火誓狂热者），
-    `Cultist` 是「邪教徒 / 教徒」（斯瓦勃洛邪教徒、梅路辛教徒）；词表另有 `firesworn → 火誓者`。实测影响只在中→英：把
-    「火誓者」译成 `Cultists` 现在能过；英→中这个词是单个词，本来就不锁
-  - `Fruits Midrange`：生效的中文是「破烂怪」，卡组名行的「传统破烂岛」英→中不认。用户 6 月评测译文写的
-    「传统破烂岛 (Fruits Midrange)」现在没被拦，只是因为同篇别处还有 2 处单独的「破烂怪」
-  - `siege`：打法词行被同名卡牌 `Siege → 围攻` 盖住。首字母大写的 `Siege decks`、`Siege lists`、`Siege archetype` 会被当成
-    卡牌锁成「围攻」，译「攻城卡组」被拦；`Siege NR`、`Siege engines`、小写的 `siege decks` 不受影响。用户 17 篇里没出现过
+    （`Lined Pockets Crimes -> 罪行迪迦`），371 → 370；其余 16 组逐条相同
+  - 回归 63 项全过，完整性检查 114 PASS / 0 FAIL / 1 WARN（用例数和检查项数都不变；WARN 是缺 gitignore 的
+    `pending_terms.md`，与改动无关）。`_t_official_keyword_data` 加的断言在 `6449cbd` 上报 FAIL（`a variant of 罪行迪迦 is
+    registered as a name of its own: ['宝箱罪行迪迦']`）；只做第一个提交（删罪行迪迦那一行）之后仍报 FAIL
+    （`传统破烂岛 is registered as a name: it is the Skellige deck, not Fruits Midrange`）
+  - 变异（`.scratch/r1221b_mutations.py`，不入库）：13 个里抓住 11 个。抓住的：把删掉的三行原样加回来、换一个英文键加回来、
+    加回来一个别的变体写法；把生效的中文换成别的写法或列出两个写法（罪行迪迦、破烂怪、cultist 都试了）；把生效的中文删掉；
+    去掉 cultist 的 `SK archetype` 标记。存活的 2 个是故意做的：删掉那两处备注，门禁结果不变，说明备注列不参与匹配
+  - 一处中→英的副作用（审查发现）：中文源文里同时出现「宝箱罪行迪迦」和单独的「罪行迪迦」（或「宝箱罪行迪迦」出现两次）时，
+    锁表会多一个 `罪行` 的碰撞条目（`crimes` / `crime` 两个候选）；门禁结果实测不变。「罪行迪迦」自己出现两次时本来就会这样，
+    删行后多了一种触发的组合
+- **用例**（用例数不变，仍是 63 项）：`_t_official_keyword_data` 加了三段——罪行迪迦：词表里不再有含它的更长名字，带修饰的写法
+  英→中整句通过，不带它的写法只报这一条，中→英带修饰的写法仍要求 Lined Pockets Crimes；破烂怪：「传统破烂岛」不再是已知名字
+  也不是中→英的键，英→中只锁「破烂怪」；cultist：词条是「邪教徒」且带 `SK archetype`，「火誓者」的英文里不再有 cultist，
+  中→英只认 firesworn
+- **没有改的两行**（仓库主人裁决，现状就是对的）：
+  - `siege`：打法词行 `siege → 攻城` 被同名卡牌 `Siege → 围攻` 盖住，英→中不生效。首字母大写的 `Siege decks`、`Siege lists`、
+    `Siege archetype` 被当成卡牌锁成「围攻」：译「围攻卡组」（`Siege archetype` 译「围攻体系」）通过，译「攻城卡组」被报
+    `Siege -> 围攻`。按裁决，卡组名里的 Siege 指的就是卡牌「围攻」的卡组。其它写法照旧：当词条用的 `Siege engines` 译
+    「攻城器械」、`Siege Master` 译「攻城大师」通过；`Siege NR` 也是卡组名，词表里写的是「攻城北」，译「攻城北」通过
+    （攻城北就是围攻北）。这三种卡组名写法在用户 17 篇里没出现过
+    （`Siege Master` 6 次、小写 `siege engines` 1 次不受影响）
+  - `highroll`：后一行 `highroll → 上限发挥` 的中文是前一行（`天胡 / 上限发挥 / 狗运 → highroll`）列出的写法之一。
+    `You need to highroll to win.` 译「天胡」「上限发挥」「狗运」改前改后都通过
+- **留给用户**：
+  - `Siege NR` 现在只认「攻城北」，译「围攻北」被报 `Siege NR -> 攻城北`。仓库主人说「攻城北就是围攻北，都是卡组名称」。
+    让门禁两个都认，得让「一个词条列多个中文写法」在中→英和吸收表两处都跟上（现在斜杠写法只在英→中拆开），不是改一行数据
+    能办到的，另开改动
+  - 中→英方向（审查者顺带发现，既有行为）：`迪迦` 是 `Syndicate` 的社区叫法，纠错层只看中文源文里有没有「迪迦」。中文里出现
+    任何一个以「迪迦」结尾的卡组名（词表里有 11 个：大奖迪迦、罪行迪迦、火誓者迪迦等），都会要求英文译文里有 `Syndicate`：
+    「大奖迪迦很强。」译 `Jackpot Yago is strong.` 被报 `迪迦 -> Syndicate`。17 组译文都是英→中，不受影响
+  - `competitive_terms.md` 缩写列里有 111 行填的是类型标注（`SY deck`、`SK archetype`、`SY leader` 这类），门禁把它们当缩写
+    处理，影响没有实测（审查者顺带发现）
 
 ## 2026-12-21 — 门禁：`Armor abuse (SK)` 按互口岛处理；用户确认四条边界保持现状
 

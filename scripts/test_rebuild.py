@@ -1284,7 +1284,9 @@ def _t_official_keyword_data() -> tuple[str, str]:
     (armor abuse SK, rain deck (SK), Fruits (MO)) as their English, so natural
     English was blocked for three of the most common deck nicknames. The
     deck-name row "Lined Pockets Crimes | 宝箱罪行迪迦" (2026-12-21) made the
-    gate absorb 罪行迪迦 inside the variant 宝箱罪行迪迦."""
+    gate not count 罪行迪迦 inside the variant 宝箱罪行迪迦; two more rows
+    that registered a name again named a Skellige deck for Fruits Midrange
+    (传统破烂岛) and Firesworn for cultist (火誓者)."""
     if TermAuthority().resolve("armor")["cn"] != "护甲":
         return ("FAIL", "armor still does not resolve to 护甲")
     if _gate("Deploy: gain 2 armor.", "部署：获得2点护甲。", "encn"):
@@ -1339,38 +1341,75 @@ def _t_official_keyword_data() -> tuple[str, str]:
     if not [v for v in _gate("Fruits of Ysgith is a good card.", "这张卡不错。", "encn")
             if v.startswith("Fruits of Ysgith")]:
         return ("FAIL", "encn: the full card name Fruits of Ysgith is no longer locked")
+    # Rows of competitive_terms.md that registered a name a second time
+    # (user's rulings, 2026-12-21). A second registration leaves the entry's
+    # Chinese and type as they were and adds only its aliases and
+    # abbreviations to it — but its own Chinese still becomes a known name
+    # and a CN->EN key, which is where each of these rows did its harm.
+    ta = TermAuthority()
     # 罪行迪迦 is a deck type; the words around it only name a variant
-    # (user's ruling, 2026-12-21: 宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号). The deck-name
-    # row "Lined Pockets Crimes | 宝箱罪行迪迦" added nothing to EN->CN — the
-    # archetype row had registered the name first — but it made the variant a
-    # longer known name, so the gate absorbed 罪行迪迦 inside 宝箱罪行迪迦 and
-    # blocked the user's own June translation. A variant is no name of its own.
-    longer = sorted(c for c in TermAuthority().cn_entries if "罪行迪迦" in c and c != "罪行迪迦")
+    # (宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号). The deck-name row "Lined Pockets
+    # Crimes | 宝箱罪行迪迦" made the variant a longer known name, so the gate
+    # did not count 罪行迪迦 inside 宝箱罪行迪迦 and blocked the user's own June
+    # translation. A variant is no name of its own.
+    longer = sorted(c for c in ta.cn_entries if "罪行迪迦" in c and c != "罪行迪迦")
     if longer:
         return ("FAIL", f"a variant of 罪行迪迦 is registered as a name of its own: {longer}")
     for source, translation in (
-            ("Lined Pockets Crimes is the top deck.", "宝箱罪行迪迦是最强卡组。"),
-            ("Lined Pockets Crimes is the top deck.", "宝箱罪行迪迦 (Lined Pockets Crimes) 是最强卡组。"),
+            ("Lined Pockets Crimes is strong this patch.", "宝箱罪行迪迦这个版本很强。"),
+            ("Lined Pockets Crimes is strong this patch.", "宝箱罪行迪迦 (Lined Pockets Crimes) 这个版本很强。"),
             ("Lined Pockets Crimes with Acherontia are strong.", "罪行迪迦配鬼面天蛾号很强。"),
-            ("Lined Pockets Crimes is the top deck.", "带宝箱的那套罪行迪迦是最强卡组。")):
-        left = [v for v in _gate(source, translation, "encn") if v.startswith("Lined Pockets Crimes")]
+            ("Lined Pockets Crimes is strong this patch.", "带宝箱的那套罪行迪迦这个版本很强。")):
+        left = _gate(source, translation, "encn")
         if left:
             return ("FAIL", f"encn: a variant of 罪行迪迦 is blocked: {translation!r}: {left}")
-    if not [v for v in _gate("Lined Pockets Crimes is the top deck.", "盆满钵满罪行是最强卡组。", "encn")
-            if v.startswith("Lined Pockets Crimes")]:
-        return ("FAIL", "encn: Lined Pockets Crimes is no longer locked to 罪行迪迦")
+    left = _gate("Lined Pockets Crimes is strong this patch.", "盆满钵满罪行这个版本很强。", "encn")
+    if left != ["Lined Pockets Crimes -> 罪行迪迦"]:
+        return ("FAIL", f"encn: Lined Pockets Crimes is no longer locked to 罪行迪迦 alone: {left}")
     # CN->EN: a variant carries the deck type, so it asks for the English too.
-    if [v for v in _gate("宝箱罪行迪迦是最强卡组。", "Lined Pockets Crimes is the top deck.", "cnen")
-            if "罪行迪迦" in v]:
+    # (Syndicate is asked for by another lock: 迪迦 is Syndicate's nickname.)
+    if _gate("宝箱罪行迪迦很强。", "Lined Pockets Crimes is a strong Syndicate deck.", "cnen"):
         return ("FAIL", f"cnen: the variant 宝箱罪行迪迦 is blocked: "
-                        f"{_gate('宝箱罪行迪迦是最强卡组。', 'Lined Pockets Crimes is the top deck.', 'cnen')}")
-    if not [v for v in _gate("宝箱罪行迪迦是最强卡组。", "The treasure-crime deck is the top deck.", "cnen")
-            if "罪行迪迦" in v]:
-        return ("FAIL", "cnen: 宝箱罪行迪迦 no longer asks for Lined Pockets Crimes")
+                        f"{_gate('宝箱罪行迪迦很强。', 'Lined Pockets Crimes is a strong Syndicate deck.', 'cnen')}")
+    left = _gate("宝箱罪行迪迦很强。", "The treasure-crime deck is strong.", "cnen")
+    if not [v for v in left if "罪行迪迦" in v]:
+        return ("FAIL", f"cnen: 宝箱罪行迪迦 no longer asks for Lined Pockets Crimes: {left}")
+    # 破烂怪 is the Monsters deck with the Fruits leader; 破烂岛 is the
+    # Skellige deck of the same kind. The deck-name row "Fruits Midrange |
+    # 传统破烂岛" named the Skellige one, so it is no name for Fruits Midrange.
+    if "传统破烂岛" in ta.cn_entries or "传统破烂岛" in ta._cn_to_ens:
+        return ("FAIL", "传统破烂岛 is registered as a name: it is the Skellige deck, not Fruits Midrange")
+    left = _gate("Fruits Midrange is strong this patch.", "破烂怪这个版本很强。", "encn")
+    if left:
+        return ("FAIL", f"encn: 破烂怪 for Fruits Midrange is blocked: {left}")
+    left = _gate("Fruits Midrange is strong this patch.", "传统破烂岛这个版本很强。", "encn")
+    if left != ["Fruits Midrange -> 破烂怪"]:
+        return ("FAIL", f"encn: Fruits Midrange is no longer locked to 破烂怪 alone: {left}")
+    if _gate("破烂怪这个版本很强。", "Fruits Midrange is strong this patch.", "cnen"):
+        return ("FAIL", f"cnen: 破烂怪 is blocked: {_gate('破烂怪这个版本很强。', 'Fruits Midrange is strong this patch.', 'cnen')}")
+    left = _gate("传统破烂岛这个版本很强。", "The Skellige jank deck is strong this patch.", "cnen")
+    if left:
+        return ("FAIL", f"cnen: 传统破烂岛 still asks for Fruits Midrange: {left}")
+    # Cultist is 邪教徒 (Svalblod Cultist = 斯瓦勃洛邪教徒); 火誓者 is Firesworn
+    # (火誓书吏, 火誓狂热者). A second "cultist | 火誓者" row made 火誓者 take
+    # "cultist" as its English. The SK archetype mark stays with the entry.
+    entry = ta._entries["cultist"]
+    if entry["cn"] != "邪教徒" or "SK archetype" not in entry["abbrevs"]:
+        return ("FAIL", f"cultist is no longer 邪教徒 with the SK archetype mark: {entry['cn']!r} {entry['abbrevs']}")
+    if "cultist" in [e.lower() for e in ta._cn_to_ens.get("火誓者", [])]:
+        return ("FAIL", f"火誓者 still takes cultist as its English: {ta._cn_to_ens['火誓者']}")
+    if _gate("SK cultist is strong.", "岛邪教徒很强。", "encn"):
+        return ("FAIL", f"encn: SK next to cultist no longer takes 邪教徒: {_gate('SK cultist is strong.', '岛邪教徒很强。', 'encn')}")
+    if _gate("火誓者这个版本很强。", "Firesworn are strong this patch.", "cnen"):
+        return ("FAIL", f"cnen: 火誓者 is blocked: {_gate('火誓者这个版本很强。', 'Firesworn are strong this patch.', 'cnen')}")
+    left = _gate("火誓者这个版本很强。", "Cultists are strong this patch.", "cnen")
+    if left != ["火誓者 -> firesworn"]:
+        return ("FAIL", f"cnen: 火誓者 is no longer locked to firesworn alone: {left}")
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
                     "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
                     "but neither the bare word fruits nor capitalized Fruits / Tutor as cards; "
-                    "罪行迪迦 is a deck type whose variants are no names of their own")
+                    "罪行迪迦 is a deck type whose variants are no names of their own; Fruits "
+                    "Midrange is 破烂怪 alone; 火誓者 is Firesworn alone")
 
 
 def _t_chinese_name_matching() -> tuple[str, str]:
