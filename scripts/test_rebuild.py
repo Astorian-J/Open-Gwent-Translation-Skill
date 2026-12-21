@@ -48,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _shared import (TermAuthority, build_lock_from_source, candidate_english, format_issue,  # noqa: E402
                      parse_ta_envelope, run_utf8)
+import check_translation  # noqa: E402
 import translate  # noqa: E402
 from translate import _aggregate_violations, _card_db_status, _load_lock_terms  # noqa: E402
 from phase_c_check import run_phase_c_check  # noqa: E402
@@ -115,9 +116,20 @@ def _t_cn_extraction() -> tuple[str, str]:
         detail.append("迪门家族水手 not a collision")
     if "Dimun Pirate" not in ens or "Dimun Corsair" not in ens:
         detail.append(f"collision missing Pirate/Corsair (got {sorted(ens)})")
+    # 2026-12-21 rulings: 围攻北 is the second spelling of 攻城北 (siege nr), 罪行迪迦
+    # is the crime archetype as a whole (Crimes beside Lined Pockets Crimes), and
+    # 怀柔 is the shorthand of 怀柔兼济 (Double Cross), not of Tactical Decision.
+    if "siege nr" not in [e.lower() for e in ta._cn_to_ens.get("围攻北", [])]:
+        detail.append(f"围攻北 is not a CN->EN key of siege nr: {ta._cn_to_ens.get('围攻北')}")
+    if "crimes" not in [e.lower() for e in ta._cn_to_ens.get("罪行迪迦", [])]:
+        detail.append(f"Crimes is not an English of 罪行迪迦: {ta._cn_to_ens.get('罪行迪迦')}")
+    hr = ta.resolve("怀柔") or {}
+    if (hr.get("canonical_en"), hr.get("cn")) != ("Double Cross", "怀柔兼济"):
+        detail.append(f"怀柔 resolves to {hr.get('canonical_en')!r} {hr.get('cn')!r}, not Double Cross 怀柔兼济")
     if detail:
         return ("FAIL", f"CN extraction failed: {detail}")
-    return ("PASS", "CN extraction: 希里/烧灼 + 迪门家族水手 collision (Pirate|Corsair)")
+    return ("PASS", "CN extraction: 希里/烧灼 + 迪门家族水手 collision (Pirate|Corsair); "
+                     "围攻北 → siege nr, 罪行迪迦 takes Crimes, 怀柔 → Double Cross")
 
 
 def _t_false_lock_guard() -> tuple[str, str]:
@@ -1286,7 +1298,11 @@ def _t_official_keyword_data() -> tuple[str, str]:
     deck-name row "Lined Pockets Crimes | 宝箱罪行迪迦" (2026-12-21) made the
     gate not count 罪行迪迦 inside the variant 宝箱罪行迪迦; two more rows
     that registered a name again named a Skellige deck for Fruits Midrange
-    (传统破烂岛) and Firesworn for cultist (火誓者)."""
+    (传统破烂岛) and Firesworn for cultist (火誓者). Later the same day the
+    user ruled three more rows (2026-12-21): Siege NR is one deck spelled
+    攻城北 or 围攻北, 怀柔 is the shorthand of 怀柔兼济 (Double Cross), and
+    罪行迪迦 is the crime archetype as a whole — Crimes passes beside Lined
+    Pockets Crimes."""
     if TermAuthority().resolve("armor")["cn"] != "护甲":
         return ("FAIL", "armor still does not resolve to 护甲")
     if _gate("Deploy: gain 2 armor.", "部署：获得2点护甲。", "encn"):
@@ -1419,11 +1435,58 @@ def _t_official_keyword_data() -> tuple[str, str]:
     left = _gate("火誓者这个版本很强。", "Cultists are strong this patch.", "cnen")
     if left != ["火誓者 -> firesworn"]:
         return ("FAIL", f"cnen: 火誓者 is no longer locked to firesworn alone: {left}")
+    # Siege NR is one deck under two spellings (user's ruling, 2026-12-21): the
+    # Chinese may say 攻城北 or 围攻北. The slash in the active row lets EN->CN
+    # take either; two more rows make each spelling a known name and a CN->EN key.
+    for spelling in ("攻城北这个版本很强。", "围攻北这个版本很强。"):
+        left = _gate("Siege NR is strong this patch.", spelling, "encn")
+        if left:
+            return ("FAIL", f"encn: {spelling!r} is blocked for Siege NR: {left}")
+    left = _gate("Siege NR is strong this patch.", "攻城卡组这个版本很强。", "encn")
+    if left != ["Siege NR -> 攻城北 / 围攻北"]:
+        return ("FAIL", f"encn: Siege NR is no longer locked to its two spellings: {left}")
+    for spelling in ("攻城北", "围攻北"):
+        left = _gate(spelling + "这个版本很强。", "Whatever deck is strong.", "cnen")
+        if left != [spelling + " -> siege nr"]:
+            return ("FAIL", f"cnen: {spelling!r} is not locked to siege nr alone: {left}")
+    # 怀柔 is the shorthand of 怀柔兼济 (Double Cross). Its correction row used to
+    # send it to 战术决策, so the right English was blocked and the wrong one passed.
+    for translation, want in (("Double Cross is strong.", []), ("Tactical Decision is strong.", ["怀柔 -> Double Cross"])):
+        left = _gate("怀柔很强。", translation, "cnen")
+        if left != want:
+            return ("FAIL", f"cnen: 怀柔 with {translation!r}: {left}")
+    left = _gate("怀柔兼济是张好卡。", "Double Cross is a good card.", "cnen")
+    if left:
+        return ("FAIL", f"cnen: the card 怀柔兼济 is blocked: {left}")
+    # EN->CN: the outdated-card-name check reads the same table. 怀柔 inside the
+    # card 怀柔兼济 is that card, not the old name; on its own it still is.
+    def outdated(translation: str) -> list[str]:
+        return [i for i in check_translation.check_translation(translation, direction="encn")[0]
+                if "outdated card name" in i]
+    found = outdated("不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。")
+    if found:
+        return ("FAIL", f"encn: the card 怀柔兼济 is reported as an outdated name: {found}")
+    found = outdated("这张怀柔很强。")
+    if found != ["outdated card name: 「怀柔」→ 「怀柔兼济」"]:
+        return ("FAIL", f"encn: a bare 怀柔 is no longer reported with the card's full name: {found}")
+    found = outdated("伊魅柯很强。")
+    if found != ["outdated card name: 「伊魅柯」→ 「伊魅珂」"]:
+        return ("FAIL", f"encn: a real outdated name is no longer reported: {found}")
+    # 罪行迪迦 is the crime archetype as a whole: in Chinese -> English, Crimes
+    # passes beside Lined Pockets Crimes.
+    for translation in ("Crimes is strong.", "Lined Pockets Crimes is strong."):
+        left = [v for v in _gate("罪行迪迦很强。", translation, "cnen") if v.startswith("罪行迪迦")]
+        if left:
+            return ("FAIL", f"cnen: 罪行迪迦 with {translation!r}: {left}")
+    left = [v for v in _gate("罪行迪迦很强。", "Whatever is strong.", "cnen") if v.startswith("罪行迪迦")]
+    if not left:
+        return ("FAIL", "cnen: 罪行迪迦 is no longer locked to Crimes / Lined Pockets Crimes")
     return ("PASS", "reference data: armor → 护甲 passes; 互口岛 / 下雨岛 / 蛆妈 accept Armor abuse / "
                      "Rain deck / Fruits (aliases kept); EN->CN locks armor abuse and rain deck "
                      "but neither the bare word fruits nor capitalized Fruits / Tutor as cards; "
                      "罪行迪迦 is a deck type whose variants are no names of their own; Fruits "
-                     "Midrange is 破烂怪 alone; 火誓者 is Firesworn alone")
+                     "Midrange is 破烂怪 alone; 火誓者 is Firesworn alone; Siege NR takes 攻城北 "
+                     "and 围攻北; 怀柔 is Double Cross; 罪行迪迦 takes Crimes")
 
 
 def _t_chinese_name_matching() -> tuple[str, str]:

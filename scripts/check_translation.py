@@ -690,9 +690,15 @@ def check_translation(
                 f"forbidden term: 「{forbid}」→ 「{replace}」 (context: ...{ctx}...)"
             )
 
-    # 5. Check outdated card names
+    # 5. Check outdated card names, where the old name stands on its own: one
+    #    that only sits inside a longer known name is that name — 怀柔 inside
+    #    the card 怀柔兼济 — not the old name (user's ruling, 2026-12-21).
+    #    term_enforcer imports this module, so it is imported here, not on top.
+    from term_enforcer import count_occurrences
+
+    known_cn = {cn.lower() for cn in get_term_authority().cn_entries}
     for old_name, new_name in card_corrections.items():
-        if old_name in text:
+        if count_occurrences(text, [old_name], cjk_suppress=known_cn):
             issues.append(
                 f"outdated card name: 「{old_name}」→ 「{new_name}」"
             )

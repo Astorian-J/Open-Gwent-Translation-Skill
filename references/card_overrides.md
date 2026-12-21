@@ -45,7 +45,7 @@ then this file is applied on top. **On conflict, the override here wins.**
 | 咯咯哒 艾伯伦特 | "咯咯哒"艾伯伦特 | 带引号 |
 | 布洛妮 | 布蕾恩 | 服务器匹配（可能译名更新） |
 | 雷吉斯的鸣镝动怒 | 雷吉斯：血欲化身 | 原映射错误；鸣镝动怒是领袖名 |
-| 怀柔 | 战术决策 | 原映射错误；怀柔是怀柔兼济的简称 |
+| 怀柔 | 怀柔兼济 | 简称：「怀柔」是怀柔兼济（Double Cross）的简称。早期资料把 Tactical Decision 错记成「怀柔」，那张卡的官方名是「战术决策」（用户裁决，2026-12-21） |
 | 夜宴 | 女巫夜宴 | 服务器确认完整名称 |
 
 ## Overrides (English → Chinese，强制覆盖 4lang 表)

@@ -502,7 +502,13 @@ All translation rules and data live in `references/`:
   row for a variant of a deck type — 罪行迪迦 is the type, 宝箱罪行迪迦 only
   a variant: a term's Chinese is not counted inside a longer known name, and
   the type would be absorbed inside its own variant — and none that carries
-  another term's Chinese (cultist is 邪教徒; 火誓者 is firesworn).
+  another term's Chinese (cultist is 邪教徒; 火誓者 is firesworn). A second
+  row is right only for another spelling of the same name: `siege nr` is
+  registered once as `攻城北 / 围攻北` — the slash lets EN->CN take either —
+  and once more per spelling, so that each becomes a known name and a CN->EN
+  key. A row can also give a Chinese a second English: `Crimes | 罪行迪迦`
+  merges into the existing `crimes` entry, whose Chinese stays 罪行, and
+  adds Crimes to the English that CN->EN takes for 罪行迪迦.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.

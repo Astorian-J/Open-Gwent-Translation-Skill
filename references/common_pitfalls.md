@@ -51,7 +51,10 @@ Systematic error patterns. Check this list before finalizing any translation.
 | Medium | 夜宴 | 女巫夜宴 |
 | Medium | 怀柔 (as Tactical Decision) | 战术决策 |
 
-**Rule**: Check card_overrides.md "Renamed / Corrected" section for outdated names.
+**Rule**: Check card_overrides.md "Renamed / Corrected" section for outdated names. An old
+name that only sits inside a longer card name is that card, not the old name (怀柔 inside
+怀柔兼济, 夜宴 inside 女巫夜宴). On its own, 「怀柔」 is the shorthand of 怀柔兼济 (Double
+Cross) — write the full name (user's ruling, 2026-12-21).
 
 ### Trap 2.3: Leader name confusion
 
