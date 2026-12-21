@@ -75,7 +75,8 @@
     删行后多了一种触发的组合
 - **用例**（用例数不变，仍是 63 项）：`_t_official_keyword_data` 加了三段——罪行迪迦：词表里不再有含它的更长名字，带修饰的写法
   英→中整句通过，不带它的写法只报这一条，中→英带修饰的写法仍要求 Lined Pockets Crimes；破烂怪：「传统破烂岛」不再是已知名字
-  也不是中→英的键，含「破烂怪」的更长已知名字只有词表里原有的四个卡组名（再加一个就会像「宝箱罪行迪迦」那样把它吸收掉），
+  也不是中→英的键，含「破烂怪」的更长已知名字只有词表里原有的四个卡组名（再加一个就会像「宝箱罪行迪迦」那样把它吸收掉；
+  词表以后新加一个合法的、含「破烂怪」的卡组名时，要把名字加进这份清单，用例注释里写了），
   带修饰的「破烂怪」英→中通过，英→中只锁「破烂怪」；cultist：词条是「邪教徒」且带 `SK archetype`，「火誓者」的英文里不再有
   cultist，中→英只认 firesworn
 - **审查**（报告 `review-report-dup-rows-1221.md`，不入库）：
@@ -87,6 +88,14 @@
     「破烂怪」通过的断言；用例里条件与消息各调一次 `_gate` 的 4 处改成只调一次，PASS 消息续行的缩进改回和 `6449cbd` 一样
     （21 格）；changelog 两处措辞改准（变异清单里原先多算了「破烂怪换成别的写法」，现在补上了；「另一把锁」说成是这个中文
     源文的锁表里的）
+  - 终审（对第三个提交和「留给用户」的补充）Must 0 / Should 1 / Nice 3，都在第七个提交里处理：「没报的 3 个」里
+    `armor sk`、`rain sk` 其实仍被拦（要的是 Armor abuse / Rain deck），说法改准；指向的裁决条目写明是 2026-12-18 的；
+    破烂怪那段的清单式断言在用例注释和这里都写明「新加合法卡组名时同步清单」；PR 正文的标题写明编号
+  - 复审时审查者遇到过一次、之后没再出现的失败（`the registered alias stopped passing for '互口岛这个版本很弱。'`，当时三个
+    任务并行），根因没查到。作者做的一个实验（`.scratch/rows-1221/torn_table.py`，不入库）：把 `competitive_terms.md`
+    截到 `cultist` 那一行之后，用例报的就是这一条——门禁每次建锁都另起子进程从磁盘重读词表，词表只写了一半时读到的
+    是半份（自然写法 Armor abuse 来自反向词表、照旧通过，别名 armor sk 来自被截掉的那一行、被拦）。审查者当时的变异
+    正是改写这份词表，但并行任务是否撞上了这一点没法证实
 - **没有改的两行**（仓库主人裁决，现状就是对的）：
   - `siege`：打法词行 `siege → 攻城` 被同名卡牌 `Siege → 围攻` 盖住，英→中不生效。首字母大写的 `Siege decks`、`Siege lists`、
     `Siege archetype` 被当成卡牌锁成「围攻」：译「围攻卡组」（`Siege archetype` 译「围攻体系」）通过，译「攻城卡组」被报
@@ -104,21 +113,27 @@
     任何一个以「迪迦」结尾的卡组名（词表里有 11 个：大奖迪迦、罪行迪迦、火誓者迪迦等），都会要求英文译文里有 `Syndicate`：
     「罪行迪迦很强。」译 `Lined Pockets Crimes is strong.` 被报 `迪迦 -> Syndicate`，英文里带上 `Syndicate`
     （`Lined Pockets Crimes is a strong Syndicate deck.`）就通过。17 组译文都是英→中，不受影响
-  - 中→英方向另一类既有行为（核对上一条的例句时量到）：英文键以阵营缩写结尾的条目有 40 个（`jackpot sy`、`firesworn sy`、
-    `siege nr`、`alchemy sk` 这类）。「大奖迪迦很强。」译 `Jackpot Yago is a strong Syndicate deck.` 被报
-    `大奖迪迦 -> jackpot sy`，写成 `Jackpot SY is a strong Syndicate deck.` 才通过。40 个逐个量过（中文源文写这个词，
-    英文写去掉阵营缩写的样子，如 `Jackpot is a strong deck.`）：37 个被自己的锁拦；没报的 3 个是 `armor sk`、`rain sk`
-    （它们的锁要的是英文列里的 Armor abuse / Rain deck，这两个键是 2026-12-18 留下的别名，见 `term_decisions.md` 同日
-    条目）和 `vampires mo`（「吸血鬼」在中→英索引里另有英文 `vampire`，译文里有 `Vampire` 就满足）。2026-12-18 只改了
-    互口岛 / 下雨岛 / 蛆妈 三个，其余没动；17 组译文都是英→中，不受影响
+  - 中→英方向另一类既有行为（核对上一条的例句时量到）：英文键以阵营缩写结尾的条目有 40 个（按 `sy`、`sk`、`nr`、`mo`、
+    `ng`、`st` 六个缩写数，不含阵营名 `Neutral`；如 `jackpot sy`、`firesworn sy`、`siege nr`、`alchemy sk`）。「大奖迪迦很强。」
+    译 `Jackpot Yago is a strong Syndicate deck.` 被报 `大奖迪迦 -> jackpot sy`，写成 `Jackpot SY is a strong Syndicate deck.`
+    才通过。40 个逐个量过（中文源文写这个词，英文写去掉阵营缩写的样子，如 `Jackpot is a strong deck.`）：37 个被自己这个键
+    的锁拦。另外 3 个没被自己这个键报：`armor sk`、`rain sk` 仍然被拦，只是要的是英文列里的 Armor abuse / Rain deck
+    （这两个键是 2026-12-18 留下的别名，见 `term_decisions.md` 2026-12-18 的条目）——译 `Armor is a strong deck.` 被报
+    `互口岛 -> Armor abuse / armor sk / armor spam / Armor Exploit deck`，译 `Rain is a strong deck.` 被报
+    `下雨岛 -> Rain deck / rain sk`；`vampires mo` 不报，「吸血鬼」在中→英索引里另有英文 `vampire`，译文里有 `Vampire`
+    就满足（这句译文仍会被下面那条模糊比对拦住）。2026-12-18 只改了互口岛 / 下雨岛 / 蛆妈 三个，其余没动；17 组译文都是
+    英→中，不受影响
   - 中→英方向的模糊比对会误拦（既有行为）：提取时把源文里每 4–6 个汉字的窗口和卡名比，编辑距离为 1 就当成那张卡。
     「吸血鬼女」（Alp）和「鹰身女妖蛋」（Harpy Egg）去掉最后一个字都是另一个已知的名字，于是中文里「吸血鬼」「鹰身女妖」
-    后面跟任何一个汉字都会被当成这两张卡：「吸血鬼很强。」译 `Vampires are strong this patch.` 被报 `吸血鬼很 -> Alp`，
+    后面跟一个汉字就会被当成这两张卡（十个不同的汉字都量过，结果一样；以这两个词开头的更长已知名字也只有这两张卡）：
+    「吸血鬼很强。」译 `Vampires are strong this patch.` 被报 `吸血鬼很 -> Alp`，
     「鹰身女妖很强。」译 `Harpy is strong.` 被报 `鹰身女妖很 -> Harpy Egg`。这样的卡名在模糊比对的 727 个里只有这 2 个
     （按「去掉最后一个字是已知名字」数）；别的形式的误拦没有量。17 组译文都是英→中，不受影响
   - `competitive_terms.md` 缩写列里有一百多行填的是类型标注（`SY deck`、`SK archetype`、`SY leader` 这类），门禁把它们当缩写
-    处理，影响没有实测（审查者顺带发现）。按「阵营缩写 + deck / archetype / leader / strategy / mechanic / resource」数是
-    111 行；口径略有出入：不算 `SY/ST` 是 110，再算上 `NG/SY`、`Neutral` 是 113
+    处理，影响没有实测（审查者顺带发现）。术语锁这一层试了两句，看不出影响：`SK cultist is strong.` 译
+    「SK archetype 邪教徒很强。」报的是 `SK -> 史凯利格`，「邪教徒这个版本很强。」译 `It is of the SK archetype.` 被报
+    `邪教徒 -> cultist`；缩写在别的路径上（比如认打法词）起什么作用没有量。按「阵营缩写 + deck / archetype / leader /
+    strategy / mechanic / resource」数是 111 行；口径略有出入：不算 `SY/ST` 是 110，再算上 `NG/SY`、`Neutral` 是 113
 
 ## 2026-12-21 — 门禁：`Armor abuse (SK)` 按互口岛处理；用户确认四条边界保持现状
 

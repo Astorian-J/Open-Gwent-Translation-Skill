@@ -1380,6 +1380,8 @@ def _t_official_keyword_data() -> tuple[str, str]:
     # 传统破烂岛" named the Skellige one, so it is no name for Fruits Midrange.
     # The only longer known names around 破烂怪 are the table's own deck
     # names; another one would absorb 破烂怪 inside it, as 宝箱罪行迪迦 did.
+    # A new deck name of the table that holds 破烂怪 passes the gate as these
+    # four do: add it to the list when it is added to the table.
     if "传统破烂岛" in ta.cn_entries or "传统破烂岛" in ta._cn_to_ens:
         return ("FAIL", "传统破烂岛 is registered as a name: it is the Skellige deck, not Fruits Midrange")
     longer = sorted(c for c in ta.cn_entries if "破烂怪" in c and c != "破烂怪")
