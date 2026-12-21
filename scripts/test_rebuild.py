@@ -2852,12 +2852,14 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
         if not [v for v in _gate(f"{deck} is strong. SK is fine too.", "互口岛很强。", "encn") if v.startswith("SK")]:
             return ("FAIL", f"an SK that stands alone after {deck} no longer requires the full name")
     # An archetype is whatever row carries the mark in its abbreviations
-    # column, so no card name and no keyword may carry it.
+    # column, so no card name and no deck name of the table may carry it.
+    # (A keyword that is an archetype of a faction, like rain, sits in
+    # competitive_terms.md as a competitive row.)
     marked = [e["canonical_en"] for e in TermAuthority()._entries.values()
               if e.get("type") not in ("competitive", "terminology")
               and any(a.strip().endswith(" archetype") for a in e.get("abbrevs", []))]
     if marked:
-        return ("FAIL", f"a card, keyword or deck name carries an archetype mark: {marked}")
+        return ("FAIL", f"a card or a deck name of the table carries an archetype mark: {marked}")
     # A card's abbreviation next to a deck name is the card, not the deck.
     left = [v for v in _enforce("GN Eist Warriors is strong.", "埃斯特征战很强。", "encn")["violations"]
             if v["canonical_en"] == "Golden Nekker"]

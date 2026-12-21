@@ -15,8 +15,9 @@
     类型以先登记的为准（`TermAuthority._register`），所以这一行只是给它并进「SK archetype」这个标记
   - `_shared.py` 的 `_deck_name_spans`：认「某一阵营的打法词」时不再要求词条类型是 competitive，只看缩写列有没有
     「<阵营> archetype」——函数的说明文字本来就是这么写的。不去掉这个判断，上面那一行不生效。按代码能匹配的口径
-    （缩写恰好是「某个已登记阵营 + archetype」），带这种标记的词条从 45 个变成 46 个，全是 `competitive_terms.md` 的
-    打法词行，多出来的就是 `Armor abuse`；没有卡名或关键词带这种标记（用例里有断言）。`reverse_terminology_map.md` 里
+    （缩写恰好是「某个已登记阵营 + archetype」），带这种标记的词条从 45 个变成 46 个：45 个是 `competitive_terms.md` 的行
+    （其中也有 `rain` 这种既是关键词、又是史凯利格打法的词，`SK Rain` 照旧），第 46 个是 `Armor abuse`——它的词条由
+    `reverse_terminology_map.md` 登记，类型仍是 terminology，只是并进了标记。卡名词条不带这种标记（用例里有断言）。`reverse_terminology_map.md` 里
     互口岛那一行的备注补了一句：`competitive_terms.md` 的 `Armor abuse` 行只给这个词条并进标记
   - 三份速查表没动
 - **验证**：
@@ -36,10 +37,12 @@
   （`Armor abuse (SK)`、`Armor spam (SK)` 各一条，后者是 main 上就有的缺口）；`term_decisions.md` 里「7 月以后的译文都写全称」
   和「Order（精准指令）」两处说法改准；词表新行的中文列补了断言（写成别的中文时中→英会多一把硬锁）。Nice 里改了 `AGENTS.md`
   的说法（打法词前后的缩写都算，中间隔词或换行不算），加了一条「带标记的词条不能是卡名或关键词」的断言，
-  给 `reverse_terminology_map.md` 那一行的备注补了一句同步说明
+  给 `reverse_terminology_map.md` 那一行的备注补了一句同步说明。复审（`8883dd5` → `929f245`）：首轮 8 条全部到位，
+  修正新带进 Should 1 / Nice 2，都是措辞——这一节里「没有卡名或关键词带这种标记」不属实（`rain` 就带标记），「全是
+  `competitive_terms.md` 的打法词行」对 `Armor abuse` 不准，`AGENTS.md` 里「换行结束卡组名」对一个既有情形不成立
+  （`NR` 换行后接 `Devotion Knights`，它本身是词表里的卡组名）；都在第三个提交里改准
 - **用例**（用例数不变，仍是 63 项）：`_t_faction_abbreviation_in_deck_names` 加了 `Armor abuse (SK)` 与小写写法译互口岛通过、
-  写全称也通过、SK 留在译文里报、SK 在打法词之前或之后另有单独出现仍要求全称、带 archetype 标记的词条不能是卡名或
-  关键词；`_t_official_keyword_data` 加了中→英期望的英文逐字等于 `Armor abuse / armor sk / armor spam / Armor Exploit deck`，
+  写全称也通过、SK 留在译文里报、SK 在打法词之前或之后另有单独出现仍要求全称、卡名和卡组名词条不能带 archetype 标记；`_t_official_keyword_data` 加了中→英期望的英文逐字等于 `Armor abuse / armor sk / armor spam / Armor Exploit deck`，
   以及 `Armor abuse` 只从「互口岛」这一种中文被要求
 
 ## 2026-12-20 — 门禁报告的条目顺序固定，删 `--date` / `--type`
