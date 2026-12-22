@@ -432,7 +432,7 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
                     suppress.add(v.lower())
         for var in info.get("variants", []):
             vcn = var.get("cn", "")
-            if vcn:
+            if vcn and "/" not in vcn:
                 suppress.add(vcn.lower())
     return suppress, degraded
 

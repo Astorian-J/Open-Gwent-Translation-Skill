@@ -47,7 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _shared import (TermAuthority, build_lock_from_source, candidate_english, format_issue,  # noqa: E402
-                     parse_ta_envelope, run_utf8)
+                     parse_ta_envelope, run_utf8, stands_alone)
 import check_translation  # noqa: E402
 import translate  # noqa: E402
 from translate import _aggregate_violations, _card_db_status, _load_lock_terms  # noqa: E402
@@ -129,6 +129,8 @@ def _t_cn_extraction() -> tuple[str, str]:
         detail.append(f"the Crimes row took over the crimes entry: {ta.resolve('crimes')}")
     if ta._cn_entries.get("罪行迪迦", {}).get("canonical_en") != "lined pockets crimes":
         detail.append("罪行迪迦 no longer points at the lined pockets crimes entry")
+    if ta._entries["crimes"]["abbrevs"] != ["SY mechanic"]:
+        detail.append(f"the Crimes row adds a tag to the crimes entry: {ta._entries['crimes']['abbrevs']}")
     hr = ta.resolve("怀柔") or {}
     if (hr.get("canonical_en"), hr.get("cn")) != ("Double Cross", "怀柔兼济"):
         detail.append(f"怀柔 resolves to {hr.get('canonical_en')!r} {hr.get('cn')!r}, not Double Cross 怀柔兼济")
@@ -1471,12 +1473,16 @@ def _t_official_keyword_data() -> tuple[str, str]:
     # second went on flagging 女巫夜宴 as a typo.
     def issues_of(translation: str) -> list[str]:
         return check_translation.check_translation(translation, direction="encn")[0]
-    for translation in ("不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。", "还是女巫夜宴更好。"):
+    # Every occurrence is read on its own: the card's name does not cover the
+    # old name next to it, and three times the card's name is still no old name.
+    for translation in ("不管配奴役蛮夷、牢狱之灾，还是怀柔兼济，都能触发。", "还是女巫夜宴更好。",
+                        "女巫夜宴，女巫夜宴，还是女巫夜宴。"):
         found = issues_of(translation)
         if found:
             return ("FAIL", f"encn: a correct card name is reported: {found}")
     for translation, want in (("这张怀柔很强。", "outdated card name: 「怀柔」→ 「怀柔兼济」"),
                               ("这张夜宴很强。", "outdated card name: 「夜宴」→ 「女巫夜宴」"),
+                              ("女巫夜宴和这张夜宴都行。", "outdated card name: 「夜宴」→ 「女巫夜宴」"),
                               ("伊魅柯很强。", "outdated card name: 「伊魅柯」→ 「伊魅珂」")):
         found = issues_of(translation)
         if found != [want]:
@@ -1780,6 +1786,14 @@ def _t_cjk_absorb() -> tuple[str, str]:
     copied = _gate("Siege NR is strong this patch.", "攻城北 / 围攻北这个版本很强。", "encn")
     if copied:
         return ("FAIL", f"a translation that copies the slashed cell is blocked: {copied}")
+    if not stands_alone("攻城北 / 围攻北", "攻城北", TermAuthority().cn_entries):
+        return ("FAIL", "stands_alone: a slashed cell counts as a longer name that covers its writings")
+    # The same for the Chinese a lock's own variants carry (no table row does
+    # it today; a lock built elsewhere may).
+    variant_lock = {"terms": {"siege nr": {"cn": "", "variants": [{"en": "siege nr", "cn": "攻城北 / 围攻北"}]}}}
+    sup_lock, _ = _build_cjk_suppress(variant_lock)
+    if "攻城北 / 围攻北" in sup_lock:
+        return ("FAIL", "a slashed cell among a lock's variants is in the absorb set")
     return ("PASS", "CJK absorb: 希里 in 冒牌希里 -> NOT-present; real adjacency stays; "
                     "a nickname absorbs its keyword the same way; a slashed cell is no name")
 

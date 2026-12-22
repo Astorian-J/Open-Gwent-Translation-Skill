@@ -728,11 +728,13 @@ def stands_alone(text: str, name: str, known: Iterable[str]) -> bool:
 
     A name that only sits inside a longer known name is part of that name:
     怀柔 inside the card 怀柔兼济, 夜宴 inside 女巫夜宴. The English -> Chinese
-    checks read old names this way (user's ruling, 2026-12-21).
+    checks read old names this way (user's ruling, 2026-12-21). A slashed cell
+    of a table (攻城北 / 围攻北) lists several writings of one term: it is no
+    name, so it never covers anything.
     """
     covered: list[tuple[int, int]] = []
     for key in known:
-        if len(key) <= len(name) or name not in key:
+        if len(key) <= len(name) or name not in key or "/" in key:
             continue
         pos = text.find(key)
         while pos != -1:
