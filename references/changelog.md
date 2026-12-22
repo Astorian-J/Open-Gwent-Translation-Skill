@@ -66,7 +66,7 @@
     encn: '围攻北这个版本很强。' is blocked for Siege NR）。第四个提交的测试文件引用了本分支新增的 `stands_alone`，
     放到 `265e5b9` 上导入就失败；放到第三个提交上，`_t_cjk_absorb` 报 FAIL（stands_alone: a slashed cell counts as a
     longer name that covers its writings），另外两项本来就能过——这一轮加的那几句钉的是已经正确的行为，靠变异证明会报
-    （M19、M20、M21）。第一个提交的 `check_translation.py`（只改了第 5 项）配第二个提交的断言也报 FAIL
+    （M19、M20、M22）。第一个提交的 `check_translation.py`（只改了第 5 项）配第二个提交的断言也报 FAIL
     （encn: a correct card name is reported，报的是 `typo: 「夜宴」→ 「女巫夜宴」`）
   - 变异 23 个抓住 21 个；存活的 2 个是故意做的（删掉备注，备注列不参与匹配）
 - **用例**（用例数不变，仍是 63 项）：`_t_cn_extraction` 加 6 条（围攻北是 `siege nr` 的中→英键；罪行迪迦的英文写法、顺序和
