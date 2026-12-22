@@ -106,6 +106,18 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 
 快进失败时（或者目录不是 git 克隆时），`install.sh` 会删掉 pro 目录、从 GitHub 重新克隆，只带走 `pending_terms.md` 和 `pending_terms.auto.md`；有其他本地改动的话先备份。备份放在 skills 目录之外，或者至少别用 `gwent-translation-` 开头的名字：每次运行 `install.sh` 都会删掉同级目录里以它开头、又不属于这三个档位的目录。
 
+## 最近更新
+
+当前版本：**v1.0.0**（2026-12-22）。要点：
+
+- `prepare` 直接打印翻译包；翻译包新增「Context & Expression」一节：先通读全文，同一事物全文用同一个说法。
+- 门禁的两个方向都少了一批误拦（复数卡名、`no-unit`、现起的卡组说法、卡组名里的阵营缩写、中→英的迪迦类卡组名）。
+- 新会报的两类：译文里没翻的卡牌和阵营缩写（`GN`、`NR`、`SK` 等），和与词表不一致的短卡组俗称。
+- 删了 `--date` / `--type` 两个参数和几个用不到的脚本——带它们的旧命令会报错；命令统一写 `python3`。
+
+每个版本的更新说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 和 [GitHub Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases)；每处改动的细节在 [references/changelog.md](references/changelog.md)。
+想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.0` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.0-3-g1a2b3c4`）说明比这一版又多了几个提交。
+
 ## 用法
 
 ```bash
@@ -131,6 +143,7 @@ gwent-translation-pro/
 ├── SKILL.md                 # Claude Code 工作流 + 约束
 ├── AGENTS.md                # Agent 无关接口（命令/JSON/退出码）
 ├── install.sh               # 一行安装器
+├── RELEASE_NOTES.md         # 每个版本改了什么（写给使用者看）
 ├── references/              # 24 个 reference / 数据文件
 │   ├── card_overrides.md       # 卡牌别名/修正（人工维护，committed）
 │   ├── card_names_4lang.json   # 卡牌名 EN<->CN（构建期生成，gitignored）

@@ -110,6 +110,18 @@ cp flash/*.md ../gwent-translation-flash/     # 3. flash
 
 Если fast-forward не удаётся (или каталог не является git-клоном), `install.sh` удаляет каталог pro и клонирует заново с GitHub. Переносятся только `pending_terms.md` и `pending_terms.auto.md` — другие локальные изменения заранее сохраните в резервную копию. Держите её вне каталога skills или хотя бы не под именем, начинающимся с `gwent-translation-`: при каждом запуске `install.sh` удаляются соседние каталоги с таким префиксом, не относящиеся к трём уровням.
 
+## Что нового
+
+Текущая версия: **v1.0.0** (2026-12-22). Главное:
+
+- `prepare` сразу печатает пакет перевода; в пакете новая секция «Context & Expression»: сначала прочитайте весь текст и используйте одни и те же названия.
+- Исправлена группа ложных блокировок шлюза в обоих направлениях (множественное число имён карт, `no-unit`, выражения-названия колод, аббревиатуры фракций в названиях колод, китайские прозвища колод при переводе на английский).
+- Новые блокировки: непереведённые аббревиатуры карт и фракций (`GN`, `NR`, `SK` …) в переводе и короткие прозвища колод, не совпадающие с таблицей терминов.
+- Удалены параметры `--date` / `--type` и часть неиспользуемых скриптов — старые команды с этими параметрами теперь завершаются ошибкой; все команды используют `python3`.
+
+Заметки о каждой версии: [RELEASE_NOTES.md](RELEASE_NOTES.md) и страница [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Подробности каждой правки — в [references/changelog.md](references/changelog.md) (на китайском).
+Узнать установленную версию: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Результат ровно `v1.0.0` означает эту версию; суффикс вида `-3-g1a2b3c4` означает, что в копии есть более поздние коммиты.
+
 ## Использование
 
 ```bash
@@ -135,6 +147,7 @@ gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
 ├── install.sh               # One-line installer
+├── RELEASE_NOTES.md         # Что изменилось в каждой версии (для пользователей)
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
 │   ├── card_names_4lang.json   # Card names EN<->CN (build-time, gitignored)
