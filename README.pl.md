@@ -110,6 +110,18 @@ Te kroki nie przebudowują danych kart. Po aktualizacji gry z nowymi kartami uru
 
 Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `install.sh` usuwa katalog pro i klonuje go ponownie z GitHuba. Przenoszone są tylko `pending_terms.md` i `pending_terms.auto.md` — inne lokalne zmiany wcześniej skopiuj w bezpieczne miejsce. Trzymaj tę kopię poza katalogiem skills albo przynajmniej nie pod nazwą zaczynającą się od `gwent-translation-`: przy każdym uruchomieniu `install.sh` usuwane są sąsiednie katalogi z tym prefiksem, które nie są jednym z trzech poziomów.
 
+## Co nowego
+
+Aktualna wersja: **v1.0.0** (2026-12-22). Najważniejsze zmiany:
+
+- `prepare` od razu wyświetla pakiet tłumaczeniowy; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i trzymaj się jednych nazw.
+- Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, okrężlenia talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
+- Nowe zgłoszenia: nieprzetłumaczone `GN` w tłumaczeniu oraz krótkie pseudonimy talii niezgodne z tabelą terminów.
+- Usunięto opcje `--date` / `--type` i część nieużywanych skryptów; wszystkie polecenia używają `python3`.
+
+Notatki o każdej wersji: [RELEASE_NOTES.md](RELEASE_NOTES.md) i strona [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Szczegóły każdej zmiany są w [references/changelog.md](references/changelog.md) (po chińsku).
+Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`.
+
 ## Użycie
 
 ```bash
@@ -135,6 +147,7 @@ gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
 ├── install.sh               # One-line installer
+├── RELEASE_NOTES.md         # Co się zmieniło w każdej wersji (dla użytkowników)
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
 │   ├── card_names_4lang.json   # Card names EN<->CN (build-time, gitignored)

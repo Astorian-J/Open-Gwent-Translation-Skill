@@ -484,6 +484,17 @@ The following scripts also support `--json` and can be used independently:
 - `scripts/term_enforcer.py` — Enforce locked terms in a translation.
 - `scripts/learn.py` — Discover new terms from the source text.
 
+## 发版 / Releases
+
+每个 pull request 合并后发一版（仓库主人 2026-12-22 定的做法：版本标签 + GitHub Release，语义化版本号）：
+
+1. `RELEASE_NOTES.md` 顶部加一节 `## vX.Y.Z — YYYY-MM-DD`，写给用这个 Skill 的人看：改了什么、更新后注意什么，带英文摘要。每句话都要能对到 `references/changelog.md` 里的某一节，写之前对着原文和实测核一遍。
+2. 四份 README 的「What's new」小节同步：版本号、日期、要点，各用自己的语言写；文件树里 `RELEASE_NOTES.md` 那一行不动。
+3. 版号：只修误拦、纠正词表、改文档，升补丁号；新增或改变规则、参数，升次版本号；删命令、删参数这类让旧命令不能用的，升主版本号。
+4. 合并后在合并提交上打标签并推送：`git tag -a vX.Y.Z -m "vX.Y.Z"`、`git push origin vX.Y.Z`。
+5. 发 Release：`gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <该节的正文>`，发完打开页面对一遍正文和标签指向的提交。
+6. 部署时把标签也取到各安装副本（`git fetch <地址> --tags`），`git -C <pro 目录> describe --tags` 开头就是已安装的版本号。
+
 ## Reference Files
 
 All translation rules and data live in `references/`:

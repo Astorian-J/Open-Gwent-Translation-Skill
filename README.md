@@ -106,6 +106,18 @@ These steps do not rebuild the card data. After a game patch adds cards, re-run 
 
 If the fast-forward fails — or the directory is not a git clone — `install.sh` deletes the pro directory and clones again from GitHub. Only `pending_terms.md` and `pending_terms.auto.md` are carried over, so back up any other local change first. Keep that backup outside the skills directory, or at least not under a name starting with `gwent-translation-`: every `install.sh` run deletes sibling directories with that prefix that are not one of the three tiers.
 
+## What's new
+
+Current version: **v1.0.0** (2026-12-22). Highlights:
+
+- `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
+- Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
+- New reports: a `GN` left untranslated, and short deck nicknames that differ from the term table.
+- Removed the `--date` / `--type` options and some unused scripts; all commands use `python3`.
+
+Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
+To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`.
+
 ## Usage
 
 ```bash
@@ -131,6 +143,7 @@ gwent-translation-pro/
 ├── SKILL.md                 # Claude Code workflow + constraints
 ├── AGENTS.md                # Agent-agnostic interface (commands / JSON / exit codes)
 ├── install.sh               # One-line installer
+├── RELEASE_NOTES.md         # What changed in each version (user-facing)
 ├── references/              # 24 reference & data files
 │   ├── card_overrides.md       # Hand-maintained card aliases / renamed (committed)
 │   ├── card_names_4lang.json   # Card names EN<->CN (build-time, gitignored)
