@@ -1045,13 +1045,14 @@ def check_direction_docs(base_dir: Path) -> list[tuple[str, str]]:
 def _run_rebuild_behavior_tests() -> list[tuple[str, str]]:
     """Run the committed synthetic rebuild-behavior suite (scripts/test_rebuild.py).
 
-    Returns the suite's (status, message) list; any import/runtime failure degrades
-    to a single WARN so a broken test module never silently masks a real PASS."""
+    Returns the suite's (status, message) list; any import/runtime failure is a single
+    FAIL: the behaviour tests are most of this check, so a suite that cannot run must
+    not report a green run."""
     try:
         import test_rebuild
         return test_rebuild.run()
     except Exception as e:  # noqa: BLE001
-        return [("WARN", f"test_rebuild.py: failed to run ({type(e).__name__}: {e})")]
+        return [("FAIL", f"test_rebuild.py: failed to run ({type(e).__name__}: {e})")]
 
 
 def _section_results(name: str, func) -> list[tuple[str, str]]:

@@ -455,7 +455,9 @@ Devotion Knights).
 
 ### `health_check.py`
 
-Verifies that the skill installation is complete and functional.
+Verifies that the skill installation is complete and functional. It fails when the regression suite (`scripts/test_rebuild.py`) cannot run.
+
+The README promises Python 3.10 or later. Before committing a change under `scripts/`, compile every script with the oldest supported Python as well as your default one — an interpreter newer than 3.11 accepts f-string expressions that 3.10 and 3.11 reject.
 
 ```bash
 python3 scripts/health_check.py --json
