@@ -39,6 +39,7 @@ from _shared import (
     json_output,
     load_lock_file,
     run_utf8,
+    stands_alone,
     validate_direction,
 )
 
@@ -690,9 +691,12 @@ def check_translation(
                 f"forbidden term: 「{forbid}」→ 「{replace}」 (context: ...{ctx}...)"
             )
 
-    # 5. Check outdated card names
+    # 5. Check outdated card names, where the old name stands on its own: one
+    #    that only sits inside a longer known name is that name — 怀柔 inside
+    #    the card 怀柔兼济 — not the old name (user's ruling, 2026-12-21).
+    known_cn = get_term_authority().cn_entries
     for old_name, new_name in card_corrections.items():
-        if old_name in text:
+        if stands_alone(text, old_name, known_cn):
             issues.append(
                 f"outdated card name: 「{old_name}」→ 「{new_name}」"
             )
@@ -788,11 +792,13 @@ def check_translation(
             if m:
                 already_detected.add(m.group(1))
 
-    # 12a. Typos
+    # 12a. Typos, read like the outdated names above: a wrong form that only
+    #      sits inside a longer known name is part of that name (夜宴 inside
+    #      the card 女巫夜宴), so the card's own name is no typo.
     for wrong, info in fuzzy_fixes["typos"].items():
         if wrong in already_detected:
             continue
-        if wrong in text:
+        if stands_alone(text, wrong, known_cn):
             idx = text.index(wrong)
             start = max(0, idx - 10)
             end = min(len(text), idx + len(wrong) + 10)

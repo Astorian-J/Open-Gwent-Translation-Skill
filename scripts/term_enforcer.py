@@ -401,6 +401,9 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     longer name like 冒牌希里, even one absent from this article's lock) plus this
     lock's own CN / variant phrases. Stops a short official CN from falsely
     matching inside a different, longer known name (false positive -> false pass).
+    A slashed cell of a table (攻城北 / 围攻北) lists several writings of one
+    term: the string as a whole is no name and stays out — left in, it absorbed
+    both writings when a translation copied the cell as written.
 
     Returns ``(suppress, degraded)``: ``degraded`` lists human-readable warnings
     when the suppress set could not be built completely (TermAuthority load
@@ -411,7 +414,7 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
     degraded: list[str] = []
     try:
         ta = get_term_authority()
-        suppress.update(cn.lower() for cn in ta.cn_entries)
+        suppress.update(cn.lower() for cn in ta.cn_entries if "/" not in cn)
     except Exception as e:
         # A failed TermAuthority load leaves the suppress set incomplete, so a
         # short official CN may be falsely counted inside a longer known name
@@ -429,7 +432,7 @@ def _build_cjk_suppress(lock: dict) -> tuple[set[str], list[str]]:
                     suppress.add(v.lower())
         for var in info.get("variants", []):
             vcn = var.get("cn", "")
-            if vcn:
+            if vcn and "/" not in vcn:
                 suppress.add(vcn.lower())
     return suppress, degraded
 

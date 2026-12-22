@@ -244,7 +244,10 @@ the required `--direction`. A source file (or pre-built lock) supplies the
 locked phrases for the ambiguous-name check and enables the source-aware
 structure checks. Term authority is not checked here: the gate
 (`completeness_guard.py`) runs `term_enforcer.py` once, in its `term_authority`
-check, for both directions.
+check, for both directions. Old names (outdated card names and typos, from
+`card_overrides.md` and `cn_fuzzy_fixes.md`) are reported only where they stand
+on their own (`_shared.stands_alone`): 怀柔 inside the card 怀柔兼济 and 夜宴
+inside 女巫夜宴 are those cards.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json
@@ -502,7 +505,16 @@ All translation rules and data live in `references/`:
   row for a variant of a deck type — 罪行迪迦 is the type, 宝箱罪行迪迦 only
   a variant: a term's Chinese is not counted inside a longer known name, and
   the type would be absorbed inside its own variant — and none that carries
-  another term's Chinese (cultist is 邪教徒; 火誓者 is firesworn).
+  another term's Chinese (cultist is 邪教徒; 火誓者 is firesworn). A second
+  row is right only for another spelling of the same name: `siege nr` is
+  registered once as `攻城北 / 围攻北` — the slash lets EN->CN take either —
+  and once more per spelling, so that each becomes a known name and a CN->EN
+  key. A row can also give a Chinese a second English: `Crimes | 罪行迪迦`
+  merges into the existing `crimes` entry, whose Chinese stays 罪行, and
+  adds Crimes to the English that CN->EN takes for 罪行迪迦 — so the row stays
+  below the `crimes` row. A slashed cell lists several writings of one term:
+  the string as a whole is no name and is not part of the absorb set, so a
+  translation may copy the cell as written.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes.

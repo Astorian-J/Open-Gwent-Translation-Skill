@@ -146,6 +146,7 @@
 | dwarves | 矮人 | ST archetype | Short deck |
 | crimes | 罪行 | SY mechanic | Trigger Intimidate |
 | lined pockets crimes | 罪行迪迦 | SY deck | Lined Pockets + Crimes archetype. 罪行迪迦 is the deck type; words around it only name a variant (宝箱罪行迪迦, 罪行迪迦配鬼面天蛾号), so no variant is a name of its own |
+| Crimes | 罪行迪迦 | | Chinese -> English only: 罪行迪迦 is the crime archetype as a whole, so Crimes passes beside Lined Pockets Crimes (user's ruling, 2026-12-21). Keep this row below the crimes row ("crimes → 罪行"): the first row decides an entry's Chinese, and the entry's stays 罪行 |
 | coins | 硬币 | SY resource | Spend for effects |
 | hoard | 囤积 | SY mechanic | Effect with enough coins |
 | tribute | 献金 | SY cost | Pay coins for effect |
@@ -190,7 +191,9 @@
 | Armor abuse | 互口岛 | SK archetype | Same deck, spelled as in the quick tables |
 | soldiers nr | 士兵北 | NR archetype | Soldier synergy |
 | mages nr | 法师北 | NR archetype | Mage synergy |
-| siege nr | 攻城北 | NR archetype | Machine focus |
+| siege nr | 攻城北 / 围攻北 | NR archetype | Machine focus; 攻城北 and 围攻北 are two spellings of the same deck, so either passes |
+| siege nr | 围攻北 | | Same deck as 攻城北, spelled with the card's name; the row only makes 围攻北 a known name and a Chinese -> English key |
+| siege nr | 攻城北 | | Same deck as 围攻北; the row only makes 攻城北 a known name and a Chinese -> English key |
 | witchers nr | 猎魔人北 | NR archetype | Witcher focus |
 | knights nr | 骑士北 | NR archetype | Knight synergy |
 | midrange | 中速 | | Balanced curve |
