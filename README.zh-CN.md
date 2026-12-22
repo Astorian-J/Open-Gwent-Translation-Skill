@@ -112,7 +112,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 
 - `prepare` 直接打印翻译包；翻译包新增「Context & Expression」一节：先通读全文，同一事物全文用同一个说法。
 - 门禁的两个方向都少了一批误拦（复数卡名、`no-unit`、现起的卡组说法、卡组名里的阵营缩写、中→英的迪迦类卡组名）。
-- 新会报的两类：译文里没翻的 `GN`，和与词表不一致的短卡组俗称。
+- 新会报的两类：译文里没翻的卡牌和阵营缩写（`GN`、`NR`、`SK` 等），和与词表不一致的短卡组俗称。
 - 删了 `--date` / `--type` 两个参数和几个用不到的脚本——带它们的旧命令会报错；命令统一写 `python3`。
 
 每个版本的更新说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 和 [GitHub Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases)；每处改动的细节在 [references/changelog.md](references/changelog.md)。

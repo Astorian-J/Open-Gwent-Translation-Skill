@@ -112,7 +112,7 @@ Current version: **v1.0.0** (2026-12-22). Highlights:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
-- New reports: a `GN` left untranslated, and short deck nicknames that differ from the term table.
+- New reports: card and faction abbreviations (`GN`, `NR`, `SK` …) left untranslated, and short deck nicknames that differ from the term table.
 - Removed the `--date` / `--type` options and some unused scripts — old commands that use them now fail; all commands use `python3`.
 
 Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
