@@ -5,6 +5,25 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.1 — 2026-12-22
+
+修一个兼容性问题，没有新的规则。
+
+- **Python 3.10 和 3.11 上回归测试起不来**：`scripts/test_rebuild.py` 里有一行用了 Python 3.12 起才允许的写法（f-string 的表达式部分里带反斜杠），在这两个版本上整个文件是语法错误。它是 2026-12-20 的改动带进来的，`v1.0.0` 里有。现在改掉了：16 个脚本在 3.10、3.11、3.13、3.14 上都能编译，回归 64 项和完整性检查 115 项在 3.10 和 3.11 上全过。
+- **回归测试起不来时，完整性检查现在会失败**：以前这种情况只给一条警告（WARN），最后照样打印「All checks passed!」并以 0 退出——`v1.0.0` 在 3.10 / 3.11 上就是这样，51 项通过，64 项回归一项没跑。现在是失败（FAIL），退出码 1。
+
+### English summary
+
+- v1.0.1 fixes a syntax error that stopped the regression suite on Python 3.10 and 3.11; it was present in v1.0.0. The requirement is unchanged: Python 3.10 or later.
+- The integrity check (`scripts/health_check.py`) still ran on 3.10 and 3.11 in v1.0.0, but without the regression tests, and reported success. It now fails when the suite cannot run.
+- On Python 3.10 and 3.11, run `python3 scripts/health_check.py` after updating: it should report `PASS: 115`. The regression tests run there for the first time, so an installation that was already incomplete now shows up as FAIL.
+
+### 怎么更新到这一版
+
+和 v1.0.0 一样。更新后在 pro 目录里跑 `git describe --tags`，输出正好是 `v1.0.1` 就是这一版。
+
+用 Python 3.10 或 3.11 的，更新后再看一眼完整性检查：`python3 scripts/health_check.py` 应该是 `PASS: 115`。回归测试这一节在 `v1.0.0` 里没有跑过，这是它第一次真正执行；安装本来就有问题的（比如卡牌数据表没建出来）会在这里报 FAIL，按提示修就行。
+
 ## v1.0.0 — 2026-12-22
 
 仓库第一次打版本号，所以此前的全部内容都算在这一版里。下面逐条列的是 2026-12-18 到 12-22 的十个 pull request（#1–#10）；12-18 之前的改动这里没有逐条列，见 `references/changelog.md`。

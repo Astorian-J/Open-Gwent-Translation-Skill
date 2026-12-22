@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.0** (2026-12-22). Highlights:
+Current version: **v1.0.1** (2026-12-22). What changed since v1.0.0: a syntax error is fixed that stopped the regression suite on Python 3.10 and 3.11, so the integrity check (`scripts/health_check.py`) ran there without the regression tests and still reported success; it now fails when the suite cannot run. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
@@ -116,7 +116,7 @@ Current version: **v1.0.0** (2026-12-22). Highlights:
 - Removed the `--date` / `--type` options and some unused scripts — old commands that use them now fail; all commands use `python3`.
 
 Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
-To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.0` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
+To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.1` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
 
 ## Usage
 

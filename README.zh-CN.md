@@ -108,7 +108,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 
 ## 最近更新
 
-当前版本：**v1.0.0**（2026-12-22）。要点：
+当前版本：**v1.0.1**（2026-12-22）。相比 v1.0.0：修了一处语法错误，它让回归测试在 Python 3.10 和 3.11 上跑不起来，完整性检查（`scripts/health_check.py`）因此少跑一节，还显示全部通过；现在回归测试起不来时它会报失败。v1.0.0（第一个打版本号的版本）的要点：
 
 - `prepare` 直接打印翻译包；翻译包新增「Context & Expression」一节：先通读全文，同一事物全文用同一个说法。
 - 门禁的两个方向都少了一批误拦（复数卡名、`no-unit`、现起的卡组说法、卡组名里的阵营缩写、中→英的迪迦类卡组名）。
@@ -116,7 +116,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 - 删了 `--date` / `--type` 两个参数和几个用不到的脚本——带它们的旧命令会报错；命令统一写 `python3`。
 
 每个版本的更新说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 和 [GitHub Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases)；每处改动的细节在 [references/changelog.md](references/changelog.md)。
-想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.0` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.0-3-g1a2b3c4`）说明比这一版又多了几个提交。
+想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.1` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.1-3-g1a2b3c4`）说明比这一版又多了几个提交。
 
 ## 用法
 
