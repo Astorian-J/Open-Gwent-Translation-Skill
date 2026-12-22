@@ -526,7 +526,8 @@ All translation rules and data live in `references/`:
   with several spellings keeps them as they are (互口岛 is not satisfied by the bare
   word armor). The fuzzy pass takes no window that is a known name and one more
   character for a card, whichever card it is near (吸血鬼很 is not 吸血鬼女, and 炼金岛士
-  is not found as 炼金术士: the 炼金岛 inside still holds the sentence).
+  is not found as 炼金术士: only the 炼金岛 inside stays locked — translated as Alchemy,
+  the sentence passes).
 
 ## Notes for Agent Implementers
 

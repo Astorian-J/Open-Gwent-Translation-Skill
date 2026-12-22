@@ -1099,7 +1099,7 @@ def _t_cnen_false_blocks() -> tuple[str, str]:
         return ("FAIL", "cnen: a misspelt 吸血鬼女 is no longer locked")
     # Read as decided, for every known name: a window that is a known name and
     # one more character is no card, whichever card it is near. Ordinary prose
-    # after a deck name passes, and a card name mispelt into that shape
+    # after a deck name passes, and a card name misspelt into that shape
     # (炼金术士 as 炼金岛士) is no longer found by the fuzzy pass — the sentence
     # is still held by the known name's own lock.
     for source, translation in (("骑士北从此崛起。", "Knights NR has been on the rise since then."),
