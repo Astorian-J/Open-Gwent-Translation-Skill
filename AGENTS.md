@@ -520,10 +520,13 @@ All translation rules and data live in `references/`:
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes. Chinese -> English takes a
   wrong->correct entry only where the old name stands on its own: 迪迦 inside the deck
   nicknames 大奖迪迦, 火誓者迪迦 is part of that name, not the faction nickname. An
-  English key that ends with a faction abbreviation (jackpot sy, knights nr) locks
-  Chinese -> English to the key and to the name before the abbreviation, so natural
-  English (Knights is strong, Skellige Alchemy) passes. The fuzzy pass does not take a
-  known name and one more character for a card (吸血鬼很 is not 吸血鬼女).
+  English key with one spelling only that ends with a faction abbreviation (jackpot sy,
+  knights nr) locks Chinese -> English to the key and to the name before the
+  abbreviation, so natural English (Knights is strong, Skellige Alchemy) passes; a name
+  with several spellings keeps them as they are (互口岛 is not satisfied by the bare
+  word armor). The fuzzy pass takes no window that is a known name and one more
+  character for a card, whichever card it is near (吸血鬼很 is not 吸血鬼女, and 炼金岛士
+  is not found as 炼金术士: the 炼金岛 inside still holds the sentence).
 
 ## Notes for Agent Implementers
 

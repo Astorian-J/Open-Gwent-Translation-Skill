@@ -1053,7 +1053,8 @@ def _t_cnen_false_blocks() -> tuple[str, str]:
     left = _gate("迪迦很强。", "SY is strong.", "cnen")
     if left != ["迪迦 -> Syndicate"]:
         return ("FAIL", f"cnen: a standalone 迪迦 is no longer locked to Syndicate: {left}")
-    # 2. The name before a faction abbreviation satisfies the key.
+    # 2. The name before a faction abbreviation satisfies the key. One sentence
+    #    for each of the six abbreviations: nr, sk, sy here, ng, st, mo below.
     entry = _lock_from("骑士北这个版本很强。", "cnen")["terms"].get("骑士北")
     if not entry or entry.get("aliases") != ["knights"]:
         return ("FAIL", f"cnen: the lock does not list the name before the abbreviation: {entry}")
@@ -1062,7 +1063,10 @@ def _t_cnen_false_blocks() -> tuple[str, str]:
                                 ("骑士北这个版本很强。", "Knights NR is strong this patch."),
                                 ("炼金岛这个版本很强。", "Skellige Alchemy is strong this patch."),
                                 ("炼金迪迦这个版本很强。", "Syndicate Alchemy is strong this patch."),
-                                ("攻城北这个版本很强。", "Siege is strong this patch.")):
+                                ("攻城北这个版本很强。", "Siege is strong this patch."),
+                                ("间谍帝这个版本很强。", "Spy is strong this patch."),
+                                ("和谐松这个版本很强。", "Harmony is strong this patch."),
+                                ("成长怪这个版本很强。", "Thrive is strong this patch.")):
         left = _gate(source, translation, "cnen")
         if left:
             return ("FAIL", f"cnen: natural English blocked for {source!r}: {left}")
@@ -1093,6 +1097,23 @@ def _t_cnen_false_blocks() -> tuple[str, str]:
             return ("FAIL", f"cnen: {source!r} is blocked with {translation!r}: {left}")
     if not _gate("吸血女女是张好卡。", "Whatever card is good.", "cnen"):
         return ("FAIL", "cnen: a misspelt 吸血鬼女 is no longer locked")
+    # Read as decided, for every known name: a window that is a known name and
+    # one more character is no card, whichever card it is near. Ordinary prose
+    # after a deck name passes, and a card name mispelt into that shape
+    # (炼金术士 as 炼金岛士) is no longer found by the fuzzy pass — the sentence
+    # is still held by the known name's own lock.
+    for source, translation in (("骑士北从此崛起。", "Knights NR has been on the rise since then."),
+                                ("法师北会赢。", "Mages NR will win."),
+                                ("精灵松知道的人不多。", "Not many know the Elves deck."),
+                                ("攻城北援军到了。", "The Siege NR reinforcements have arrived.")):
+        left = _gate(source, translation, "cnen")
+        if left:
+            return ("FAIL", f"cnen: prose after a deck name is taken for a card: {source!r}: {left}")
+    if [r for r in ta.get_all_for_text_cn("炼金岛士是张好卡。") if r["match_type"] == "cn_fuzzy"]:
+        return ("FAIL", "cnen: 炼金岛士 is taken for a card again; a known name and one more character is no card")
+    left = _gate("炼金岛士是张好卡。", "Whatever card is good.", "cnen")
+    if left != ["炼金岛 -> alchemy sk"]:
+        return ("FAIL", f"cnen: the known name inside 炼金岛士 no longer holds the sentence: {left}")
     return ("PASS", "cnen: a correction fires only where the old name stands alone; a faction key "
                     "takes the name before the abbreviation; a known name and one more character "
                     "is no card")
