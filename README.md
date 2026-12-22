@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.1** (2026-12-22). What changed since v1.0.0: a syntax error is fixed that stopped the regression suite and the integrity check (`scripts/health_check.py`) on Python 3.10 and 3.11, and the integrity check now fails instead of passing when the suite cannot run. Highlights of v1.0.0, the first tagged release:
+Current version: **v1.0.1** (2026-12-22). What changed since v1.0.0: a syntax error is fixed that stopped the regression suite on Python 3.10 and 3.11, so the integrity check (`scripts/health_check.py`) ran there without the regression tests and still reported success; it now fails when the suite cannot run. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).

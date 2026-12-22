@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.1** (2026-12-22). Co się zmieniło od v1.0.0: naprawiono błąd składni, przez który testy regresyjne i kontrola integralności (`scripts/health_check.py`) nie uruchamiały się w Pythonie 3.10 i 3.11; gdy testy regresyjne nie mogą się uruchomić, kontrola integralności teraz kończy się niepowodzeniem zamiast pokazywać sukces. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.1** (2026-12-22). Co się zmieniło od v1.0.0: naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11; kontrola integralności (`scripts/health_check.py`) działała tam bez nich i pokazywała sukces, a teraz kończy się niepowodzeniem, gdy testy nie mogą się uruchomić. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).

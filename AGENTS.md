@@ -457,7 +457,7 @@ Devotion Knights).
 
 Verifies that the skill installation is complete and functional. It fails when the regression suite (`scripts/test_rebuild.py`) cannot run.
 
-The README promises Python 3.10 or later. Before committing a change under `scripts/`, compile every script with the oldest supported Python as well as your default one — an interpreter newer than 3.11 accepts f-string expressions that 3.10 and 3.11 reject.
+The README promises Python 3.10 or later. Before committing a change under `scripts/`, compile every script and run `scripts/test_rebuild.py` with the oldest supported Python as well as your default one (for example `uv python install 3.10`, then `python3.10 -B scripts/test_rebuild.py`). An interpreter newer than 3.11 accepts f-string expressions that 3.10 and 3.11 reject, and compiling alone does not show modules or names that exist only from 3.11 on.
 
 ```bash
 python3 scripts/health_check.py --json
@@ -492,7 +492,7 @@ One release per merged pull request (decided by the repository owner on 2026-12-
 
 1. Add a section `## vX.Y.Z — YYYY-MM-DD` at the top of `RELEASE_NOTES.md`, written for people who use the skill: what changed, what to watch for after updating, plus an English summary. Every statement must trace to a section of `references/changelog.md` — check it against the source and a fresh run before writing it.
 2. Update the "What's new" section of all four READMEs: version, date and highlights, each written in its own language.
-3. Version number — take the highest level that applies. Patch: gate false-block fixes, documentation, and term-table corrections that do not make a previously passing translation fail. Minor: new or changed rules and parameters, including term-table corrections that make a previously passing translation fail. Major: removed commands, subcommands or parameters, so that an old command no longer runs.
+3. Version number — take the highest level that applies. Patch: gate false-block fixes, bug fixes in the scripts that do not change translation results (compatibility fixes included), documentation, and term-table corrections that do not make a previously passing translation fail. Minor: new or changed rules and parameters, including term-table corrections that make a previously passing translation fail. Major: removed commands, subcommands or parameters, so that an old command no longer runs.
 4. After the merge, fast-forward local `main` to the merge commit shown on the pull request page, then tag that commit and push the tag: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`. Pull requests here are merged with merge commits.
 5. Publish the release from the new section only: `awk '/^## /{n++} n==1' RELEASE_NOTES.md | sed '1d' > /tmp/notes-vX.Y.Z.md`, drop its closing update-instructions subsection by hand (the page title already carries the version), then `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file /tmp/notes-vX.Y.Z.md`. Open the Releases page afterwards and check the text and the commit the tag points to.
 6. Deployment: `git pull` brings tags down by itself. After each pro clone is updated, `git -C <pro dir> describe --tags --exact-match` prints the installed version; it fails when the clone is not exactly on a tagged commit. lite and flash are plain file copies and carry no version.

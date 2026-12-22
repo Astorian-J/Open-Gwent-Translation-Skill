@@ -14,12 +14,15 @@
 
 ### English summary
 
-- v1.0.1 fixes a syntax error that stopped the regression suite and the integrity check (`scripts/health_check.py`) on Python 3.10 and 3.11. It was present in v1.0.0. The requirement is unchanged: Python 3.10 or later.
-- When the regression suite cannot run, the integrity check now fails instead of printing "All checks passed!".
+- v1.0.1 fixes a syntax error that stopped the regression suite on Python 3.10 and 3.11; it was present in v1.0.0. The requirement is unchanged: Python 3.10 or later.
+- The integrity check (`scripts/health_check.py`) still ran on 3.10 and 3.11 in v1.0.0, but without the regression tests, and reported success. It now fails when the suite cannot run.
+- On Python 3.10 and 3.11, run `python3 scripts/health_check.py` after updating: it should report `PASS: 115`. The regression tests run there for the first time, so an installation that was already incomplete now shows up as FAIL.
 
 ### 怎么更新到这一版
 
 和 v1.0.0 一样。更新后在 pro 目录里跑 `git describe --tags`，输出正好是 `v1.0.1` 就是这一版。
+
+用 Python 3.10 或 3.11 的，更新后再看一眼完整性检查：`python3 scripts/health_check.py` 应该是 `PASS: 115`。回归测试这一节在 `v1.0.0` 里没有跑过，这是它第一次真正执行；安装本来就有问题的（比如卡牌数据表没建出来）会在这里报 FAIL，按提示修就行。
 
 ## v1.0.0 — 2026-12-22
 

@@ -3091,9 +3091,9 @@ def _t_faction_abbreviation_in_deck_names() -> tuple[str, str]:
             if v.startswith("NR")]:
         return ("FAIL", "a faction abbreviation left in the Chinese is not reported")
     # The possessive is allowed between the abbreviation and the deck name.
-    source, translation = "NR's Devotion Knights is strong.", "赤诚骑士北很强。"
-    if _gate(source, translation, "encn"):
-        return ("FAIL", f"NR's Devotion Knights is not read as a deck name: {_gate(source, translation, 'encn')}")
+    violations = _gate("NR's Devotion Knights is strong.", "赤诚骑士北很强。", "encn")
+    if violations:
+        return ("FAIL", f"NR's Devotion Knights is not read as a deck name: {violations}")
     # A blank line, or any other word, ends the deck name: the abbreviation
     # that follows is on its own, before the name as after it.
     for source, translation in (("NG\n\nDevotion Knights is strong.", "帝国的赤诚骑士北很强。"),
