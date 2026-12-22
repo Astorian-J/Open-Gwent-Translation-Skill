@@ -727,10 +727,12 @@ def stands_alone(text: str, name: str, known: Iterable[str]) -> bool:
     """True where `name` occurs in `text` outside every longer name in `known`.
 
     A name that only sits inside a longer known name is part of that name:
-    怀柔 inside the card 怀柔兼济, 夜宴 inside 女巫夜宴. The English -> Chinese
-    checks read old names this way (user's ruling, 2026-12-21). A slashed cell
-    of a table (攻城北 / 围攻北) lists several writings of one term: it is no
-    name, so it never covers anything.
+    怀柔 inside the card 怀柔兼济, 夜宴 inside 女巫夜宴, 迪迦 inside the deck
+    nickname 大奖迪迦. Old names are read this way in both directions: by the
+    English -> Chinese checks and by the Chinese -> English corrections
+    (user's rulings, 2026-12-21). A slashed cell of a table (攻城北 / 围攻北)
+    lists several writings of one term: it is no name, so it never covers
+    anything.
     """
     covered: list[tuple[int, int]] = []
     for key in known:
@@ -1086,6 +1088,26 @@ def parse_markdown_table(text: str, min_columns: int = 3) -> list[dict[str, str]
         rows.append(row)
 
     return rows
+
+
+# The two-letter faction abbreviations that may end an English key of the
+# tables ("jackpot sy", "knights nr", "alchemy sk"): there the abbreviation is
+# a classification tag, not part of the name.
+FACTION_ABBREVIATIONS: frozenset[str] = frozenset({"sy", "sk", "nr", "mo", "ng", "st"})
+
+
+def stem_before_faction(english: str) -> str | None:
+    """The name before a faction abbreviation that ends an English key
+    ("knights nr" -> "knights"); None for every other key.
+
+    Chinese -> English takes the stem beside the key. The gate used to demand
+    the key as written, so natural English ("Knights is strong", "Skellige
+    Alchemy") was blocked for 37 deck names (user's ruling, 2026-12-21).
+    """
+    words = english.split()
+    if len(words) >= 2 and words[-1].lower() in FACTION_ABBREVIATIONS:
+        return " ".join(words[:-1])
+    return None
 
 
 def candidate_english(variants: list[dict]) -> list[str]:
@@ -2344,7 +2366,15 @@ class TermAuthority:
         results: list[dict],
         seen_terms: set[str],
     ) -> None:
-        """Append one resolved CN->EN hit (single candidate or collision)."""
+        """Append one resolved CN->EN hit (single candidate or collision).
+
+        A single English key that ends with a faction abbreviation is accepted
+        by the gate, and listed by the pack, beside its stem
+        (stem_before_faction): "knights nr" also as "knights". A collision
+        takes its candidates as they are: the stem of a legacy alias there
+        ("armor sk" -> "armor") is a common keyword, and the collision already
+        holds a natural name.
+        """
         if term in seen_terms:
             return
         cc = canonical_cn or entries[0].get("cn", term)
@@ -2352,6 +2382,7 @@ class TermAuthority:
         ens = [e["canonical_en"] for e in entries]
         if len({e.lower() for e in ens}) <= 1:
             e0 = entries[0]
+            stem = stem_before_faction(e0["canonical_en"])
             results.append({
                 "term": term,
                 "canonical_en": e0["canonical_en"],
@@ -2361,7 +2392,7 @@ class TermAuthority:
                 "match_type": match_type,
                 "candidates": [{"en": e0["canonical_en"], "cn": cc}],
                 "variants": [],
-                "aliases": [],
+                "aliases": [stem] if stem else [],
                 "abbrevs": [],
             })
         else:
@@ -2390,7 +2421,8 @@ class TermAuthority:
         terminology / competitive / slang CN) found in the source, then:
 
           1. exact substring lookup (longest keys first),
-          2. wrong->correct CN corrections (community / typo variants), and
+          2. wrong->correct CN corrections (community / typo variants), where
+             the old name stands on its own, and
           3. a bounded edit-distance fuzzy pass for single-char typos.
 
         Each hit resolves to its official English; a CN name shared by several
@@ -2439,11 +2471,14 @@ class TermAuthority:
 
         # 2. wrong->correct CN corrections (card_overrides Renamed/Corrected,
         #    cn_fuzzy_fixes): a community/typo CN in the source resolves to the
-        #    corrected CN's official English candidates.
+        #    corrected CN's official English candidates — where it stands on
+        #    its own. One that only sits inside a longer known name is part of
+        #    that name: 迪迦 in 大奖迪迦, 火誓者迪迦, ... is not the faction
+        #    nickname on its own (user's ruling, 2026-12-21).
         for wrong, correct in self._cn_corrections.items():
             if len(wrong) < 2 or wrong in matched or correct in matched:
                 continue
-            if wrong in text:
+            if stands_alone(text, wrong, cn_to_entries):
                 entries = cn_to_entries.get(correct)
                 if entries:
                     matched.add(wrong)
@@ -2473,6 +2508,13 @@ class TermAuthority:
                 m.group(1) for m in re.finditer(rf"(?=([一-鿿]{{{L}}}))", text))
             for w in windows:
                 if w in matched or w in seen_terms:
+                    continue
+                # A window that is a known name and one more character is that
+                # name running on into the text (吸血鬼很, 鹰身女妖很), not a
+                # misspelt card that happens to be one character longer
+                # (吸血鬼女, 鹰身女妖蛋). A typo anywhere else in a card name
+                # is still found (user's ruling, 2026-12-21).
+                if w[:-1] in cn_to_entries:
                     continue
                 hit = next((k for k in keys if _edit_distance(w, k) == 1), None)
                 if hit:

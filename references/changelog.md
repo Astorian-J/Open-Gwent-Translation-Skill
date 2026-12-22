@@ -1,5 +1,90 @@
 # Changelog
 
+## 2026-12-22 — 门禁（中→英）：迪迦纠错只在单独出现时生效；带阵营缩写的英文键，缩写前面的部分出现就算过；模糊比对不再把「已知名字 + 一个汉字」当成卡名
+
+- **背景**：三件都是仓库主人 2026-12-21 晚用问答题裁决的（全文见 `term_decisions.md` 同日末尾 3 行）。都只影响中→英方向：
+  用户的 17 组译文都是英→中，这个 PR 对它们逐条相同
+- **改了什么**（都在 `scripts/_shared.py` 的中→英提取里；词表没动）：
+  1. `get_all_for_text_cn` 第 2 步（纠错表）：旧名只在单独出现时生效（用 PR #9 引入的 `stands_alone`，和英→中那两项检查共用：旧名落在任何一个更长的已知名字里，就不算出现）
+  2. `_emit_cn_result`：只有一个英文写法的条目，如果英文键以阵营缩写结尾（`FACTION_ABBREVIATIONS`：sy、sk、nr、mo、ng、st），
+     锁表条目的 `aliases` 里加上缩写前面的部分（`stem_before_faction`）。门禁和翻译包本来就把 `aliases` 当作可接受的英文写法，
+     所以 `knights nr` 也认 `knights`，翻译包的强制术语表的 Aliases 一栏也会列出 `knights`
+  3. `get_all_for_text_cn` 第 3 步（模糊比对）：窗口去掉最后一个字正好是已知名字时跳过
+- **为什么第 2 条只用于只有一个英文写法的条目**：以阵营缩写结尾的（中文, 英文）对有 42 个（PR #9 给 `siege nr` 多登记了两行，
+  所以比再上一节的 40 多 2），其中 39 个中文键只有一个英文写法（里面有两个是带斜杠的整串「攻城北 / 围攻北」「果实 / 蛆妈」，
+  真实中文源文里能出现的是 37 个名字），另外 3 个是多候选——互口岛的 `armor sk`、下雨岛的 `rain sk`、
+  吸血鬼的 `vampires mo`，都是 2026-12-18 留下的别名，缩写前面是 armor、rain 这类普通关键词。给它们也加的话，「互口岛很强。」
+  译成光秃秃的 `Armor is strong.` 就能过；这三个本来就有自然的英文写法（Armor abuse、Rain deck、vampire），不需要放宽
+- **验证**（「通过」「被拦」是术语锁这一层的整句结果；改前是 PR #9 的状态；样本脚本不入库）：
+  - 30 句样本改前改后各跑一遍，16 句不同，14 句相同。不同的 16 句分两类：
+    - 13 句由被拦变成通过：「大奖迪迦很强。」译 `Jackpot SY is a strong deck.` 或 `Jackpot is a strong deck.`；「火誓者迪迦很强。」
+      译 `Firesworn is strong.`；「罪行迪迦很强。」译 `Crimes is strong.` 或 `Lined Pockets Crimes is strong.`；「骑士北这个版本很强。」
+      译 `Knights is strong this patch.` 或 `Northern Realms Knights is strong this patch.`；「炼金岛这个版本很强。」译
+      `Skellige Alchemy is strong this patch.`；「炼金迪迦这个版本很强。」译 `Syndicate Alchemy is strong this patch.`；
+      「攻城北这个版本很强。」译 `Siege is strong this patch.`；「吸血鬼是这套卡组的核心。」译
+      `Vampires are the core of this deck.`；「吸血鬼很强。」译 `Vampires are strong this patch.`；「鹰身女妖很多。」译
+      `There are many Harpies.`
+    - 3 句仍然被拦，只是少了一条违规：「迪迦和大奖迪迦都强。」译 `SY and Jackpot are strong.` 改前报 `大奖迪迦 -> jackpot sy` 和
+      `迪迦 -> Syndicate`，改后只剩 `迪迦 -> Syndicate`（单独的迪迦还在）；「罪行迪迦很强。」译 `Lined Pockets is strong.` 或
+      `Whatever is strong.` 改前还多一条 `迪迦 -> Syndicate`，改后只剩 `罪行迪迦 -> lined pockets crimes / crimes`
+  - 相同的 14 句里该拦的照旧拦：单独的「迪迦很强。」译 `SY is strong.` 仍被报 `迪迦 -> Syndicate`；「骑士北这个版本很强。」译
+    `Whatever deck is strong.` 仍被报 `骑士北 -> knights nr`；「鬼画天蛾号船工是张好卡。」两句都仍被模糊比对拦；其余是通过的
+    对照：单独的「迪迦很强。」译 `Syndicate is strong.`、「骑士北」译 `Knights NR is strong this patch.`、真写卡名「吸血鬼女是张好卡。」
+    译 `Alp is a good card.`、这两张卡打错别的位置的「吸血女女」「鹰身妖妖蛋」，以及英→中 5 句
+  - 模糊比对的命中：「吸血鬼是这套卡组的核心。」改前命中 `吸血鬼是 → Alp`，改后无；「鹰身女妖很多。」改前命中 `鹰身女妖很 → Harpy Egg`，
+    改后无；打错别的位置的「吸血女女是张好卡。」改前改后都命中 `吸血女女 → Alp`，「鹰身妖妖蛋是张好卡。」改前改后都命中
+    `鹰身妖妖蛋 → Harpy Egg`；不相关的「鬼画天蛾号船工是张好卡。」改前改后都命中 `鬼画天蛾号 → The Acherontia`
+  - 模糊比对多出来的代价（审查量出来的，作者又量了一遍）：卡名打错后，如果打错的写法恰好长得像「某个已知名字 + 一个汉字」，
+    也不再被模糊比对认出。这样的写法有 32 种、涉及 24 张卡，如「炼金术士」打成「炼金岛士」、「玛哈坎捍卫者」打成
+    「玛哈坎守卫者」、「骑士随从」打成「骑士北从」。改前 32 种都认得出，改后都认不出。这些句子不一定还被拦，分两种：
+    译文里没写那个已知名字的英文时，被它自己的锁拦住——「炼金岛士是张好卡。」译 `Whatever card is good.` 改前报
+    `炼金岛 -> alchemy sk` 和 `炼金岛士 -> Alchemist`，改后只报 `炼金岛 -> alchemy sk`；译文写了那个已知名字、没写那张卡时，
+    那张卡就没有任何检查了，整句通过——「炼金岛士是张好卡。」译 `Alchemy is a good card.`、「骑士北从是张好卡。」译
+    `Knights NR is a good card.`、「玛哈坎守卫者是张好卡。」译 `Mahakam Guard is a good card.`、「法师北会是张好卡。」译
+    `Mages NR is a good card.`、「攻城北援是张好卡。」译 `Siege NR is a good card.`，改前都被拦，改后都通过。丢了模糊比对之后，
+    这才是真正的坏处：是漏放，不是多拦。另试过一种更窄的做法（只在命中的卡正好等于那个已知名字
+    加一个字时才跳过）：32 种都能找回，但普通句子会重新被当成卡——「骑士北从此崛起。」被报 `骑士北从 -> Squire`，
+    「攻城北援军到了。」被报 `攻城北援 -> Siege Support`，「法师北会赢。」被报 `法师北会 -> Chapter of Wizards`，
+    「精灵松知道的人不多。」被报 `精灵松知 -> Elven Seer`；这四句在现在的规则下都通过。所以没采用，规则照裁决的原话
+  - 锁表条目「骑士北」：改前英文 `knights nr`、`aliases` 为空；改后 `aliases` 是 `['knights']`
+  - 39 个只有一个英文写法的键逐个量过：中文写成「××这个版本很强。」、英文写成「缩写前面的部分 + is strong this patch.」，
+    39 个全部通过
+  - 17 组用户译文：对 PR #9 的结果 17 组逐条相同；对 `265e5b9` 仍只有 8 月欧菲尔帖少 1 条（PR #9 带来的）
+  - 回归 64 项全过（新增一项），完整性检查 115 PASS / 0 FAIL / 1 WARN（缺 gitignore 的 `pending_terms.md`）；四份 README 的
+    用例数和检查项数同步成 64 和 115
+  - 新用例 `_t_cnen_false_blocks` 放到改前的代码上报 FAIL（cnen: 迪迦 inside deck nicknames is still taken for the faction nickname）
+  - 变异 12 个抓住 11 个；存活的是故意做的（删掉注释）。补的三句各抓住一个去掉阵营缩写的变异；把模糊规则换成上面
+    那种更窄做法的变异也被抓住（「骑士北从此崛起。」被当成卡）
+- **用例**（63 → 64 项）：新增 `_t_cnen_false_blocks`，三条规则各一段，每段都带「该拦的仍然拦」的对照，外加一条「多候选的条目不放宽」
+  （「互口岛这个版本很弱。」译 `Armor is weak this patch.` 仍被报 `互口岛 -> Armor abuse / armor sk / armor spam / Armor Exploit deck`）。
+  规则 2 那段六个阵营缩写各有一句（间谍帝、和谐松、成长怪是复审意见补的）。规则 3 那段钉住了规则的边界：卡组名后面接普通字的
+  四句（「骑士北从此崛起。」等）通过；「炼金岛士是张好卡。」不再被模糊比对当成炼金术士，但被「炼金岛」自己的锁拦住
+- **审查**（报告 `review-report-cnen-false-blocks-1222.md`，不入库）：首轮 Must 0 / Should 2 / Nice 6，除 Nice-5、Nice-6
+  （被拦时的提示只写键本身；`stands_alone` 少一句预判，约 0.4 毫秒）不改外，都在第二个提交里处理：
+  - Should-1：我把模糊比对的代价写窄了——规则跳过的是「前几个字正好是已知名字」的所有窗口，所以别的卡名打错后恰好长得像
+    「已知名字 + 一个汉字」的也认不出（24 张卡、32 种写法），而我写的是「这样的卡名只有这 2 个」「打错别的位置照旧认出」。
+    代价按实测写全；审查者提的更窄做法试过，会重新带来同类误拦（见上面），没采用
+  - Should-2：六个阵营缩写用例只钉住了三个，去掉 mo、ng、st 整套回归不拦——补了三句
+  - Nice：规则 2 的代价补上「缩写前面的部分本身是词条、写到那张卡也算过」；39 个里有 2 个是带斜杠的整串写明；
+    `term_decisions.md` 里一句连在一起的补上句号；`AGENTS.md` 写明多候选的条目不加
+  - 复审 Must 0 / Should 1 / Nice 5：Should 那条和 Nice-3、Nice-5 在第三个提交里处理，Nice-1、Nice-2 是首轮就不改的两条，
+    Nice-4 没改（见本条末尾）。Should 那条是我把「这些句子仍会被里面那个已知名字拦住」写成了
+    无条件成立——其实译文写了那个已知名字、没写那张卡时整句通过（漏放），已改准并补上五句漏放的例句；审查者在副本上量了
+    更窄的做法，看到同样的误拦，撤回了那条备选改法，并明确合并前不需要用户表态。Nice：审查记录里写明首轮的 Nice-5、
+    Nice-6（即 Nice-1、Nice-2）没改（Nice-3）；用例注释里 mispelt 改成 misspelt（Nice-5）。没改的 Nice-4：第二个提交的标题写
+    「Should 2 / Nice 6」，按条数读多算了没改的两条，提交已推送，不改写历史
+- **已知代价**：
+  - 规则 2：「炼金岛」「炼金迪迦」都只要求英文里出现 Alchemy，不再区分阵营（裁决时说过的）。缩写前面的部分多半本身是别的词：
+    39 个键里有 30 个是词条（按词条类型算：卡名 7 个键、打法词 19 个、关键词 2 个、术语 2 个），另外 9 个不是。所以译文里
+    写到那个词也算满足卡组名的锁，写到那张卡也算：卡名那 7 个键的缩写前面是 jackpot、lined pockets、off the books、
+    congregate、siege 五个，例如「盆迪迦不行了。」译 `Lined Pockets is a weak leader.` 通过，「头号大奖是张好卡，
+    大奖迪迦不行了。」译 `Jackpot is a good card, but that deck is weak now.` 通过，「账外是张好卡，黑市迪迦不行了。」译
+    `Off the Books is a good card, but that deck is weak now.` 通过，「围攻是张好卡，攻城北不行了。」译
+    `Siege is a good card, but that deck is weak now.` 通过（这四句改前都被拦）
+  - 规则 3：「吸血鬼女」「鹰身女妖蛋」最后一个字打错时不再被模糊比对认出（裁决时说过的）；另有上面「模糊比对多出来的代价」
+    那一条——别的卡名打错后恰好长得像「某个已知名字 + 一个汉字」的，也认不出（24 张卡、32 种写法）；译文写了那个已知名字、
+    没写那张卡时，这张卡就没有检查了（漏放）
+
 ## 2026-12-22 — 词表：攻城北 / 围攻北 两个都认，怀柔 = 怀柔兼济，罪行迪迦中→英也认 Crimes；英→中的「过时卡名」「错字」两项检查不再误报卡名里的旧名
 
 - **背景**：PR #8 之后留给仓库主人的几件，仓库主人 2026-12-21 晚用问答题逐条答完（全文见 `term_decisions.md` 同日各条）。
