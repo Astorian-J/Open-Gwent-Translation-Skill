@@ -484,16 +484,16 @@ The following scripts also support `--json` and can be used independently:
 - `scripts/term_enforcer.py` — Enforce locked terms in a translation.
 - `scripts/learn.py` — Discover new terms from the source text.
 
-## 发版 / Releases
+## Releases
 
-每个 pull request 合并后发一版（仓库主人 2026-12-22 定的做法：版本标签 + GitHub Release，语义化版本号）：
+One release per merged pull request (decided by the repository owner on 2026-12-22: version tags plus GitHub Releases, semantic versioning). Steps 1–3 are done inside the pull request that carries the change; steps 4–6 after it is merged.
 
-1. `RELEASE_NOTES.md` 顶部加一节 `## vX.Y.Z — YYYY-MM-DD`，写给用这个 Skill 的人看：改了什么、更新后注意什么，带英文摘要。每句话都要能对到 `references/changelog.md` 里的某一节，写之前对着原文和实测核一遍。
-2. 四份 README 的「What's new」小节同步：版本号、日期、要点，各用自己的语言写；文件树里 `RELEASE_NOTES.md` 那一行不动。
-3. 版号：只修误拦、纠正词表、改文档，升补丁号；新增或改变规则、参数，升次版本号；删命令、删参数这类让旧命令不能用的，升主版本号。
-4. 合并后在合并提交上打标签并推送：`git tag -a vX.Y.Z -m "vX.Y.Z"`、`git push origin vX.Y.Z`。
-5. 发 Release：`gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <该节的正文>`，发完打开页面对一遍正文和标签指向的提交。
-6. 部署时把标签也取到各安装副本（`git fetch <地址> --tags`），`git -C <pro 目录> describe --tags` 开头就是已安装的版本号。
+1. Add a section `## vX.Y.Z — YYYY-MM-DD` at the top of `RELEASE_NOTES.md`, written for people who use the skill: what changed, what to watch for after updating, plus an English summary. Every statement must trace to a section of `references/changelog.md` — check it against the source and a fresh run before writing it.
+2. Update the "What's new" section of all four READMEs: version, date and highlights, each written in its own language.
+3. Version number — take the highest level that applies. Patch: gate false-block fixes and documentation. Minor: new or changed rules and parameters, including term-table corrections that make a previously passing translation fail. Major: removed commands, subcommands or parameters, so that an old command no longer runs.
+4. After the merge, fast-forward local `main` to the merge commit shown on the pull request page, then tag that commit and push the tag: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`. Pull requests here are merged with merge commits.
+5. Publish the release from the new section only: `awk '/^## /{n++} n==1' RELEASE_NOTES.md > /tmp/notes-vX.Y.Z.md`, then `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file /tmp/notes-vX.Y.Z.md`. Open the Releases page afterwards and check the text and the commit the tag points to.
+6. Deployment: `git pull` brings tags down by itself. After each pro clone is updated, `git -C <pro dir> describe --tags --exact-match` prints the installed version; it fails when the clone is not exactly on a tagged commit. lite and flash are plain file copies and carry no version.
 
 ## Reference Files
 

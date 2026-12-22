@@ -114,13 +114,13 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 Aktualna wersja: **v1.0.0** (2026-12-22). Najważniejsze zmiany:
 
-- `prepare` od razu wyświetla pakiet tłumaczeniowy; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i trzymaj się jednych nazw.
-- Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, okrężlenia talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
-- Nowe zgłoszenia: nieprzetłumaczone `GN` w tłumaczeniu oraz krótkie pseudonimy talii niezgodne z tabelą terminów.
-- Usunięto opcje `--date` / `--type` i część nieużywanych skryptów; wszystkie polecenia używają `python3`.
+- `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
+- Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
+- Nowe blokady: nieprzetłumaczone `GN` w tłumaczeniu oraz krótkie pseudonimy talii niezgodne z tabelą terminów.
+- Usunięto opcje `--date` / `--type` i część nieużywanych skryptów — stare polecenia z tymi opcjami teraz kończą się błędem; wszystkie polecenia używają `python3`.
 
 Notatki o każdej wersji: [RELEASE_NOTES.md](RELEASE_NOTES.md) i strona [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Szczegóły każdej zmiany są w [references/changelog.md](references/changelog.md) (po chińsku).
-Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`.
+Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.0` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
 
 ## Użycie
 
