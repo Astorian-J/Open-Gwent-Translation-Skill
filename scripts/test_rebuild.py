@@ -783,7 +783,8 @@ def _t_colon_form_rules() -> tuple[str, str]:
 
     # check_translation has no CN->EN colon rule of its own; phase_c has both.
     reported_encn = ("我的ID: 是小明", "这张卡很强: 光靠它就能赢回合。", "这张卡很强:光靠它就能赢回合。",
-                     "作者: /u/Kubson_18", "- **杰洛特**: 很强", "杰洛特:伊格尼法印很强。", '标题:"欧菲尔"')
+                     "作者: /u/Kubson_18", "- **杰洛特**: 很强", "杰洛特:伊格尼法印很强。", '标题:"欧菲尔"',
+                     "作者 : /u/x", "作者:\n下一行")
     for text in reported_encn:
         first, second = colon_issues(text, "encn")
         if not first or not second:
@@ -791,17 +792,29 @@ def _t_colon_form_rules() -> tuple[str, str]:
                             f"check_translation={first} phase_c={second}")
     spared_encn = ("这张卡很强：光靠它就能赢回合。", "杰洛特：伊格尼法印很强。", "直播 12:30 开始，最后的比分是 3:1。",
                    "比分是3:1，直播12:30开始。", "谢谢反馈 :)", "写得不错 :D", "详见https://example.com/a",
-                   # a colon followed directly by an ASCII letter: an emoticon or a bare URL looks the same
-                   "杰洛特:Igni 很强。", "作者:/u/x")
+                   # a colon followed directly by any ASCII character but the double quote is left alone
+                   # (作者:/u/x, 时间:2026…): an emoticon or a bare URL looks the same. A choice the
+                   # repository owner may tighten; see RELEASE_NOTES.md, v1.1.0.
+                   "杰洛特:Igni 很强。", "作者:/u/x", "时间:2026-08-26", "标题:'欧菲尔'",
+                   # a colon on the line after the Chinese text is not "after Chinese characters"
+                   "作者\n: x")
     for text in spared_encn:
         first, second = colon_issues(text, "encn")
         if first or second:
             return ("FAIL", f"a colon that is not prose punctuation is reported: {text!r} "
                             f"check_translation={first} phase_c={second}")
-    kept_source = "See `Deploy:` and https://example.com/a.\n"
-    first, second = colon_issues("看 `Deploy:` 和 https://example.com/a。\n", "encn", kept_source)
+    # A code span the source holds is kept verbatim, so its colon is not the
+    # translation's. The example is one the rule reports when it reads the raw
+    # text, so a checker that stops sparing kept spans fails here. A span the
+    # source does not hold was written by the translator and is judged like any
+    # other text.
+    first, second = colon_issues("这里用 `作者: x`。\n", "encn", "Use `作者: x` here.\n")
     if first or second:
-        return ("FAIL", f"a code span and a link kept from the source are reported: {first} {second}")
+        return ("FAIL", f"a code span kept from the source is reported: {first} {second}")
+    first, second = colon_issues("这里用 `作者: x`。\n", "encn", "Use `y` here.\n")
+    if not first or not second:
+        return ("FAIL", f"a code span the translator wrote is not judged like other text: "
+                        f"check_translation={first} phase_c={second}")
 
     # Official ability text quoted word for word keeps its colon, whichever
     # one that is. Checked with a stand-in list so it does not depend on what
@@ -841,7 +854,7 @@ def _t_colon_form_rules() -> tuple[str, str]:
         if first or second:
             return ("FAIL", f"an official ability sentence from the card data is reported: {sentence!r} {first} {second}")
 
-    for text in ("Geralt： Igni sees play.", "This card is strong： it wins rounds alone."):
+    for text in ("Geralt： Igni sees play.", "This card is strong： it wins rounds alone.", "：foo"):
         first, second = colon_issues(text, "cnen")
         if not second:
             return ("FAIL", f"a full-width colon in English output is not reported: {text!r} {second}")
@@ -857,6 +870,12 @@ def _t_colon_form_rules() -> tuple[str, str]:
     category = check_translation.categorize_issue(first[0])["category"]
     if category != "english_colon":
         return ("FAIL", f"the English colon message is categorised as {category!r}")
+    _, second = colon_issues("我的ID: 是小明", "encn")
+    if 'use Chinese colon "："' not in second[0]:
+        return ("FAIL", f"the encn-09 message does not name the colon to use: {second[0]!r}")
+    _, second = colon_issues("Geralt： Igni sees play.", "cnen")
+    if 'use English colon ":"' not in second[0]:
+        return ("FAIL", f"the cnen-05 message does not name the colon to use: {second[0]!r}")
 
     # Both checkers share one EN->CN pattern, and every regex in the checklist
     # matches the example printed beside it.
@@ -865,17 +884,32 @@ def _t_colon_form_rules() -> tuple[str, str]:
         return ("FAIL", f"encn-09 and check_translation disagree on the pattern: {rules['encn-09']['pattern']!r} "
                         f"vs {ct.ENGLISH_COLON.pattern!r}")
     for row in parse_markdown_table((ref_dir / "phase_c_checklist.md").read_text(encoding="utf-8"), min_columns=5):
-        example = re.search(r'e\.g\. "([^"]+)"', row.get("notes", ""))
-        if not example or not row["check_type"].strip().startswith("regex"):
+        notes = row.get("notes", "")
+        if "e.g." not in notes or not row["check_type"].strip().startswith("regex"):
             continue
         pattern = row["pattern"].strip().strip("`").replace("\\|", "|")
-        try:
-            hit = re.search(pattern, example.group(1)) is not None
-        except re.error as exc:
-            return ("FAIL", f"{row['id']}: its pattern does not compile: {exc}")
-        if hit != (row["check_type"].strip() == "regex_forbidden"):
-            return ("FAIL", f"{row['id']}: the regex does not {'match' if hit is False else 'leave'} its own example "
-                            f"{example.group(1)!r}")
+        for example in re.findall(r'"([^"]+)"', notes.split("e.g.", 1)[1]):
+            try:
+                hit = re.search(pattern, example) is not None
+            except re.error as exc:
+                return ("FAIL", f"{row['id']}: its pattern does not compile: {exc}")
+            if hit != (row["check_type"].strip() == "regex_forbidden"):
+                return ("FAIL", f"{row['id']}: the regex does not {'match' if hit is False else 'leave'} its own example "
+                                f"{example!r}")
+    # GitHub splits a table row at every pipe not written as \|, inside backticks
+    # too, and then shows a truncated row; load_rules is more forgiving, so
+    # nothing else notices a broken one.
+    header_pipes = None
+    for line in (ref_dir / "phase_c_checklist.md").read_text(encoding="utf-8").split("\n"):
+        if not line.startswith("|"):
+            header_pipes = None
+            continue
+        pipes = len(re.findall(r"(?<!\\)\|", line))
+        if header_pipes is None:
+            header_pipes = pipes
+        elif pipes != header_pipes:
+            return ("FAIL", "phase_c_checklist.md: a table row has "
+                            f"{pipes - 1} cells where its header has {header_pipes - 1}: {line[:60]!r}")
 
     # The real entry point blocks on it.
     with tempfile.TemporaryDirectory() as td:
@@ -895,8 +929,8 @@ def _t_colon_form_rules() -> tuple[str, str]:
             if codes != [1, 0]:
                 return ("FAIL", f"the gate's exit codes for a wrong and a right colon form ({direction}) are {codes}, expected [1, 0]")
     return ("PASS", "colon form: half-width after Chinese and full-width in English are reported by both checkers; "
-                    "times, scores, URLs, emoticons, kept spans and official ability text are not; "
-                    "every checklist regex matches its own example")
+                    "times, scores, URLs, emoticons, a kept code span and official ability text are not; "
+                    "every checklist regex matches each of its examples; every table row has the header's cells")
 
 
 def _t_prepare_prints_pack() -> tuple[str, str]:

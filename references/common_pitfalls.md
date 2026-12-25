@@ -122,14 +122,15 @@ Cross) — write the full name (user's ruling, 2026-12-21).
 
 **Rule**: Use Chinese brackets 「（）」not English ().
 
-### Trap 5.2: English colon in card names
+### Trap 5.2: English colon in card names and after Chinese characters
 
 | Severity | Wrong | Correct |
 |----------|-------|---------|
 | Medium | 米尔瓦:神射手 | 米尔瓦：神射手 |
 | Medium | 丹德里恩:传奇诗人 | 丹德里恩：传奇诗人 |
 
-**Rule**: Card name separators use Chinese colon "：".
+**Rule**: Card name separators use Chinese colon "：", and so does a colon that
+stays in Chinese prose. Half-width ":" is for times, scores, links and code only.
 
 ### Trap 5.3: Quotes
 
