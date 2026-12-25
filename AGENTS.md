@@ -249,7 +249,13 @@ check, for both directions. Old names (outdated card names and typos, from
 on their own (`_shared.stands_alone`): 怀柔 inside the card 怀柔兼济 and 夜宴
 inside 女巫夜宴 are those cards. Forbidden terms (correction_guide.md, section 1)
 are not reported inside official card names (`blank_chinese_card_names`): the
-力量 in 巨人力量腰带 is part of the name.
+力量 in 巨人力量腰带 is part of the name. The colon rule (`english_colon`)
+reports a half-width colon after Chinese characters when a space, the end of the
+line, a non-ASCII character or an ASCII double quote follows it, and does not
+read official ability sentences quoted word for word
+(`blank_official_abilities`, read from `effect_text.json`). CN→EN output has no
+colon rule here: that one is the Phase C rule `cnen-05`, which `finish --lite`
+skips.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json

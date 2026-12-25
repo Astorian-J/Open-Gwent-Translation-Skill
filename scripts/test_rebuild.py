@@ -733,6 +733,27 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     # the EN->CN colon row names verbatim official text beyond card names
     if "部署：" not in enc["Colon"]:
         return ("FAIL", "the EN->CN colon row does not name official ability text (部署：…)")
+    # Official text quoted word for word keeps the colon it came with. A few
+    # official abilities are written with a half-width colon (「遗愿: …」), and
+    # "a kept colon is 「：」" on its own reads as "change that one too"; the effect
+    # audit then no longer finds the quote. Said beside it in the EN->CN row, the
+    # pack's checklist and every tier document. The CN->EN row has no such
+    # clause: no official English ability text held a full-width colon when this
+    # was written (1366 texts, 2026-12-26).
+    keeps = "official text quoted word for word keeps the colon it came with"
+    if enc["Colon"].count("A kept colon is 「：」; " + keeps) != 1:
+        return ("FAIL", "the EN->CN colon row does not say that official text quoted word for word keeps its colon")
+    if not any('a kept colon is "："; official ability text quoted word for word keeps its own' in line
+               for line in translate.CHECKLIST_ENC):
+        return ("FAIL", "the pack's EN->CN checklist does not say that official ability text keeps its colon")
+    for doc in ("lite/SKILL.md", "flash/SKILL.md"):
+        colon = next((line for line in texts[doc].split("\n") if line.startswith("- **禁用冒号**")), "")
+        if "照抄的官方效果文字保留它自带的冒号" not in colon:
+            return ("FAIL", f"{doc}: the colon bullet does not say that official ability text quoted word for word keeps its colon")
+    if agents.count(keeps) < 1:
+        return ("FAIL", "lite/AGENTS.md does not say that official text quoted word for word keeps its colon")
+    if "the half-width colon of 「遗愿: …」 included" not in " ".join(texts["references/style_reference.md"].split()):
+        return ("FAIL", "style_reference.md does not say that official text keeps a half-width colon")
 
     # All four pack shapes carry the new rows.
     pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": []},
@@ -794,7 +815,7 @@ def _t_colon_form_rules() -> tuple[str, str]:
                    "比分是3:1，直播12:30开始。", "谢谢反馈 :)", "写得不错 :D", "详见https://example.com/a",
                    # a colon followed directly by any ASCII character but the double quote is left alone
                    # (作者:/u/x, 时间:2026…): an emoticon or a bare URL looks the same. A choice the
-                   # repository owner may tighten; see RELEASE_NOTES.md, v1.1.0.
+                   # repository owner may tighten; see RELEASE_NOTES.md, v1.0.4.
                    "杰洛特:Igni 很强。", "作者:/u/x", "时间:2026-08-26", "标题:'欧菲尔'",
                    # a colon on the line after the Chinese text is not "after Chinese characters"
                    "作者\n: x")

@@ -125,7 +125,8 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
   an official name is prose, and a paraphrased ability is not verbatim text), or
   where the format needs it (times, scores such as 12:30 and 3:1,
   links, code, Markdown table alignment). A kept colon is 「：」 in Chinese
-  and : in English
+  and : in English; official text quoted word for word keeps the colon it came
+  with (「遗愿: …」)
 - Use official renderings from the lock table (`blue coin` → 蓝币,
   not "蓝色的硬币"; `provision` → 人口, not "费用")
 - Preserve rhetoric / hyperbole / irony — translate intent, not literal

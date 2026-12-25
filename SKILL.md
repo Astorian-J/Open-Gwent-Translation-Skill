@@ -133,7 +133,7 @@ Direction-specific style reference (also embedded in the pack):
 | Numbers | Always Arabic numerals (5点, 12人口, R3, 4P) |
 | Parentheses | Chinese brackets 「（中文括号）」, not English (parens) |
 | Dash | No dash 「——」 to introduce or pad text: rewrite with commas, periods, or brackets. Keep one only where the source has a dash (em-dash or en-dash) at the same spot, inside official text copied verbatim, or inside code, links and Markdown syntax |
-| Colon | No colon 「：/ :」 in prose: rewrite with commas or split the sentence. Keep one only where the source has a colon at the same spot, where official names and text copied verbatim already contain one (杰洛特：伊格尼法印, 部署：…; one added after an official name is prose), or where the format needs it (12:30, 3:1, links, code, Markdown table alignment). A kept colon is 「：」 |
+| Colon | No colon 「：/ :」 in prose: rewrite with commas or split the sentence. Keep one only where the source has a colon at the same spot, where official names and text copied verbatim already contain one (杰洛特：伊格尼法印, 部署：…; one added after an official name is prose), or where the format needs it (12:30, 3:1, links, code, Markdown table alignment). A kept colon is 「：」; official text quoted word for word keeps the colon it came with (「遗愿: …」) |
 | Verbs | Oral Chinese: 塞进/拍下/骗出/处理掉/赚翻/撑过/不管她/改回去 |
 | Rhetoric | 比喻/夸张/反讽/嘲讽：先识别，译意图不译字面，留住"咬人味"。见 style_reference.md《修辞与语气判断》 |
 | Style | Apply user's style fingerprint preferences when available |

@@ -5,37 +5,46 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
-## v1.1.0 — 2026-12-25
+## v1.0.4 — 2026-12-26
 
 门禁对冒号写法的检查补齐了三处。规则没变（`v1.0.2` 定的是：留下来的冒号，中文用「：」，英文用 `:`），是门禁以前查不全。
 
-- **英→中：汉字后面的半角冒号现在会被报。** 以前只有「汉字 + 英文单词 + 冒号」才报（「我的ID: 是小明」），「这张卡很强: 光靠它就能赢回合」不报。现在只要冒号后面跟着空格、换行或中文就报，提示改成「：」。
-- **中→英：译文里的全角冒号现在会被报。** 以前这条检查只抓「汉字 + 全角冒号」，连它自己举的例子「Geralt：Igni」都抓不到。现在英文译文里出现全角「：」就报，提示改成 `:`。
+- **英→中：汉字后面的半角冒号现在会被报。** 以前只有「汉字 + 英文单词 + 冒号」才报（「我的ID: 是小明」），「这张卡很强: 光靠它就能赢回合」不报。现在冒号后面是空格、换行、中文这类非 ASCII 字符或者 ASCII 双引号 `"` 的都报，提示改成「：」。完整和精简两种模式都查。
+- **中→英：英文译文里的全角冒号现在会被报**（只有完整模式查）。以前这条检查只抓「汉字 + 全角冒号」，连它自己举的例子「Geralt：Igni」都抓不到。现在英文译文里出现全角「：」就报，提示改成 `:`。精简模式（`finish --lite`）跳过 Phase C，这一条在精简模式下不查。
 - **一条提示语补全了。** 以前是「English colon: 「局GG:」→ use Chinese colon 」，后面缺了符号；现在是「… → use Chinese colon 「：」」。
 
 不会报的：
 
 - 时间和比分（12:30、3:1）、网址、笑脸（`:D` 这类）、从原文保留下来的代码和链接。
-- 逐字照抄的官方效果文字。官方能力文字里有 3 条本来就写着半角冒号（「遗愿: …」两条、「冷却: 6」一条），照抄时不报；转述的不算照抄。
-- 冒号后面直接跟着英文字母或数字、中间没有空格的（「杰洛特:Igni」）。它和笑脸（`:D`）、网址长得一样，分不开，所以不报。清单里原来举的例子就是这种，已经换成规则真能报的句子。
+- 逐字照抄的官方效果文字。带半角冒号的官方效果句子有 5 句，其中 3 句是「汉字 + 半角冒号」的形状（「遗愿: …」两句、「冷却: 6」一句），照抄时不报；转述的不算照抄。这条豁免读的是 `references/effect_text.json`，没有这个文件的安装不豁免。
+- 冒号后面直接跟着 ASCII 字符、中间没有空格的，ASCII 双引号 `"` 除外（「标题:"欧菲尔"」会报）。其余都不报：「杰洛特:Igni」「作者:/u/x」「时间:2026-08-26」「标题:'欧菲尔'」。笑脸（`:D`）和裸网址也是这个样子，这一版没有把它们区分开，宁可漏报不误拦。清单里原来举的例子「杰洛特:Igni」就是这种，已经换成规则真能报的句子。
+- 规则还没有覆盖的几处，这次没动：汉字和英文词之间有空格的（「我的 ID: 是小明」）、引号或括号后面的冒号（「「欧菲尔」: 很强」）不报；反过来，全角笑脸（「谢谢:）」）会被误报，写成半角的 `:)` 就不报。
 
-- **更新后要注意**：中文译文里留着半角冒号的，现在会被门禁拦，改成「：」就能过；表头里的「作者: 」「时间: 」也算。拿仓库主人的 17 篇真实译文量过：16 篇不变，只有 2026 年 8 月的欧菲尔帖多出 77 条（开头表头的作者、标题、时间 3 处，「评论: 35」1 处，35 条评论各自的作者和时间 70 处，共 74 处；另一条检查每篇最多报 3 处，又报了 3 条）。这一篇以前就是被拦的，没有原来能过的译文因此变成不过。
-- 这一版只改了 pro 的脚本和文档，lite / flash 的文档没变，更新 pro 即可。
+**更新后要注意**：中文译文里留着半角冒号的，现在会被门禁拦，改成「：」就能过；表头里冒号后面带空格的「作者: 」「时间: 」也算。拿仓库主人的 17 篇真实译文量过：16 篇不变，只有 2026 年 8 月的欧菲尔帖多出 77 条（开头表头的作者、标题、时间 3 处，「评论: 35」1 处，35 条评论各自的作者和时间 70 处，共 74 处；另一条检查每篇最多报 3 处，又报了 3 条）。这一篇以前就是被拦的，没有原来能过的译文因此变成不过。
+
+**等仓库主人定的两处**，这一版只把范围写明，没有替他决定：① 冒号后面直接跟着 ASCII 字符的不报，放得比较宽。「时间:2026-08-26」「作者:/u/x」这类表头不拦，同一个冒号后面多一个空格就拦。要不要收紧。② 精简模式要不要也查中→英的全角冒号。
+
+**三档的规则文字各补了半句**：三档都说「留下来的冒号用目标语言的形式」，这次补上「照抄的官方效果文字保留它自带的冒号」。官方有几句效果文字本来写着半角冒号，把它改成「：」，效果核查（只提示、不拦截）就会报 "Official effect NOT found"。这是把 `v1.0.2` 的第 2 种例外说全，规则没有变。
+
+版号 `v1.0.4` 是仓库主人指定的。按他 2026-12-26 定的版号规则，门禁补上以前漏报的算补丁号。
 
 ### English summary
 
-- v1.1.0 makes the gate check the form of a kept colon, as the v1.0.2 rule asks (「：」 in Chinese, `:` in English). The rule itself is unchanged.
-- EN→CN: a half-width colon right after Chinese characters is now reported when a space, the end of the line or non-ASCII text follows it. Before, Latin letters had to stand between the character and the colon.
-- CN→EN: any full-width colon in the English output is now reported. Before, the check needed a Chinese character before the colon and could not catch its own example, "Geralt：Igni".
+- v1.0.4 makes the gate check the form of a kept colon, as the v1.0.2 rule asks (「：」 in Chinese, `:` in English). The rule itself is unchanged.
+- EN→CN: a half-width colon right after Chinese characters is now reported when a space, the end of the line, non-ASCII text or an ASCII double quote follows it. Before, Latin letters had to stand between the character and the colon. Both the full gate and lite mode check this.
+- CN→EN (full gate only): any full-width colon in the English output is now reported. Before, the check needed a Chinese character before the colon and could not catch its own example, "Geralt：Igni". Lite mode (`finish --lite`) skips Phase C and does not check this one.
 - One truncated message now names the colon to use.
-- Not reported: times and scores, URLs, emoticons, code and links kept from the source, official ability text quoted word for word (three official abilities carry a half-width colon), and a colon followed directly by an ASCII letter or digit, which an emoticon or a bare URL looks like.
+- Not reported: times and scores, URLs, emoticons, code and links kept from the source, and official ability text quoted word for word. Five official ability sentences carry a half-width colon; three of them have the shape the rule reads (two 「遗愿: …」, one 「冷却: 6」). The exemption reads `references/effect_text.json`; an installation without that file gets none.
+- Also not reported: a colon followed directly by an ASCII character, an ASCII double quote excepted (「标题:"欧菲尔"」 is reported). 「杰洛特:Igni」, 「作者:/u/x」, 「时间:2026-08-26」 and 「标题:'欧菲尔'」 are left alone. An emoticon (`:D`) and a bare URL look the same, and this version does not separate them: it would rather miss one than block an emoticon.
+- Not covered yet: a colon after a Latin word with a space before it (「我的 ID: 是小明」) or after a closing quote or bracket (「「欧菲尔」: 很强」) is not reported, and a full-width emoticon (「谢谢:）」) is reported by mistake; the ASCII `:)` is not.
+- For the owner to decide; this version only states the scope: whether to tighten the case above, so that a header line such as 「时间:2026-08-26」 is reported, and whether lite mode should check the CN→EN colon too.
+- The rule text of all three tiers now says that official text copied word for word keeps the colon it came with. A few official ability sentences are written with a half-width colon, and changing one to 「：」 makes the effect audit (informational only) report the quote as not found. lite and flash have no gate; only their rule text changed.
 - Measured on the owner's 17 real translations: 16 unchanged; one (August) gets 77 more reports for half-width colons in its header and comment lines. It was blocked before, so no translation that passed now fails.
-- Minor version: under the rule in `AGENTS.md` a changed gate rule is a minor version.
+- The version number v1.0.4 was specified by the owner. Under his rule of 2026-12-26 a gate check that starts reporting something it missed is a patch.
 
 ### 怎么更新到这一版
 
-只需要更新 pro（`git pull`，或重跑 `install.sh`）；lite / flash 的文档这一版没变。更新后 `git describe --tags` 输出正好是 `v1.1.0` 就是这一版。
-
+先更新 pro（`git pull`，或重跑 `install.sh`），再把 `lite/` 和 `flash/` 里的 Markdown 文件拷到 lite、flash 的安装目录。这一版三档的规则文字各补了半句，不拷的话 lite 和 flash 读到的还是旧的那句（这两档只有规则文字，没有门禁）。更新后 `git describe --tags` 输出正好是 `v1.0.4` 就是这一版。
 
 ## v1.0.3 — 2026-12-26
 
