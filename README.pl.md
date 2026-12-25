@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.3** (2026-12-26). Co się zmieniło od v1.0.2: bramka nie zgłasza już 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabronionego terminu, więc tłumaczenie może wymienić tę kartę i przejść; 力量 użyte jako własne słowo tłumacza jest nadal zgłaszane (należy napisać 战力). W v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.3** (2026-12-26). Co się zmieniło od v1.0.2: bramka nie zgłasza już 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabronionego terminu, więc tłumaczenie może wymienić tę kartę i przejść bramkę; 力量 użyte jako własne słowo tłumacza jest nadal zgłaszane (należy napisać 战力). W v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).

@@ -1906,12 +1906,12 @@ def _t_forbidden_term_inside_card_name() -> tuple[str, str]:
         return ("FAIL", "a card name is reported as a forbidden term when it is used twice")
     # The context is quoted from the translation at the match's own offsets, so
     # the blanked text has to keep the text's length.
-    far = "巨人力量腰带。另外这张卡力量很高，别的都不重要。"
+    far = "巨人力量腰带。另外这张卡力量很高，别的都不重要，后面再补几个字。"
     at = far.find("力量", 6)
-    expected = far[at - 10:at + 12]
+    expected = f"forbidden term: 「力量」→ 「战力」 (context: ...{far[at - 10:at + 12]}...)"
     issues = forbidden(far)
-    if len(issues) != 1 or f"(context: ...{expected}...)" not in issues[0]:
-        return ("FAIL", f"the translator's own 力量 is reported with a context read at other offsets: {issues}")
+    if issues != [expected]:
+        return ("FAIL", f"the translator's own 力量 is not reported exactly once with the ten characters around it: {issues}")
     # The mechanism itself, with a stand-in card list: whatever is a card name
     # is spared, down to a name of two characters.
     real_names = check_translation.load_chinese_card_names
