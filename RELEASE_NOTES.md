@@ -5,6 +5,27 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.3 — 2026-12-26
+
+修一处误拦，没有新的规则。
+
+- **照抄官方卡名「巨人力量腰带」不再被拦。** 纠正表里有「力量 → 战力」，门禁的禁用词检查是按字面扫的，卡名里的「力量」也被当成了那个要改的词。卡名又必须逐字照抄，所以提到这张卡的译文怎么写都过不了门禁。现在扫禁用词之前先去掉译文里的官方卡名（Phase C 的规则本来就这么做，这次两处用同一个函数）。「力量」作为译文自己的用牌照旧被报；同一句里卡名和这个用词各出现一次时，只报后者。
+- 把 1364 个官方卡名逐个放进句子量过：没有别的卡名会触发禁用词检查，也没有别的按字面扫描的检查误报。
+
+**更新后要注意**：没有要改的东西。这一版只改了 pro 的脚本和纠正表里的一行备注，更新 pro 即可。
+
+**相关、这次没动的一处，等仓库主人定**：原文出现 `cost/fee` 时，译文写它的一种锁定写法「费用」会被两项检查拦（禁用词，和「正式语境写人口」）；写另一种写法「献金」能过。要不要在原文有 `cost/fee` 时放行「费用」，是规则取舍。
+
+### English summary
+
+- v1.0.3 fixes a false block. The gate reported 力量 inside the official card name 巨人力量腰带 (Girdle of Giant Strength) as a forbidden term, and the name has to be copied word for word, so a translation that named the card could not pass. The forbidden-term scan now skips official card names; 力量 as the translator's own word is still reported (write 战力).
+- All 1364 official card names were checked: no other name trips a forbidden term or another literal check.
+- Not changed, for the owner to decide: with cost/fee in the source, writing 费用 is still reported (write 献金 instead).
+
+### 怎么更新到这一版
+
+只需要更新 pro（`git pull`，或重跑 `install.sh`）；lite / flash 的文档这一版没变。更新后 `git describe --tags` 输出正好是 `v1.0.3` 就是这一版。
+
 ## v1.0.2 — 2026-12-25
 
 破折号和冒号：默认还是不用，但规则多了例外。三个档位（pro / lite / flash）、两个方向都一样。
