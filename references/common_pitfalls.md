@@ -193,6 +193,6 @@ Before delivering translation, verify:
 - [ ] Passive voice converted to active
 - [ ] Arabic numerals throughout
 - [ ] Chinese parentheses 「（）」used
-- [ ] Chinese colon "：" in card names
+- [ ] Chinese colon "：" after Chinese characters, in card names and prose alike
 - [ ] Abbreviations expanded on first use
 - [ ] Terminology consistent within article

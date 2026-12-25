@@ -746,6 +746,159 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     return ("PASS", "dash and colon: no by default, three exceptions stated in all four packs and every tier document")
 
 
+def _t_colon_form_rules() -> tuple[str, str]:
+    """The two colon-form rules: what they report, what they leave alone, in
+    both checkers; and whether each checklist regex matches the example
+    printed beside it.
+
+    encn-09 / english_colon: a half-width colon standing where Chinese takes
+    「：」. It used to need Latin letters between the Chinese character and the
+    colon, so 「这张卡很强: …」 passed. cnen-05: a full-width colon in English
+    output. Its regex used to need a Chinese character before the colon,
+    which its own example ("Geralt：Igni") does not have, and no test noticed.
+    Official ability text quoted word for word keeps whichever colon it came
+    with, so the EN->CN rule reads the text without it.
+    """
+    import check_translation as ct
+    from _shared import parse_markdown_table
+    from phase_c_check import load_rules
+
+    ref_dir = SCRIPT_DIR.parent / "references"
+
+    def colon_issues(text: str, direction: str, source: str | None = None) -> tuple[list[str], list[str]]:
+        source_path = None
+        if source is not None:
+            with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as fh:
+                fh.write(source)
+                source_path = Path(fh.name)
+        try:
+            issues, _ = ct.check_translation(text, direction=direction, source_text=source)
+            auto, _ = run_phase_c_check(text, direction, ref_dir, source_path=source_path)
+        finally:
+            if source_path is not None:
+                source_path.unlink(missing_ok=True)
+        rid = "encn-09" if direction == "encn" else "cnen-05"
+        return ([i for i in issues if i.startswith("English colon:")],
+                [i for i in auto if i.startswith(f"[{rid}]")])
+
+    # check_translation has no CN->EN colon rule of its own; phase_c has both.
+    reported_encn = ("我的ID: 是小明", "这张卡很强: 光靠它就能赢回合。", "这张卡很强:光靠它就能赢回合。",
+                     "作者: /u/Kubson_18", "- **杰洛特**: 很强", "杰洛特:伊格尼法印很强。", '标题:"欧菲尔"')
+    for text in reported_encn:
+        first, second = colon_issues(text, "encn")
+        if not first or not second:
+            return ("FAIL", f"a half-width colon after Chinese characters is not reported by both checkers: {text!r} "
+                            f"check_translation={first} phase_c={second}")
+    spared_encn = ("这张卡很强：光靠它就能赢回合。", "杰洛特：伊格尼法印很强。", "直播 12:30 开始，最后的比分是 3:1。",
+                   "比分是3:1，直播12:30开始。", "谢谢反馈 :)", "写得不错 :D", "详见https://example.com/a",
+                   # a colon followed directly by an ASCII letter: an emoticon or a bare URL looks the same
+                   "杰洛特:Igni 很强。", "作者:/u/x")
+    for text in spared_encn:
+        first, second = colon_issues(text, "encn")
+        if first or second:
+            return ("FAIL", f"a colon that is not prose punctuation is reported: {text!r} "
+                            f"check_translation={first} phase_c={second}")
+    kept_source = "See `Deploy:` and https://example.com/a.\n"
+    first, second = colon_issues("看 `Deploy:` 和 https://example.com/a。\n", "encn", kept_source)
+    if first or second:
+        return ("FAIL", f"a code span and a link kept from the source are reported: {first} {second}")
+
+    # Official ability text quoted word for word keeps its colon, whichever
+    # one that is. Checked with a stand-in list so it does not depend on what
+    # the card data holds today; the sentence names a card, because phase_c
+    # blanks card names and must still recognise the sentence as official.
+    from check_translation import load_chinese_card_names
+    card_name = next(iter(sorted(load_chinese_card_names(), key=len, reverse=True)), "老鼠")
+    official = f"遗愿: 在同排生成 2 只“{card_name}”。"
+    original_loader = ct.official_ability_sentences
+    try:
+        ct.official_ability_sentences = lambda: (official,)
+        first, second = colon_issues(official, "encn")
+        if first or second:
+            return ("FAIL", f"official ability text quoted word for word is reported: {first} {second}")
+        first, second = colon_issues(official.replace("2 只", "3 只"), "encn")
+        if not first or not second:
+            return ("FAIL", "an ability that is not the official text keeps being spared: "
+                            f"check_translation={first} phase_c={second}")
+        first, second = colon_issues("遗愿: 随便写的，不是官方效果。", "encn")
+        if not first or not second:
+            return ("FAIL", f"prose with the same keyword is spared: check_translation={first} phase_c={second}")
+        first, second = colon_issues(f"这张卡很烦。{official}别小看它。{official}", "encn")
+        if first or second:
+            return ("FAIL", f"a second quotation of the official text is reported: {first} {second}")
+    finally:
+        ct.official_ability_sentences = original_loader
+    # With the card data of today: the loader spares exactly the official
+    # sentences in which the EN->CN pattern matches, and each passes.
+    data = json.loads((ref_dir / "effect_text.json").read_text(encoding="utf-8"))
+    expected = {piece.strip() for record in data.values() for piece in re.split(r"[\n。]", record.get("cn_ability") or "")
+                if len(piece.strip()) >= 4 and ct.ENGLISH_COLON.search(piece.strip())}
+    if set(ct.official_ability_sentences()) != expected:
+        return ("FAIL", "official_ability_sentences() is not the set of official sentences with a half-width colon: "
+                        f"{len(ct.official_ability_sentences())} loaded, {len(expected)} in the card data")
+    for sentence in sorted(expected):
+        first, second = colon_issues(sentence + "。", "encn")
+        if first or second:
+            return ("FAIL", f"an official ability sentence from the card data is reported: {sentence!r} {first} {second}")
+
+    for text in ("Geralt： Igni sees play.", "This card is strong： it wins rounds alone."):
+        first, second = colon_issues(text, "cnen")
+        if not second:
+            return ("FAIL", f"a full-width colon in English output is not reported: {text!r} {second}")
+    for text in ("Geralt: Igni sees play.", "The stream starts at 12:30 and the score was 3:1."):
+        first, second = colon_issues(text, "cnen")
+        if first or second:
+            return ("FAIL", f"a correct English colon is reported: {text!r} {first} {second}")
+
+    # The message says what to write, and is categorised as the colon issue.
+    first, _ = colon_issues("我的ID: 是小明", "encn")
+    if not first[0].endswith("use Chinese colon 「：」"):
+        return ("FAIL", f"the English colon message does not name the colon to use: {first[0]!r}")
+    category = check_translation.categorize_issue(first[0])["category"]
+    if category != "english_colon":
+        return ("FAIL", f"the English colon message is categorised as {category!r}")
+
+    # Both checkers share one EN->CN pattern, and every regex in the checklist
+    # matches the example printed beside it.
+    rules = {rule["id"]: rule for rule in load_rules(ref_dir)}
+    if rules["encn-09"]["pattern"] != ct.ENGLISH_COLON.pattern:
+        return ("FAIL", f"encn-09 and check_translation disagree on the pattern: {rules['encn-09']['pattern']!r} "
+                        f"vs {ct.ENGLISH_COLON.pattern!r}")
+    for row in parse_markdown_table((ref_dir / "phase_c_checklist.md").read_text(encoding="utf-8"), min_columns=5):
+        example = re.search(r'e\.g\. "([^"]+)"', row.get("notes", ""))
+        if not example or not row["check_type"].strip().startswith("regex"):
+            continue
+        pattern = row["pattern"].strip().strip("`").replace("\\|", "|")
+        try:
+            hit = re.search(pattern, example.group(1)) is not None
+        except re.error as exc:
+            return ("FAIL", f"{row['id']}: its pattern does not compile: {exc}")
+        if hit != (row["check_type"].strip() == "regex_forbidden"):
+            return ("FAIL", f"{row['id']}: the regex does not {'match' if hit is False else 'leave'} its own example "
+                            f"{example.group(1)!r}")
+
+    # The real entry point blocks on it.
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        for direction, source, wrong, right in (
+            ("encn", "This card is strong: it wins rounds alone.\n", "这张卡很强: 光靠它就能赢回合。\n", "这张卡很强：光靠它就能赢回合。\n"),
+            ("cnen", "这张卡很强：能单独赢下整局。\n", "This card is strong： it wins rounds alone.\n", "This card is strong: it wins rounds alone.\n"),
+        ):
+            src = repo / "colon_source.md"
+            src.write_text(source, encoding="utf-8")
+            codes = []
+            for label, text in (("wrong", wrong), ("right", right)):
+                out = repo / f"colon_{label}.md"
+                out.write_text(text, encoding="utf-8")
+                r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", direction, "--json"], env)
+                codes.append(r.returncode)
+            if codes != [1, 0]:
+                return ("FAIL", f"the gate's exit codes for a wrong and a right colon form ({direction}) are {codes}, expected [1, 0]")
+    return ("PASS", "colon form: half-width after Chinese and full-width in English are reported by both checkers; "
+                    "times, scores, URLs, emoticons, kept spans and official ability text are not; "
+                    "every checklist regex matches its own example")
+
+
 def _t_prepare_prints_pack() -> tuple[str, str]:
     """prepare (plain output) ends with the pack itself, byte for byte.
 
@@ -3695,6 +3848,7 @@ _TESTS = [
     _t_lookup_shows_what_it_finds,
     _t_pack_context_and_ambiguity,
     _t_punctuation_rule_exceptions,
+    _t_colon_form_rules,
     _t_prepare_prints_pack,
     _t_pack_lists_every_ambiguous,
     _t_lite_rerun_hint_keeps_lite,

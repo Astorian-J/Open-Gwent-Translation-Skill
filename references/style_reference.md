@@ -80,13 +80,18 @@ Keep a dash or a colon only in these three cases:
    gate REQUIRES it in card names, encn-09 / cnen-05), and an ability quoted word
    for word keeps its 「部署：…」. A colon added after an official name
    (「杰洛特：伊格尼法印：这张卡很强」) is prose, and a paraphrased ability is
-   not verbatim text.
+   not verbatim text. A few official abilities are written with a half-width
+   colon (「遗愿: …」); quoted word for word, they keep that too.
 3. **The format cannot do without it**: times (12:30), scores (3:1), links,
    code, Markdown table alignment (`:---:`).
 
 A dash or colon that stays takes the target language's form: 「——」 and 「：」 in
 Chinese, an em-dash and a colon in English. Both directions follow the same three
 cases. A hyphen inside a compound (two-step, Half-Elf Hunter) is not a dash and stays.
+The machine gate asks for the colon's form too (encn-09 / cnen-05): it reports
+a half-width colon that follows Chinese characters when a space, the end of the
+line or non-ASCII text comes after it, and any full-width colon in English
+output. Official ability text quoted word for word is left alone.
 
 ## Figurative Language & Tone Judgment (修辞与语气判断)
 

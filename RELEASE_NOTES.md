@@ -5,6 +5,37 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.1.0 — 2026-12-25
+
+门禁对冒号写法的检查补齐了三处。规则没变（`v1.0.2` 定的是：留下来的冒号，中文用「：」，英文用 `:`），是门禁以前查不全。
+
+- **英→中：汉字后面的半角冒号现在会被报。** 以前只有「汉字 + 英文单词 + 冒号」才报（「我的ID: 是小明」），「这张卡很强: 光靠它就能赢回合」不报。现在只要冒号后面跟着空格、换行或中文就报，提示改成「：」。
+- **中→英：译文里的全角冒号现在会被报。** 以前这条检查只抓「汉字 + 全角冒号」，连它自己举的例子「Geralt：Igni」都抓不到。现在英文译文里出现全角「：」就报，提示改成 `:`。
+- **一条提示语补全了。** 以前是「English colon: 「局GG:」→ use Chinese colon 」，后面缺了符号；现在是「… → use Chinese colon 「：」」。
+
+不会报的：
+
+- 时间和比分（12:30、3:1）、网址、笑脸（`:D` 这类）、从原文保留下来的代码和链接。
+- 逐字照抄的官方效果文字。官方能力文字里有 3 条本来就写着半角冒号（「遗愿: …」两条、「冷却: 6」一条），照抄时不报；转述的不算照抄。
+- 冒号后面直接跟着英文字母或数字、中间没有空格的（「杰洛特:Igni」）。它和笑脸（`:D`）、网址长得一样，分不开，所以不报。清单里原来举的例子就是这种，已经换成规则真能报的句子。
+
+- **更新后要注意**：中文译文里留着半角冒号的，现在会被门禁拦，改成「：」就能过；表头里的「作者: 」「时间: 」也算。拿仓库主人的 17 篇真实译文量过：16 篇不变，只有 2026 年 8 月的欧菲尔帖多出 77 条（开头表头的作者、标题、时间 3 处，「评论: 35」1 处，35 条评论各自的作者和时间 70 处，共 74 处；另一条检查每篇最多报 3 处，又报了 3 条）。这一篇以前就是被拦的，没有原来能过的译文因此变成不过。
+- 这一版只改了 pro 的脚本和文档，lite / flash 的文档没变，更新 pro 即可。
+
+### English summary
+
+- v1.1.0 makes the gate check the form of a kept colon, as the v1.0.2 rule asks (「：」 in Chinese, `:` in English). The rule itself is unchanged.
+- EN→CN: a half-width colon right after Chinese characters is now reported when a space, the end of the line or non-ASCII text follows it. Before, Latin letters had to stand between the character and the colon.
+- CN→EN: any full-width colon in the English output is now reported. Before, the check needed a Chinese character before the colon and could not catch its own example, "Geralt：Igni".
+- One truncated message now names the colon to use.
+- Not reported: times and scores, URLs, emoticons, code and links kept from the source, official ability text quoted word for word (three official abilities carry a half-width colon), and a colon followed directly by an ASCII letter or digit, which an emoticon or a bare URL looks like.
+- Measured on the owner's 17 real translations: 16 unchanged; one (August) gets 77 more reports for half-width colons in its header and comment lines. It was blocked before, so no translation that passed now fails.
+- Minor version: under the rule in `AGENTS.md` a changed gate rule is a minor version.
+
+### 怎么更新到这一版
+
+只需要更新 pro（`git pull`，或重跑 `install.sh`）；lite / flash 的文档这一版没变。更新后 `git describe --tags` 输出正好是 `v1.1.0` 就是这一版。
+
 ## v1.0.2 — 2026-12-25
 
 破折号和冒号：默认还是不用，但规则多了例外。三个档位（pro / lite / flash）、两个方向都一样。
