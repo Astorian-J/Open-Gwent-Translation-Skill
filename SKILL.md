@@ -132,8 +132,8 @@ Direction-specific style reference (also embedded in the pack):
 | Voice | Active voice. "对手不管她" not "未被解掉" |
 | Numbers | Always Arabic numerals (5点, 12人口, R3, 4P) |
 | Parentheses | Chinese brackets 「（中文括号）」, not English (parens) |
-| Dash | No dash 「——」 anywhere: rewrite with commas/periods/brackets, even when the source uses em-dashes |
-| Colon | No colon 「：/ :」 in prose: rewrite with commas or split the sentence; official card names keep their colon (杰洛特：伊格尼法印) |
+| Dash | No dash 「——」 to introduce or pad text: rewrite with commas, periods, or brackets. Keep one only where the source has a dash (em-dash or en-dash) at the same spot, inside official text copied verbatim, or inside code, links and Markdown syntax |
+| Colon | No colon 「：/ :」 in prose: rewrite with commas or split the sentence. Keep one only where the source has a colon at the same spot, where official names and text copied verbatim already contain one (杰洛特：伊格尼法印, 部署：…; one added after an official name is prose), or where the format needs it (12:30, 3:1, links, code, Markdown table alignment). A kept colon is 「：」 |
 | Verbs | Oral Chinese: 塞进/拍下/骗出/处理掉/赚翻/撑过/不管她/改回去 |
 | Rhetoric | 比喻/夸张/反讽/嘲讽：先识别，译意图不译字面，留住"咬人味"。见 style_reference.md《修辞与语气判断》 |
 | Style | Apply user's style fingerprint preferences when available |
@@ -148,8 +148,8 @@ Direction-specific style reference (also embedded in the pack):
 | Voice | Maintain active voice. "If left unanswered" not "If not dealt with by opponent" |
 | Numbers | Arabic numerals. "5 power, 12 provision", "R3", not "Round Three" |
 | Parentheses | English parentheses (), not Chinese 「（）」 |
-| Dash | No em-dash (—) in the English output: use commas/periods/parentheses instead |
-| Colon | No colon in prose: use commas/periods instead; official card names keep their colon (Geralt: Igni) |
+| Dash | No em-dash (—) in the English output: use commas, periods, or parentheses. Keep one only where the source has a dash (「——」, — or –) at the same spot, inside official text copied verbatim, or inside code, links and Markdown syntax |
+| Colon | No colon in prose: use commas or split sentences. Keep one only where the source has a colon at the same spot, where official names and text copied verbatim already contain one (Geralt: Igni; one added after an official name is prose), or where the format needs it (12:30, 3:1, links, code, Markdown table alignment). A kept colon is the ASCII colon, not 「：」 |
 | Slang | Preserve community slang: "nerf sponge", "abusive combo", "braindead deck" |
 | Rhetoric | Preserve figurative intent & sarcasm; don't flatten irony or drain hyperbole. See style_reference.md |
 | Style | Match the source's register (casual guide vs. formal analysis) |

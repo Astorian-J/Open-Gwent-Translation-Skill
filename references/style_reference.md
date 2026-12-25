@@ -63,28 +63,30 @@ Translation style modeled after Metallic Danny BC proposal (2026-05-30, verified
 | slightly reduce | 稍微降低一点 | Slightly reduce power → 稍微降低一点强度 |
 | this season | 这个赛季 | This season we... → 这个赛季我们... |
 
-## Punctuation: No Dashes, No Colons (禁用破折号和冒号)
+## Punctuation: No Dashes, No Colons (默认不用破折号和冒号，只有三种例外)
 
-Translations NEVER use dashes to introduce or pad text — the 「——」 habit is a
-strong machine-translation tell:
+A dash or colon that introduces, lists, annotates or pads text is a strong
+machine-translation tell, so the translation does not add either one. Rewrite
+with commas, periods, or brackets, or split the sentence.
 
-- EN→CN output: no 「——」 anywhere. Rewrite with commas, periods, or brackets.
-  A source em-dash ("this card is strong — it wins rounds alone") becomes
-  「这张卡很强，能单独赢下整局」 or 「这张卡很强（能单独赢下整局）」.
-- CN→EN output: no em-dash (—). Use commas, periods, or parentheses.
-- Hard style rule, not a suggestion: even a source full of em-dashes gets
-  rewritten into natural punctuation.
+Keep a dash or a colon only in these three cases:
 
-Translations NEVER use colons to introduce, list, or annotate in prose. Rewrite
-with commas or split the sentence:
+1. **The source has one at the same spot.** "this card is strong: it wins
+   rounds alone" → 「这张卡很强：能单独赢下整局」 or 「这张卡很强，能单独赢下整局」;
+   both are fine. A sentence with none in the source gets none in the translation.
+   A dash in the source means an em-dash or an en-dash; a hyphen is not one.
+2. **Official names and official text copied verbatim keep the one they already
+   contain.** 杰洛特：伊格尼法印 and Geralt: Igni keep their colon (the machine
+   gate REQUIRES it in card names, encn-09 / cnen-05), and an ability quoted word
+   for word keeps its 「部署：…」. A colon added after an official name
+   (「杰洛特：伊格尼法印：这张卡很强」) is prose, and a paraphrased ability is
+   not verbatim text.
+3. **The format cannot do without it**: times (12:30), scores (3:1), links,
+   code, Markdown table alignment (`:---:`).
 
-- EN→CN output: no 「：」 or ":" in prose. A source "this card is strong: it wins
-  rounds alone" becomes 「这张卡很强，能单独赢下整局」.
-- CN→EN output: no ":" in prose. Use commas, periods, or parentheses.
-- Exception: official card names keep their colon verbatim (杰洛特：伊格尼法印 /
-  Geralt: Igni). The machine gate REQUIRES that colon in card names (encn-09 /
-  cnen-05); the ban applies to prose only.
-- Hard style rule, not a suggestion.
+A dash or colon that stays takes the target language's form: 「——」 and 「：」 in
+Chinese, an em-dash and a colon in English. Both directions follow the same three
+cases. A hyphen inside a compound (two-step, Half-Elf Hunter) is not a dash and stays.
 
 ## Figurative Language & Tone Judgment (修辞与语气判断)
 
@@ -162,7 +164,7 @@ into sincerity — that is the most common way these translations go bland.
 
 **示例：**
 - `| Card | Power |` → `| 卡牌 | 战力 |`（列数、`|`、`---` 全保留）
-- `- **Geralt**: strong` → `- **杰洛特**，很强`（`-` 和 `**` 保留，文字翻译，行文不用冒号）
+- `- **Geralt**: strong` → `- **杰洛特**：很强` 或 `- **杰洛特**，很强`（`-` 和 `**` 保留；原文这里就有冒号，照留或改逗号都行）
 - `## Tier List` → `## 梯队表`（`##` 保留）
 
 ## Term Variants (术语变体识别)
