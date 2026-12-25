@@ -63,7 +63,7 @@ Translation style modeled after Metallic Danny BC proposal (2026-05-30, verified
 | slightly reduce | 稍微降低一点 | Slightly reduce power → 稍微降低一点强度 |
 | this season | 这个赛季 | This season we... → 这个赛季我们... |
 
-## Punctuation: No Dashes, No Colons (默认不用破折号和冒号，除非原文有)
+## Punctuation: No Dashes, No Colons (默认不用破折号和冒号，只有三种例外)
 
 A dash or colon that introduces, lists, annotates or pads text is a strong
 machine-translation tell, so the translation does not add either one. Rewrite
@@ -74,15 +74,19 @@ Keep a dash or a colon only in these three cases:
 1. **The source has one at the same spot.** "this card is strong: it wins
    rounds alone" → 「这张卡很强：能单独赢下整局」 or 「这张卡很强，能单独赢下整局」;
    both are fine. A sentence with none in the source gets none in the translation.
-2. **Official names and official text copied verbatim.** 杰洛特：伊格尼法印 and
-   Geralt: Igni keep their colon (the machine gate REQUIRES it in card names,
-   encn-09 / cnen-05), and an ability quoted word for word keeps its 「部署：…」.
-3. **The format cannot do without it**: times (12:30), scores and ratios (3:1),
-   links, code, Markdown syntax (table alignment `:---:`).
+   A dash in the source means an em-dash or an en-dash; a hyphen is not one.
+2. **Official names and official text copied verbatim keep the one they already
+   contain.** 杰洛特：伊格尼法印 and Geralt: Igni keep their colon (the machine
+   gate REQUIRES it in card names, encn-09 / cnen-05), and an ability quoted word
+   for word keeps its 「部署：…」. A colon added after an official name
+   (「杰洛特：伊格尼法印：这张卡很强」) is prose, and a paraphrased ability is
+   not verbatim text.
+3. **The format cannot do without it**: times (12:30), scores (3:1), links,
+   code, Markdown table alignment (`:---:`).
 
-Both directions follow the same three cases: EN→CN with 「——」 and 「：」, CN→EN with
-an em-dash and a colon. A hyphen inside a compound (two-step, Half-Elf Hunter) is
-not a dash and stays.
+A dash or colon that stays takes the target language's form: 「——」 and 「：」 in
+Chinese, an em-dash and a colon in English. Both directions follow the same three
+cases. A hyphen inside a compound (two-step, Half-Elf Hunter) is not a dash and stays.
 
 ## Figurative Language & Tone Judgment (修辞与语气判断)
 

@@ -11,20 +11,24 @@
 
 - **改前**：一律不用。原文有破折号也要改写；冒号只有官方卡名自带的可以留。
 - **改后**：只有三种情况可以留。
-  1. 原文在同一个位置就用了。"this card is strong: it wins rounds alone" 译成「这张卡很强：能单独赢下整局」可以，改写成逗号也可以。
-  2. 官方译名和照抄的官方文本里自带的：杰洛特：伊格尼法印 / Geralt: Igni，效果文字里的「部署：…」。
+  1. 原文在同一个位置就用了。"this card is strong: it wins rounds alone" 译成「这张卡很强：能单独赢下整局」可以，改写成逗号也可以。原文里的破折号算破折号（— 和 – 都算，连字符不算）。
+  2. 官方译名和照抄的官方文本里本来就有的：杰洛特：伊格尼法印 / Geralt: Igni，效果文字里的「部署：…」。加在官方名字后面的不算（「杰洛特：伊格尼法印：这张卡很强」的第二个冒号要改掉），转述过的效果文字不算照抄。
   3. 格式非要不可的：时间 12:30、比分 3:1、链接、代码、Markdown 表格对齐。
 
-  原文没有的，译文不添。
-- **更新后要注意**：译文里会比以前多看到一些冒号和破折号，都是原文里有的那些。第 3 条的范围是按最窄的理解写的，仓库主人还没有逐项确认；想放宽或收紧，改的是各档规则里的那句话。
-- 这条规则只写在给模型的提示里。门禁不拦行文里的冒号和破折号，和以前一样。
+  原文没有的，译文不添。留下来的用目标语言的形式：中文用「：」和「——」，英文用 `:` 和 —。
+- **更新后要注意**：译文里会比以前多看到一些冒号和破折号，都是原文里有的那些。
+- **门禁没变**：它不拦行文里的冒号和破折号，也不查行文里冒号是半角还是全角（实测：英→中留半角、中→英留全角，都不报）。它会报的只有卡名里冒号的形式，英→中要「：」，中→英要 `:`。所以第 2 条的边界、留下来的写法，都靠模型照规则做。
+- **两处是按最窄的理解写的，仓库主人还没有确认**：一是「在同一个位置」，他的原话是「除非原文就是使用了」，没有这几个字；二是第 3 条的范围，他的原话是「必须得使用」。想放宽或收紧，改的是各档规则里的那句话。
+- 版号 `v1.0.2` 是仓库主人指定的。按 `AGENTS.md` 的版号规则，改变规则一般升次版本号。
 - 顺带对齐了一处：`references/correction_guide.md` 里还留着一句「Dash allowed for supplementary clauses」，是 2026 年 8 月禁用破折号之前的旧话，这次改成和规则一致。
 
 ### English summary
 
-- v1.0.2 changes the dash and colon rule in all three tiers and both directions. The translation still does not add either by default, but it may keep one (1) where the source has one at the same spot, (2) in official names and official text copied verbatim, or (3) where the format needs it: times, scores, links, code, Markdown table alignment.
+- v1.0.2 changes the dash and colon rule in all three tiers and both directions. The translation still does not add either by default, but it may keep one (1) where the source has one at the same spot, (2) where official names and official text copied verbatim already contain one, or (3) where the format needs it: times, scores, links, code, Markdown table alignment. A colon added after an official name is prose, and a paraphrased ability is not verbatim text.
+- A dash or colon that stays takes the target language's form: 「：」 and 「——」 in Chinese, a colon and an em-dash in English.
 - Before: an absolute ban, even when the source used an em-dash; only colons in official card names were kept.
-- The rule lives in the prompts; the gate does not block prose dashes and colons (unchanged). The scope of case 3 is the narrowest reading of the owner's wording and has not been confirmed item by item.
+- The gate is unchanged. It does not block prose dashes and colons and does not check which colon a kept one is; it only reports the colon form inside card names.
+- Two wordings are the narrowest reading and have not been confirmed by the owner: "at the same spot" and the scope of case 3.
 
 ### 怎么更新到这一版
 

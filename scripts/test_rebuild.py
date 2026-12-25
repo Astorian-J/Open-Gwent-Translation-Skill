@@ -649,6 +649,10 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     The translating agent reads the pack; lite and flash also read their own
     documents; the style reference is what the agent opens for examples. Each of
     them has to state the exceptions, and none may still state the old ban.
+
+    The phrases are pinned on purpose: these texts are the whole change, and a
+    synonym slipped into one tier would make the tiers disagree again. Rewording
+    a rule means updating the phrases here in the same commit.
     """
     def cells(rows: list[tuple[str, str]]) -> dict[str, str]:
         return dict(rows)
@@ -656,16 +660,21 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     enc, cn = cells(translate.STYLE_ENC), cells(translate.STYLE_CN)
     shared = {
         "Dash": ("No ", "Keep one only where the source has", "at the same spot",
-                 "code, links and Markdown syntax"),
+                 "official text copied verbatim", "code, links and Markdown syntax"),
         "Colon": ("No ", "Keep one only where the source has", "at the same spot",
-                  "official names and text copied verbatim", "12:30", "3:1", "links, code",
-                  "Markdown table alignment"),
+                  "official names and text copied verbatim already contain one",
+                  "one added after an official name is prose", "12:30", "3:1", "links, code",
+                  "Markdown table alignment", "A kept colon is"),
     }
     for direction, table in (("encn", enc), ("cnen", cn)):
         for label, phrases in shared.items():
             for phrase in phrases:
                 if phrase not in table[label]:
                     return ("FAIL", f"pack style table ({direction}, {label}) lacks {phrase!r}: {table[label]}")
+
+    for phrase, cell in (("em-dash or en-dash", enc["Dash"]), ("–", cn["Dash"])):
+        if phrase not in cell:
+            return ("FAIL", f"the Dash row does not say which dashes in the source count; lacks {phrase!r}: {cell}")
 
     repo_root = SCRIPT_DIR.parent
     stale = ("even when the source uses em-dashes", "原文有 em-dash 也改写", "No dash 「——」 anywhere",
@@ -688,26 +697,40 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
         lines = texts[doc].split("\n")
         dash = next((line for line in lines if line.startswith("- **禁用破折号**")), "")
         colon = next((line for line in lines if line.startswith("- **禁用冒号**")), "")
-        for phrase in ("原文在同一个位置就用了", "代码、链接、Markdown 语法"):
+        for phrase in ("原文在同一个位置就用了", "照抄的官方文本里本来就有的", "代码、链接、Markdown 语法"):
             if phrase not in dash:
                 return ("FAIL", f"{doc}: the dash bullet lacks {phrase!r}")
-        for phrase in ("原文在同一个位置就用了", "照抄的官方文本", "12:30", "Markdown 表格对齐"):
+        for phrase in ("原文在同一个位置就用了", "照抄的官方文本里本来就有的", "加在官方名字后面的不算",
+                       "转述过的效果文字不算照抄", "时间、比分、链接、代码", "Markdown 表格对齐",
+                       "12:30", "中文用「：」，英文用 :"):
             if phrase not in colon:
                 return ("FAIL", f"{doc}: the colon bullet lacks {phrase!r}")
     # lite's agent interface states them in English, one pair of bullets (read
     # with its line wraps flattened: the bullets are hard-wrapped).
     agents = " ".join(texts["lite/AGENTS.md"].split())
     for phrase, times in (("Keep one only where the source uses", 2), ("at the same spot", 2),
-                          ("code, links and Markdown syntax", 1),
-                          ("official names and text copied verbatim", 1), ("12:30", 1)):
+                          ("official text copied verbatim", 1), ("code, links and Markdown syntax", 1),
+                          ("already contain one", 1), ("one added after an official name is prose", 1),
+                          ("a paraphrased ability is not verbatim text", 1), ("12:30", 1),
+                          ("A kept colon is", 1)):
         if agents.count(phrase) < times:
             return ("FAIL", f"lite/AGENTS.md states {phrase!r} {agents.count(phrase)} time(s), expected at least {times}")
     # The style reference lists the three cases and no longer bans by default.
     for phrase in ("## Punctuation: No Dashes, No Colons", "Keep a dash or a colon only in these three cases",
-                   "The source has one at the same spot", "Official names and official text copied verbatim",
-                   "The format cannot do without it"):
-        if phrase not in texts["references/style_reference.md"]:
+                   "The source has one at the same spot", "Official names and official text copied verbatim keep the one they already",
+                   "A colon added after an official name", "a paraphrased ability is",
+                   "not verbatim text", "The format cannot do without it**: times (12:30), scores (3:1), links",
+                   "code, Markdown table alignment", "takes the target language's form",
+                   "an em-dash or an en-dash; a hyphen is not one", "A hyphen inside a compound"):
+        if phrase not in " ".join(texts["references/style_reference.md"].split()):
             return ("FAIL", f"style_reference.md lacks {phrase!r}")
+    for phrase in ("unless the source has one at that spot", "the official text it belongs to keeps it",
+                   "or the format needs it"):
+        if phrase not in texts["references/correction_guide.md"]:
+            return ("FAIL", f"correction_guide.md lacks {phrase!r}")
+    # the EN->CN colon row names verbatim official text beyond card names
+    if "部署：" not in enc["Colon"]:
+        return ("FAIL", "the EN->CN colon row does not name official ability text (部署：…)")
 
     # All four pack shapes carry the new rows.
     pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": []},

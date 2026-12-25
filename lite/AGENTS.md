@@ -116,12 +116,16 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
   and no Chinese left in the output (romanize Chinese IDs)
 - No dashes: do not use 「——」 (or — in English output) to introduce or pad text;
   rewrite with commas, periods, or brackets. Keep one only where the source uses
-  one at the same spot, or inside code, links and Markdown syntax
+  one at the same spot, inside official text copied verbatim, or inside code,
+  links and Markdown syntax
 - No colons: do not use 「：」 (or : in English output) to introduce, list, or
   annotate in prose; rewrite with commas or split sentences. Keep one only where
-  the source uses one at the same spot, in official names and text copied verbatim
-  (杰洛特：伊格尼法印 / Geralt: Igni), or where the format needs it (12:30, 3:1,
-  links, code, Markdown table alignment)
+  the source uses one at the same spot, where official names and text copied
+  verbatim already contain one (杰洛特：伊格尼法印 / Geralt: Igni; one added after
+  an official name is prose, and a paraphrased ability is not verbatim text), or
+  where the format needs it (times, scores and ratios such as 12:30 and 3:1,
+  links, code, Markdown table alignment). A kept colon is 「：」 in Chinese
+  and : in English
 - Use official renderings from the lock table (`blue coin` → 蓝币,
   not "蓝色的硬币"; `provision` → 人口, not "费用")
 - Preserve rhetoric / hyperbole / irony — translate intent, not literal
