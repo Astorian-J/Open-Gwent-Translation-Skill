@@ -739,10 +739,11 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     # and "a kept colon is 「：」" on its own reads as "change that one too"; the effect
     # audit then no longer finds the quote. It is said where the rule is stated:
     # beside it in the EN->CN row, in the pack's checklist, in the colon bullet of
-    # lite and flash, in the "No colons" bullet of lite's agent interface, in Trap
-    # 5.2 and the self-check list of common_pitfalls.md, and in the Punctuation
-    # section of the style reference. Each place is checked inside its own line,
-    # bullet or section, so the sentence cannot drift to another rule. The CN->EN
+    # lite and flash, in the "No colons" bullet of lite's agent interface, in the Rule
+    # paragraph of Trap 5.2 and the colon item of the self-check list of
+    # common_pitfalls.md, and in the Punctuation section of the style reference.
+    # Each place is checked inside its own line, bullet, paragraph or section, so
+    # the sentence cannot drift to another rule. The CN->EN
     # row has no such clause: the card data holds no English ability text, and
     # none of the 1381 English names has a full-width colon (2026-12-26).
     keeps = "official text quoted word for word keeps the colon it came with"
@@ -770,8 +771,10 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     if "the half-width colon of 「遗愿: …」 included" not in section(texts["references/style_reference.md"], "## Punctuation:", "\n## "):
         return ("FAIL", "the Punctuation section of style_reference.md does not say that official text keeps a half-width colon")
     pitfalls = texts["references/common_pitfalls.md"]
-    if "official ability text quoted word for word, which keeps the colon it came with" not in section(pitfalls, "### Trap 5.2", "\n### "):
-        return ("FAIL", "Trap 5.2 of common_pitfalls.md does not say that official ability text keeps its colon")
+    trap = section(pitfalls, "### Trap 5.2", "\n### ")
+    rule = trap[trap.find("**Rule**:"):] if "**Rule**:" in trap else ""
+    if "official ability text quoted word for word, which keeps the colon it came with" not in rule:
+        return ("FAIL", "the Rule paragraph of Trap 5.2 in common_pitfalls.md does not say that official ability text keeps its colon")
     if not any(line.startswith('- [ ] Chinese colon "："') and "official ability text quoted word for word keeps its own" in line
                for line in pitfalls.split("\n")):
         return ("FAIL", "the colon item of the self-check list in common_pitfalls.md does not say that official ability text keeps its colon")
