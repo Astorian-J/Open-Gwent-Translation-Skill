@@ -130,7 +130,9 @@ Cross) — write the full name (user's ruling, 2026-12-21).
 | Medium | 丹德里恩:传奇诗人 | 丹德里恩：传奇诗人 |
 
 **Rule**: Card name separators use Chinese colon "：", and so does a colon that
-stays in Chinese prose. Half-width ":" is for times, scores, links and code only.
+stays in Chinese prose. Half-width ":" is for times, scores, links and code, and
+for official ability text quoted word for word, which keeps the colon it came
+with (「遗愿: …」).
 
 ### Trap 5.3: Quotes
 
@@ -194,6 +196,6 @@ Before delivering translation, verify:
 - [ ] Passive voice converted to active
 - [ ] Arabic numerals throughout
 - [ ] Chinese parentheses 「（）」used
-- [ ] Chinese colon "：" after Chinese characters, in card names and prose alike
+- [ ] Chinese colon "：" after Chinese characters, in card names and prose alike (official ability text quoted word for word keeps its own)
 - [ ] Abbreviations expanded on first use
 - [ ] Terminology consistent within article

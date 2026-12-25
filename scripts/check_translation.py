@@ -316,9 +316,11 @@ ENGLISH_PARENS = re.compile(r'\([^）]*\)')
 # time or a score ("12:30" follows a digit), an emoticon. What follows the
 # colon decides: a space, the end of the line, a non-ASCII character or an
 # ASCII double quote is reported, any other ASCII character is left alone,
-# so 作者:/u/x and 时间:2026… are left alone too. The rule reads the text
-# without official
-# ability sentences quoted word for word (blank_official_abilities).
+# so 作者:/u/x and 时间:2026… are left alone too. A link or an address is
+# blanked before this rule reads (see _style_surface), so 链接:https://…
+# is reported: its colon then has a space after it. The rule reads the text
+# without official ability sentences quoted word for word
+# (blank_official_abilities).
 ENGLISH_COLON = re.compile(r'[一-鿿][A-Za-z]*(?:[*_])*[ \t]*:(?=\s|$|[^!-~]|")')
 
 # Abbreviations that should be expanded.

@@ -680,7 +680,8 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     stale = ("even when the source uses em-dashes", "原文有 em-dash 也改写", "No dash 「——」 anywhere",
              "Dash allowed for supplementary clauses", "Translations NEVER use")
     docs = ("SKILL.md", "lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md",
-            "references/style_reference.md", "references/correction_guide.md", "scripts/translate.py")
+            "references/style_reference.md", "references/correction_guide.md", "references/common_pitfalls.md",
+            "scripts/translate.py")
     texts = {doc: (repo_root / doc).read_text(encoding="utf-8") for doc in docs}
     for doc, text in texts.items():
         for phrase in stale:
@@ -733,13 +734,17 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     # the EN->CN colon row names verbatim official text beyond card names
     if "部署：" not in enc["Colon"]:
         return ("FAIL", "the EN->CN colon row does not name official ability text (部署：…)")
-    # Official text quoted word for word keeps the colon it came with. A few
-    # official abilities are written with a half-width colon (「遗愿: …」), and
-    # "a kept colon is 「：」" on its own reads as "change that one too"; the effect
-    # audit then no longer finds the quote. Said beside it in the EN->CN row, the
-    # pack's checklist and every tier document. The CN->EN row has no such
-    # clause: no official English ability text held a full-width colon when this
-    # was written (1366 texts, 2026-12-26).
+    # Official text quoted word for word keeps the colon it came with. Five
+    # official ability sentences are written with a half-width colon (「遗愿: …」),
+    # and "a kept colon is 「：」" on its own reads as "change that one too"; the effect
+    # audit then no longer finds the quote. It is said where the rule is stated:
+    # beside it in the EN->CN row, in the pack's checklist, in the colon bullet of
+    # lite and flash, in the "No colons" bullet of lite's agent interface, in Trap
+    # 5.2 and the self-check list of common_pitfalls.md, and in the Punctuation
+    # section of the style reference. Each place is checked inside its own line,
+    # bullet or section, so the sentence cannot drift to another rule. The CN->EN
+    # row has no such clause: the card data holds no English ability text, and
+    # none of the 1381 English names has a full-width colon (2026-12-26).
     keeps = "official text quoted word for word keeps the colon it came with"
     if enc["Colon"].count("A kept colon is 「：」; " + keeps) != 1:
         return ("FAIL", "the EN->CN colon row does not say that official text quoted word for word keeps its colon")
@@ -750,10 +755,26 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
         colon = next((line for line in texts[doc].split("\n") if line.startswith("- **禁用冒号**")), "")
         if "照抄的官方效果文字保留它自带的冒号" not in colon:
             return ("FAIL", f"{doc}: the colon bullet does not say that official ability text quoted word for word keeps its colon")
-    if agents.count(keeps) < 1:
-        return ("FAIL", "lite/AGENTS.md does not say that official text quoted word for word keeps its colon")
-    if "the half-width colon of 「遗愿: …」 included" not in " ".join(texts["references/style_reference.md"].split()):
-        return ("FAIL", "style_reference.md does not say that official text keeps a half-width colon")
+
+    def section(text: str, start: str, end: str) -> str:
+        """The text from `start` up to `end`, with line wraps flattened; "" when
+        `start` is not in `text`."""
+        pos = text.find(start)
+        if pos == -1:
+            return ""
+        stop = text.find(end, pos + len(start))
+        return " ".join(text[pos:stop if stop != -1 else len(text)].split())
+
+    if keeps not in section(texts["lite/AGENTS.md"], "- No colons:", "\n- "):
+        return ("FAIL", "the No colons bullet of lite/AGENTS.md does not say that official text quoted word for word keeps its colon")
+    if "the half-width colon of 「遗愿: …」 included" not in section(texts["references/style_reference.md"], "## Punctuation:", "\n## "):
+        return ("FAIL", "the Punctuation section of style_reference.md does not say that official text keeps a half-width colon")
+    pitfalls = texts["references/common_pitfalls.md"]
+    if "official ability text quoted word for word, which keeps the colon it came with" not in section(pitfalls, "### Trap 5.2", "\n### "):
+        return ("FAIL", "Trap 5.2 of common_pitfalls.md does not say that official ability text keeps its colon")
+    if not any(line.startswith('- [ ] Chinese colon "："') and "official ability text quoted word for word keeps its own" in line
+               for line in pitfalls.split("\n")):
+        return ("FAIL", "the colon item of the self-check list in common_pitfalls.md does not say that official ability text keeps its colon")
 
     # All four pack shapes carry the new rows.
     pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": []},
