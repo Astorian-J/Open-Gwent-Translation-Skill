@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.3** (2026-12-26). Co się zmieniło od v1.0.2: bramka nie zgłasza już 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabronionego terminu, więc tłumaczenie może wymienić tę kartę i przejść bramkę; 力量 użyte jako własne słowo tłumacza jest nadal zgłaszane (należy napisać 战力). W v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.4** (2026-12-26). Co się zmieniło od v1.0.3: bramka sprawdza teraz formę pozostawionego dwukropka. Zgłasza dwukropek ASCII (:) zaraz po znakach chińskich (w pełnej bramce i w trybie lite) oraz dwukropek o pełnej szerokości (：) w tłumaczeniu na angielski (tylko w pełnej bramce); nie zgłasza dwukropka w godzinach i wynikach (12:30, 3:1), w adresie URL, emotikonów ASCII, oficjalnego tekstu zdolności kopiowanego dosłownie ani dwukropka, po którym od razu stoi znak ASCII inny niż podwójny cudzysłów (作者:/u/x). Tekst reguły we wszystkich trzech poziomach mówi teraz także, że oficjalny tekst kopiowany dosłownie zachowuje swój dwukropek, więc po aktualizacji pro skopiuj też pliki lite i flash. W v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; 力量 użyte jako własne słowo tłumacza jest nadal zgłaszane (należy napisać 战力). W v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
@@ -120,7 +120,7 @@ Aktualna wersja: **v1.0.3** (2026-12-26). Co się zmieniło od v1.0.2: bramka ni
 - Usunięto opcje `--date` / `--type` i część nieużywanych skryptów — stare polecenia z tymi opcjami teraz kończą się błędem; wszystkie polecenia używają `python3`.
 
 Notatki o każdej wersji: [RELEASE_NOTES.md](RELEASE_NOTES.md) i strona [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Szczegóły każdej zmiany są w [references/changelog.md](references/changelog.md) (po chińsku).
-Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.3` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
+Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.4` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
 
 ## Użycie
 
@@ -192,8 +192,8 @@ gwent-translation-pro/
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (117 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (66 tests)
+    ├── health_check.py          # Integrity check (118 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (67 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 

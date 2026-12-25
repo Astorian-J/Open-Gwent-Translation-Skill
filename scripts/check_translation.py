@@ -310,8 +310,18 @@ PASSIVE_INDICATORS = ["未被", "被解", "被削", "被增强", "被削弱", "�
 # English parentheses
 ENGLISH_PARENS = re.compile(r'\([^）]*\)')
 
-# English colon in card-like contexts
-ENGLISH_COLON = re.compile(r'[一-鿿][A-Za-z]+:')
+# A half-width colon standing where Chinese text takes 「：」: right after a
+# Chinese character, or after a Latin word or closing Markdown marks that
+# follow one. Not a colon that belongs to something else: a URL ("://"), a
+# time or a score ("12:30" follows a digit), an emoticon. What follows the
+# colon decides: a space, the end of the line, a non-ASCII character or an
+# ASCII double quote is reported, any other ASCII character is left alone,
+# so 作者:/u/x and 时间:2026… are left alone too. A link or an address is
+# blanked before this rule reads (see _style_surface), so 链接:https://…
+# is reported: its colon then has a space after it. The rule reads the text
+# without official ability sentences quoted word for word
+# (blank_official_abilities).
+ENGLISH_COLON = re.compile(r'[一-鿿][A-Za-z]*(?:[*_])*[ \t]*:(?=\s|$|[^!-~]|")')
 
 # Abbreviations that should be expanded.
 # Uses explicit lookaround because \b (word boundary) doesn't work reliably
@@ -455,6 +465,48 @@ def _style_surface(text: str, source_text: str | None) -> str:
     """
     surface = _unprotected_text(text, source_text, same_length=True)
     return _LINK_TARGET_RE.sub(lambda m: " " * len(m.group(0)), surface)
+
+
+@functools.lru_cache(maxsize=1)
+def official_ability_sentences() -> tuple[str, ...]:
+    """Sentences of official Chinese ability text in which ENGLISH_COLON
+    matches: a few abilities write a keyword with a half-width colon
+    (「遗愿: …」) where the rest of the official text uses 「：」.
+
+    Quoted word for word, such a sentence keeps the colon it came with, so
+    the colon rule reads a translation without them. Without the card data
+    there is nothing to spare.
+    """
+    path = _get_ref_path("effect_text.json")
+    if not path.exists():
+        return ()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    sentences: set[str] = set()
+    for record in data.values() if isinstance(data, dict) else ():
+        ability = record.get("cn_ability") if isinstance(record, dict) else None
+        if not isinstance(ability, str):
+            continue
+        for sentence in re.split(r"[\n。]", ability):
+            sentence = sentence.strip()
+            if len(sentence) >= 4 and ENGLISH_COLON.search(sentence):
+                sentences.add(sentence)
+    return tuple(sorted(sentences, key=lambda s: (-len(s), s)))
+
+
+def blank_official_abilities(text: str) -> str:
+    """``text`` with every official ability sentence it quotes word for word
+    replaced by as many spaces as it had characters, so every index still
+    points into ``text``.
+    """
+    for sentence in official_ability_sentences():
+        start = text.find(sentence)
+        while start != -1:
+            text = text[:start] + " " * len(sentence) + text[start + len(sentence):]
+            start = text.find(sentence, start + len(sentence))
+    return text
 
 
 def _in_text_order(text: str, items: Iterable[str]) -> list[str]:
@@ -761,10 +813,10 @@ def check_translation(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )
 
-    eng_colons = ENGLISH_COLON.findall(surface)
+    eng_colons = ENGLISH_COLON.findall(blank_official_abilities(surface))
     for match in eng_colons[:3]:
         issues.append(
-            f"English colon: 「{match}」→ use Chinese colon "
+            f"English colon: 「{match}」→ use Chinese colon 「：」"
         )
 
     # 11. Check abbreviations (warn if used without expansion)

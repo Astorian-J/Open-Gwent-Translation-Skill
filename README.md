@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.3** (2026-12-26). What changed since v1.0.2: the gate no longer reports 力量 inside the official card name 巨人力量腰带 as a forbidden term, so a translation can name that card and still pass; 力量 as the translator's own word is still reported (write 战力). v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
+Current version: **v1.0.4** (2026-12-26). What changed since v1.0.3: the gate now checks the form of a kept colon. It reports a half-width colon right after Chinese characters (full gate and lite mode) and a full-width colon in English output (full gate only). Times, scores, the colon of a URL, ASCII emoticons, official ability text quoted word for word and a colon followed directly by an ASCII character other than a double quote (作者:/u/x) are not reported. The rule text of all three tiers now also says that official text copied word for word keeps the colon it came with, so copy the lite and flash files after updating pro. v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
@@ -116,7 +116,7 @@ Current version: **v1.0.3** (2026-12-26). What changed since v1.0.2: the gate no
 - Removed the `--date` / `--type` options and some unused scripts — old commands that use them now fail; all commands use `python3`.
 
 Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
-To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.3` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
+To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.4` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
 
 ## Usage
 
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (117 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (66 tests)
+│   ├── health_check.py          # Integrity check (118 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (67 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow

@@ -80,13 +80,26 @@ Keep a dash or a colon only in these three cases:
    gate REQUIRES it in card names, encn-09 / cnen-05), and an ability quoted word
    for word keeps its 「部署：…」. A colon added after an official name
    (「杰洛特：伊格尼法印：这张卡很强」) is prose, and a paraphrased ability is
-   not verbatim text.
+   not verbatim text. A few official abilities are written with a half-width
+   colon (「遗愿: …」); quoted word for word, they keep that too.
 3. **The format cannot do without it**: times (12:30), scores (3:1), links,
    code, Markdown table alignment (`:---:`).
 
 A dash or colon that stays takes the target language's form: 「——」 and 「：」 in
-Chinese, an em-dash and a colon in English. Both directions follow the same three
-cases. A hyphen inside a compound (two-step, Half-Elf Hunter) is not a dash and stays.
+Chinese, an em-dash and a colon in English. Official text quoted word for word is
+the one exception: it keeps what it came with, the half-width colon of 「遗愿: …」
+included (the effect audit looks for the official text word for word; a changed
+colon counts as a miss). Both directions follow the same three cases.
+A hyphen inside a compound (two-step, Half-Elf Hunter) is not a dash and stays.
+The machine gate asks for the colon's form too (encn-09 / cnen-05). It reports
+a half-width colon that follows Chinese characters when a space, the end of the
+line, non-ASCII text or an ASCII double quote comes after it, and any full-width
+colon in English output. It leaves alone a colon followed directly by any other
+ASCII character (作者:/u/x, 时间:2026…, 杰洛特:Igni): the rule does not separate
+these from an emoticon (`:D`) or a bare URL, so all of them are left alone.
+It also leaves alone official ability text quoted word for word. `finish --lite`
+skips Phase C, so lite mode does not run the rule for English output; the rule
+for Chinese output runs in both modes.
 
 ## Figurative Language & Tone Judgment (修辞与语气判断)
 

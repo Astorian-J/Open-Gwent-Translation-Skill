@@ -27,6 +27,7 @@ from _shared import DIRECTIONS, json_output, parse_markdown_table
 from check_translation import (
     _style_surface,
     blank_chinese_card_names,
+    blank_official_abilities,
     check_chinese_residue,
     check_english_residue,
 )
@@ -156,6 +157,11 @@ def run_phase_c_check(
     if source_path and source_path.exists():
         source_text = source_path.read_text(encoding="utf-8")
     surface = _style_surface(text, source_text)
+    # The colon rule spares official ability sentences quoted word for word,
+    # as the colon rule of check_translation does. They are looked up before
+    # the card names are blanked: an ability names cards (遗愿: … 2 只“老鼠”),
+    # and once the name is spaces the sentence is no longer the official one.
+    colon_surface = blank_official_abilities(surface)
     # The characters of an official card name belong to the name, not to the
     # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
     # meaning "provision", and the rule above blocked the very names it exists
@@ -181,7 +187,8 @@ def run_phase_c_check(
             continue
 
         if check_type == "regex_forbidden":
-            matches = check_regex_forbidden(surface, pattern)
+            read = colon_surface if rid == "encn-09" else surface
+            matches = check_regex_forbidden(read, pattern)
             if rid == "encn-08":
                 # The surface is the text at full length with spans blanked:
                 # quote what the translator wrote.
