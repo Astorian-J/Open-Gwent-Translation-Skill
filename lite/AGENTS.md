@@ -123,7 +123,7 @@ Translate per direction (EN→CN or CN→EN), no tool calls in this step:
   the source uses one at the same spot, where official names and text copied
   verbatim already contain one (杰洛特：伊格尼法印 / Geralt: Igni; one added after
   an official name is prose, and a paraphrased ability is not verbatim text), or
-  where the format needs it (times, scores and ratios such as 12:30 and 3:1,
+  where the format needs it (times, scores such as 12:30 and 3:1,
   links, code, Markdown table alignment). A kept colon is 「：」 in Chinese
   and : in English
 - Use official renderings from the lock table (`blue coin` → 蓝币,

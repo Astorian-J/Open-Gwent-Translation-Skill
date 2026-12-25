@@ -702,7 +702,7 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
                 return ("FAIL", f"{doc}: the dash bullet lacks {phrase!r}")
         for phrase in ("原文在同一个位置就用了", "照抄的官方文本里本来就有的", "加在官方名字后面的不算",
                        "转述过的效果文字不算照抄", "时间、比分、链接、代码", "Markdown 表格对齐",
-                       "12:30", "中文用「：」，英文用 :"):
+                       "12:30、3:1", "中文用「：」，英文用 :"):
             if phrase not in colon:
                 return ("FAIL", f"{doc}: the colon bullet lacks {phrase!r}")
     # lite's agent interface states them in English, one pair of bullets (read
@@ -711,8 +711,9 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
     for phrase, times in (("Keep one only where the source uses", 2), ("at the same spot", 2),
                           ("official text copied verbatim", 1), ("code, links and Markdown syntax", 1),
                           ("already contain one", 1), ("one added after an official name is prose", 1),
-                          ("a paraphrased ability is not verbatim text", 1), ("12:30", 1),
-                          ("A kept colon is", 1)):
+                          ("a paraphrased ability is not verbatim text", 1),
+                          ("links, code, Markdown table alignment", 1), ("12:30", 1),
+                          ("A kept colon is", 1), ("and : in English", 1)):
         if agents.count(phrase) < times:
             return ("FAIL", f"lite/AGENTS.md states {phrase!r} {agents.count(phrase)} time(s), expected at least {times}")
     # The style reference lists the three cases and no longer bans by default.
@@ -721,7 +722,8 @@ def _t_punctuation_rule_exceptions() -> tuple[str, str]:
                    "A colon added after an official name", "a paraphrased ability is",
                    "not verbatim text", "The format cannot do without it**: times (12:30), scores (3:1), links",
                    "code, Markdown table alignment", "takes the target language's form",
-                   "an em-dash or an en-dash; a hyphen is not one", "A hyphen inside a compound"):
+                   "an em-dash or an en-dash; a hyphen is not one", "A hyphen inside a compound",
+                   "an ability quoted word for word keeps its 「部署：…」"):
         if phrase not in " ".join(texts["references/style_reference.md"].split()):
             return ("FAIL", f"style_reference.md lacks {phrase!r}")
     for phrase in ("unless the source has one at that spot", "the official text it belongs to keeps it",
