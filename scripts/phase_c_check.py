@@ -26,10 +26,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 from _shared import DIRECTIONS, json_output, parse_markdown_table
 from check_translation import (
     _style_surface,
+    blank_chinese_card_names,
     blank_official_abilities,
     check_chinese_residue,
     check_english_residue,
-    load_chinese_card_names,
 )
 
 
@@ -168,9 +168,7 @@ def run_phase_c_check(
     # to protect. Blank every official Chinese card name the text uses before
     # the forbidden-pattern rules read it.
     if direction == "encn":
-        for name in sorted(load_chinese_card_names(), key=len, reverse=True):
-            if len(name) >= 2 and name in surface:
-                surface = surface.replace(name, " " * len(name))
+        surface = blank_chinese_card_names(surface)
 
     for rule in rules:
         rid = rule["id"]

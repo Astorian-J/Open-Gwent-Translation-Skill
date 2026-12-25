@@ -2061,6 +2061,85 @@ def _t_extraction_is_seed_independent() -> tuple[str, str]:
                      "Cleaver's Muscle are both locked")
 
 
+def _t_forbidden_term_inside_card_name() -> tuple[str, str]:
+    """A forbidden term is reported where it is the translator's own word, not
+    where it is part of an official card name.
+
+    力量 is on the correction list (力量 → 战力), and the official name
+    巨人力量腰带 (Girdle of Giant Strength) contains it. The term lock requires
+    that name word for word, and the forbidden-term scan then blocked it, so a
+    translation that named the card could not pass. The scan now reads the text
+    without its official card names, as the Phase C pattern rules do.
+    """
+    def forbidden(text: str) -> list[str]:
+        issues, _ = check_translation.check_translation(text, direction="encn")
+        return [i for i in issues if i.startswith("forbidden term")]
+
+    def phase_c(text: str) -> list[str]:
+        auto, _ = run_phase_c_check(text, "encn", SCRIPT_DIR.parent / "references")
+        return auto
+
+    names = sorted(check_translation.load_chinese_card_names())
+    if "巨人力量腰带" not in names:
+        return ("FAIL", "the card data does not hold 巨人力量腰带; this is not the card data the test was written for")
+    if forbidden("巨人力量腰带是张好卡。"):
+        return ("FAIL", f"an official card name is reported as a forbidden term: {forbidden('巨人力量腰带是张好卡。')}")
+    if not forbidden("这张卡的力量很高。"):
+        return ("FAIL", "力量 as the translator's own word is no longer reported")
+    mixed = forbidden("巨人力量腰带的力量很高。")
+    if len(mixed) != 1 or "带的力量很高" not in mixed[0]:
+        return ("FAIL", f"only the translator's own 力量 is to be reported, once, with its own context: {mixed}")
+    if forbidden("巨人力量腰带和另一张巨人力量腰带都很强。"):
+        return ("FAIL", "a card name is reported as a forbidden term when it is used twice")
+    # The context is quoted from the translation at the match's own offsets, so
+    # the blanked text has to keep the text's length.
+    far = "巨人力量腰带。另外这张卡力量很高，别的都不重要，后面再补几个字。"
+    at = far.find("力量", 6)
+    expected = f"forbidden term: 「力量」→ 「战力」 (context: ...{far[at - 10:at + 12]}...)"
+    issues = forbidden(far)
+    if issues != [expected]:
+        return ("FAIL", f"the translator's own 力量 is not reported exactly once with the ten characters around it: {issues}")
+    # The mechanism itself, with a stand-in card list: whatever is a card name
+    # is spared, down to a name of two characters.
+    real_names = check_translation.load_chinese_card_names
+    try:
+        check_translation.load_chinese_card_names = lambda: {"修血": "Stand-in Card"}
+        if forbidden("修血是张好卡。"):
+            return ("FAIL", f"a two-character card name is not spared: {forbidden('修血是张好卡。')}")
+    finally:
+        check_translation.load_chinese_card_names = real_names
+    if not forbidden("修血是张好卡。"):
+        return ("FAIL", "with the real card data 修血 is the translator's word again and must be reported")
+    for text, term in (("这张卡的出场率很高。", "出场率"), ("能站住场。", "站住"), ("修血一次。", "修血")):
+        if not any(f"「{term}」" in issue for issue in forbidden(text)):
+            return ("FAIL", f"the forbidden term {term} is no longer reported")
+    # No official card name is reported as a forbidden term, today's data and
+    # whatever a later patch adds.
+    for name in names:
+        issues = forbidden(f"{name}是张好卡。")
+        if issues:
+            return ("FAIL", f"an official card name is reported as a forbidden term: {name!r} {issues}")
+    # The Phase C pattern rules read the text without its card names as before.
+    if any("encn-01" in issue for issue in phase_c("希拉德·费兹奥耶斯泰兰很强。")):
+        return ("FAIL", "Phase C no longer spares an official card name")
+    if not any("encn-01" in issue for issue in phase_c("这张卡要 5 费。")):
+        return ("FAIL", "Phase C no longer reports 费 outside a card name")
+    # The real entry point, in both modes.
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        src = repo / "girdle_source.md"
+        src.write_text("Girdle of Giant Strength is a good card.\n", encoding="utf-8")
+        for extra in ([], ["--lite"]):
+            out = repo / "girdle.md"
+            out.write_text("巨人力量腰带是张好卡。\n", encoding="utf-8")
+            r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn", "--json", *extra], env)
+            if r.returncode != 0:
+                return ("FAIL", f"a translation that names the card verbatim does not pass the gate {' '.join(extra)}: "
+                                f"exit {r.returncode}: {r.stdout[-300:]}")
+    return ("PASS", "forbidden terms: reported where they are the translator's own word, not inside an official card name "
+                    "(巨人力量腰带); every official card name passes; the gate lets the card be named")
+
+
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     """EN->CN style rules no longer block correct translations: the adverb 一点
     (有一点强, 多一点增益), a Markdown link kept from the source, 免费, and as
@@ -3907,6 +3986,7 @@ _TESTS = [
     _t_abbreviation_never_stays,
     _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
+    _t_forbidden_term_inside_card_name,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

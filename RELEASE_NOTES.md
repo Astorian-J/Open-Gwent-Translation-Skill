@@ -36,6 +36,30 @@
 
 只需要更新 pro（`git pull`，或重跑 `install.sh`）；lite / flash 的文档这一版没变。更新后 `git describe --tags` 输出正好是 `v1.1.0` 就是这一版。
 
+
+## v1.0.3 — 2026-12-26
+
+修一处误拦，没有新的规则。
+
+- **照抄官方卡名「巨人力量腰带」不再被拦。** 纠正表里有「力量 → 战力」，门禁的禁用词检查是按字面扫的，卡名里的「力量」也被当成了那个要改的词。卡名又必须逐字照抄，所以提到这张卡的译文怎么写都过不了门禁。现在扫禁用词之前先去掉译文里的官方卡名（Phase C 的规则本来就这么做，这次两处用同一个函数）。「力量」作为译文自己的用牌照旧被报；同一句里卡名和这个用词各出现一次时，只报后者。
+- 把 1364 个官方卡名逐个放进句子量过：含禁用词的只有「巨人力量腰带」；汉字数字、被动语态、缩写、括号和冒号这几项按字面扫描的检查，对任何官方卡名都不报。
+- **一个已知的取舍**：禁用词和紧挨着的卡名共用一个字时，不报。「这张卡能保存活力回春。」里的「存活」横跨「保存」和卡名「活力回春」，改前被误报，现在不报，这是对的；「畏惧者：破土而出场率很高。」里的「出场率」和卡名共用一个「出」，改前被报，现在不报。这是一处漏报：中间隔着「的」或标点就照报（「畏惧者：破土而出的出场率很高。」照报）。两种形状分不开，所以按「和卡名共用字的禁用词不报」处理，和 Phase C 一致。
+
+**更新后要注意**：没有要改的东西。这一版只改了 pro 的脚本和几行文档备注，更新 pro 即可。
+
+**相关、这次没动、等仓库主人定的两处**：词表里列的中文写法含有纠正表的禁用词，照着写会被禁用词检查拦（这项检查不看原文）。① `cost/fee (SY Tribute)` 在词表里是「费用/献金」，其中「费用」被拦，完整模式下 Phase C 的「正式语境写人口」也会报；写「献金」或「人口」能过。② `thin` 在词表里是「滤牌 / 压缩」，其中「滤牌」被拦；写「抽滤」或「压缩」能过。要不要给词表的写法开口子，是规则取舍。
+
+### English summary
+
+- v1.0.3 fixes a false block. The gate reported 力量 inside the official card name 巨人力量腰带 (Girdle of Giant Strength) as a forbidden term, and the name has to be copied word for word, so a translation that named the card could not pass. The forbidden-term scan now skips official card names; 力量 as the translator's own word is still reported (write 战力).
+- All 1364 official card names were checked: no other name trips a forbidden term, and none trips the Chinese-numeral, passive-voice, abbreviation, bracket or colon checks.
+- One trade-off: a forbidden term that shares a character with a card name right next to it is not reported. 「这张卡能保存活力回春。」 used to be reported for 存活 (wrong) and is not now; 「畏惧者：破土而出场率很高。」 is no longer reported for 出场率. That one is a miss: with 「的」 or a punctuation mark in between it is still reported. The two shapes cannot be told apart, so a term that shares a character with a card name is left alone, as the Phase C rules do.
+- Not changed, for the owner to decide: two entries of the term table list a Chinese wording that contains a word on the correction list, and the forbidden-term check reports it wherever it is written (it does not read the source). ① cost/fee (SY Tribute) is 费用/献金 in the table; 费用 is reported, and in the full gate Phase C asks for 人口 too; write 献金 or 人口. ② thin is 滤牌 / 压缩 in the table; 滤牌 is reported; write 抽滤 or 压缩.
+
+### 怎么更新到这一版
+
+只需要更新 pro（`git pull`，或重跑 `install.sh`）；lite / flash 的文档这一版没变。更新后 `git describe --tags` 输出正好是 `v1.0.3` 就是这一版。
+
 ## v1.0.2 — 2026-12-25
 
 破折号和冒号：默认还是不用，但规则多了例外。三个档位（pro / lite / flash）、两个方向都一样。
