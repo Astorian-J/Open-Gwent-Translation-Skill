@@ -38,7 +38,7 @@ Mandatory rules for Gwent article translation. Apply these after initial draft.
 
 - Long sentences → 2-3 short Chinese sentences
 - Chinese brackets 「（）」not English ()
-- Dash allowed for supplementary clauses
+- No dash or colon unless the source has one at that spot, the official text keeps it, or the format needs it (see style_reference.md, Punctuation)
 - Passive → active voice
 - Conclusion at paragraph end, short and punchy
 

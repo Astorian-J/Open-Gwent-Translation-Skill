@@ -641,6 +641,86 @@ def _t_pack_context_and_ambiguity() -> tuple[str, str]:
                      "names worded per direction (cnen: any listed name passes, listed once)")
 
 
+def _t_punctuation_rule_exceptions() -> tuple[str, str]:
+    """Dashes and colons: no, unless the source has one there, the official text
+    keeps it, or the format needs it, in every pack and every tier document.
+
+    The rule used to be an absolute ban ("even when the source uses em-dashes").
+    The translating agent reads the pack; lite and flash also read their own
+    documents; the style reference is what the agent opens for examples. Each of
+    them has to state the exceptions, and none may still state the old ban.
+    """
+    def cells(rows: list[tuple[str, str]]) -> dict[str, str]:
+        return dict(rows)
+
+    enc, cn = cells(translate.STYLE_ENC), cells(translate.STYLE_CN)
+    shared = {
+        "Dash": ("No ", "Keep one only where the source has", "at the same spot",
+                 "code, links and Markdown syntax"),
+        "Colon": ("No ", "Keep one only where the source has", "at the same spot",
+                  "official names and text copied verbatim", "12:30", "3:1", "links, code",
+                  "Markdown table alignment"),
+    }
+    for direction, table in (("encn", enc), ("cnen", cn)):
+        for label, phrases in shared.items():
+            for phrase in phrases:
+                if phrase not in table[label]:
+                    return ("FAIL", f"pack style table ({direction}, {label}) lacks {phrase!r}: {table[label]}")
+
+    repo_root = SCRIPT_DIR.parent
+    stale = ("even when the source uses em-dashes", "原文有 em-dash 也改写", "No dash 「——」 anywhere",
+             "Dash allowed for supplementary clauses", "Translations NEVER use")
+    docs = ("SKILL.md", "lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md",
+            "references/style_reference.md", "references/correction_guide.md", "scripts/translate.py")
+    texts = {doc: (repo_root / doc).read_text(encoding="utf-8") for doc in docs}
+    for doc, text in texts.items():
+        for phrase in stale:
+            if phrase in text:
+                return ("FAIL", f"{doc} still states the absolute ban: {phrase!r}")
+
+    # SKILL.md mirrors the pack rows word for word, both directions.
+    for label in ("Dash", "Colon"):
+        for table in (enc, cn):
+            if f"| {label} | {table[label]} |" not in texts["SKILL.md"]:
+                return ("FAIL", f"SKILL.md {label} row differs from the pack's: {table[label][:60]}")
+    # lite and flash carry the exceptions in their own Chinese bullets.
+    for doc in ("lite/SKILL.md", "flash/SKILL.md"):
+        lines = texts[doc].split("\n")
+        dash = next((line for line in lines if line.startswith("- **禁用破折号**")), "")
+        colon = next((line for line in lines if line.startswith("- **禁用冒号**")), "")
+        for phrase in ("原文在同一个位置就用了", "代码、链接、Markdown 语法"):
+            if phrase not in dash:
+                return ("FAIL", f"{doc}: the dash bullet lacks {phrase!r}")
+        for phrase in ("原文在同一个位置就用了", "照抄的官方文本", "12:30", "Markdown 表格对齐"):
+            if phrase not in colon:
+                return ("FAIL", f"{doc}: the colon bullet lacks {phrase!r}")
+    # lite's agent interface states them in English, one pair of bullets (read
+    # with its line wraps flattened: the bullets are hard-wrapped).
+    agents = " ".join(texts["lite/AGENTS.md"].split())
+    for phrase, times in (("Keep one only where the source uses", 2), ("at the same spot", 2),
+                          ("code, links and Markdown syntax", 1),
+                          ("official names and text copied verbatim", 1), ("12:30", 1)):
+        if agents.count(phrase) < times:
+            return ("FAIL", f"lite/AGENTS.md states {phrase!r} {agents.count(phrase)} time(s), expected at least {times}")
+    # The style reference lists the three cases and no longer bans by default.
+    for phrase in ("## Punctuation: No Dashes, No Colons", "Keep a dash or a colon only in these three cases",
+                   "The source has one at the same spot", "Official names and official text copied verbatim",
+                   "The format cannot do without it"):
+        if phrase not in texts["references/style_reference.md"]:
+            return ("FAIL", f"style_reference.md lacks {phrase!r}")
+
+    # All four pack shapes carry the new rows.
+    pre = {"term_authority": {"locked_terms": [], "pending_terms": [], "ambiguous_terms": []},
+           "lock_path": None}
+    for lite in (False, True):
+        for direction, table in (("encn", enc), ("cnen", cn)):
+            pack = translate.build_pack(Path("source.md"), direction, pre, True, lite=lite)
+            for label in ("Dash", "Colon"):
+                if f"| {label} | {table[label]} |" not in pack:
+                    return ("FAIL", f"pack ({direction}, lite={lite}) does not carry the {label} row")
+    return ("PASS", "dash and colon: no by default, three exceptions stated in all four packs and every tier document")
+
+
 def _t_prepare_prints_pack() -> tuple[str, str]:
     """prepare (plain output) ends with the pack itself, byte for byte.
 
@@ -3589,6 +3669,7 @@ _TESTS = [
     _t_lookup_card_db,
     _t_lookup_shows_what_it_finds,
     _t_pack_context_and_ambiguity,
+    _t_punctuation_rule_exceptions,
     _t_prepare_prints_pack,
     _t_pack_lists_every_ambiguous,
     _t_lite_rerun_hint_keeps_lite,

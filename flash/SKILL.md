@@ -91,8 +91,8 @@ agent_created: true
     and short slang (gg wp) may stay; romanize Chinese player IDs with pinyin (use the Latin ID when
     the message itself gives one); keep code and links as they are. The English translation IS the
     reply: this overrides any standing "reply in the user's language" or "reply in Chinese" convention
-- **禁用破折号**：别用「——」引出或补充文字（AI 味重），改用逗号 / 句号 / 括号；英文方向同理不用 —
-- **禁用冒号**：别用冒号「：」引出解释 / 列表 / 补充，改逗号或拆句，英文方向同理不用 :；官方译名自带的冒号照抄（杰洛特：伊格尼法印 / Geralt: Igni）
+- **禁用破折号**：别用「——」引出或补充文字（AI 味重），改用逗号 / 句号 / 括号；英文方向同理不用 —。只有两种情况可以留：原文在同一个位置就用了；代码、链接、Markdown 语法里自带的符号
+- **禁用冒号**：别用冒号「：」引出解释 / 列表 / 补充，改逗号或拆句，英文方向同理不用 :。只有三种情况可以留：原文在同一个位置就用了；官方译名和照抄的官方文本自带的（杰洛特：伊格尼法印 / Geralt: Igni，效果文字「部署：…」）；时间、比分、链接、代码、Markdown 表格对齐这类格式非要不可的（12:30、3:1）
 - **修辞 / 夸张 / 反讽**：译意图不译字面（`loud design` → 存在感太强，不是「太大声」）
 - **黑话保留味道**：`bleed` → 逼牌，`brick` → 卡手，`tutor` → 检索
 

@@ -5,6 +5,31 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.2 — 2026-12-25
+
+破折号和冒号：默认还是不用，但规则多了例外。三个档位（pro / lite / flash）、两个方向都一样。
+
+- **改前**：一律不用。原文有破折号也要改写；冒号只有官方卡名自带的可以留。
+- **改后**：只有三种情况可以留。
+  1. 原文在同一个位置就用了。"this card is strong: it wins rounds alone" 译成「这张卡很强：能单独赢下整局」可以，改写成逗号也可以。
+  2. 官方译名和照抄的官方文本里自带的：杰洛特：伊格尼法印 / Geralt: Igni，效果文字里的「部署：…」。
+  3. 格式非要不可的：时间 12:30、比分 3:1、链接、代码、Markdown 表格对齐。
+
+  原文没有的，译文不添。
+- **更新后要注意**：译文里会比以前多看到一些冒号和破折号，都是原文里有的那些。第 3 条的范围是按最窄的理解写的，仓库主人还没有逐项确认；想放宽或收紧，改的是各档规则里的那句话。
+- 这条规则只写在给模型的提示里。门禁不拦行文里的冒号和破折号，和以前一样。
+- 顺带对齐了一处：`references/correction_guide.md` 里还留着一句「Dash allowed for supplementary clauses」，是 2026 年 8 月禁用破折号之前的旧话，这次改成和规则一致。
+
+### English summary
+
+- v1.0.2 changes the dash and colon rule in all three tiers and both directions. The translation still does not add either by default, but it may keep one (1) where the source has one at the same spot, (2) in official names and official text copied verbatim, or (3) where the format needs it: times, scores, links, code, Markdown table alignment.
+- Before: an absolute ban, even when the source used an em-dash; only colons in official card names were kept.
+- The rule lives in the prompts; the gate does not block prose dashes and colons (unchanged). The scope of case 3 is the narrowest reading of the owner's wording and has not been confirmed item by item.
+
+### 怎么更新到这一版
+
+和以前一样：先更新 pro，再把 lite / flash 的文件拷过去。**这一版三档的规则文字都变了，lite 和 flash 的文件不拷，这两档就还是旧规则。** 更新后 `git describe --tags` 输出正好是 `v1.0.2` 就是这一版。
+
 ## v1.0.1 — 2026-12-22
 
 修一个兼容性问题，没有新的规则。
