@@ -62,7 +62,7 @@ inside the markers.
 | 惩罚卡牌 | 解场卡 | removal card |
 | 修血 | 蹭血 | ping damage |
 | 站住/存活 | 撑过 | survive |
-| 力量/强度 | 战力 | power |
+| 力量/强度 | 战力 | power; not inside a card name (巨人力量腰带) |
 
 **For CN → EN**: Check against reverse_terminology_map.md.
 

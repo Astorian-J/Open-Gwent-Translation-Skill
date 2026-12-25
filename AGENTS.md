@@ -247,7 +247,9 @@ structure checks. Term authority is not checked here: the gate
 check, for both directions. Old names (outdated card names and typos, from
 `card_overrides.md` and `cn_fuzzy_fixes.md`) are reported only where they stand
 on their own (`_shared.stands_alone`): 怀柔 inside the card 怀柔兼济 and 夜宴
-inside 女巫夜宴 are those cards.
+inside 女巫夜宴 are those cards. Forbidden terms (correction_guide.md, section 1)
+are not reported inside official card names (`blank_chinese_card_names`): the
+力量 in 巨人力量腰带 is part of the name.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json

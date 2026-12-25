@@ -15,7 +15,7 @@ Mandatory rules for Gwent article translation. Apply these after initial draft.
 | 站住/存活 | 撑过 | Refers to surviving |
 | 获得利润 | 赚翻 / 获得收益 | |
 | 滤牌 | 抽滤 | |
-| 力量/强度 (unit) | 战力 | |
+| 力量/强度 (unit) | 战力 | Not inside a card name: 巨人力量腰带 (Girdle of Giant Strength) keeps 力量 |
 | 未被解掉 | 对手不管她 | Active voice |
 | 调整回 | 回调到 / 改回去 | |
 

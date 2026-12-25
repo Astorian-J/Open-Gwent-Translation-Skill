@@ -680,9 +680,12 @@ def check_translation(
             f"check if 'X for Y' was reversed"
         )
 
-    # 3. Check forbidden terms
+    # 3. Check forbidden terms, outside official card names (see
+    #    blank_chinese_card_names). The blanked text has the text's length, so
+    #    the context is quoted from the text at the match's offsets.
+    name_free = blank_chinese_card_names(text)
     for forbid, replace in forbidden_terms.items():
-        for match in re.finditer(re.escape(forbid), text):
+        for match in re.finditer(re.escape(forbid), name_free):
             idx = match.start()
             start = max(0, idx - 10)
             end = min(len(text), idx + len(forbid) + 10)
@@ -943,6 +946,21 @@ def load_chinese_card_names() -> dict[str, str]:
     card names that were not translated to English.
     """
     return dict(get_card_names_cn_index())
+
+
+def blank_chinese_card_names(text: str) -> str:
+    """``text`` with every official Chinese card name it uses replaced by as
+    many spaces as it had characters, so every index still points into ``text``.
+
+    The characters of a card name belong to the name, not to the translation's
+    wording: the 力量 in 巨人力量腰带 is part of the name, not the word the
+    forbidden-term rule replaces with 战力. Longest names first, so a name that
+    sits inside a longer one is blanked with it.
+    """
+    for name in sorted(load_chinese_card_names(), key=len, reverse=True):
+        if len(name) >= 2 and name in text:
+            text = text.replace(name, " " * len(name))
+    return text
 
 
 def check_chinese_residue(text: str) -> list[str]:
