@@ -2414,6 +2414,7 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
         "部署：生成“叶奈法的幻象”至同排",   # ambiguous name
         f"这张卡是{typo}的",               # typo (的 at the end: the changed copy below still holds it)
         f"这套卡组是{homophone}的",        # homophone
+        "护盾，被削弱",                   # starts inside 费用 3：获得护盾: the two cross
     )
     real_loader = ct.official_ability_sentences
     try:
@@ -2430,6 +2431,12 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
             changed = sentence.replace("1", "9", 1) if "1" in sentence else sentence[:-1] + "牌"
             if changed != sentence and not own_issues(changed) and not phase_c(changed):
                 return ("FAIL", f"an ability that is not the official text keeps being spared: {changed!r}")
+        # A quotation is taken as a whole: once taken, a sentence that starts
+        # inside it is not matched across its end, so what follows the
+        # quotation is the translator's and is judged.
+        crossing = f"{stand_in[0]}，被削弱"
+        if not any(i.startswith("passive voice") for i in own_issues(crossing)):
+            return ("FAIL", f"the translator's words right after a quotation are taken for official text: {crossing!r}")
         # The translator's own colon right after a quotation: its anchor is
         # the quotation's last character, so it is reported as before.
         after = f"{stand_in[0]}:这张卡很强。"
