@@ -157,18 +157,21 @@ def run_phase_c_check(
     if source_path and source_path.exists():
         source_text = source_path.read_text(encoding="utf-8")
     surface = _style_surface(text, source_text)
-    # The colon rule spares official ability sentences quoted word for word,
-    # as the colon rule of check_translation does. They are looked up before
-    # the card names are blanked: an ability names cards (遗愿: … 2 只“老鼠”),
-    # and once the name is spaces the sentence is no longer the official one.
-    colon_surface = blank_official_abilities(surface)
+    # Official ability sentences quoted word for word are official text and
+    # keep what they came with (its 费用, its half-width colon), so no pattern
+    # rule reads them. They are looked up before the card names are blanked:
+    # an ability names cards (遗愿: … 2 只“老鼠”), and once the name is spaces
+    # the sentence is no longer the official one. The colon rule encn-09 reads
+    # this text with the card names still in it: a wrong colon form inside a
+    # card name (杰洛特:伊格尼法印) is exactly what it reports.
+    official_free = blank_official_abilities(surface)
     # The characters of an official card name belong to the name, not to the
     # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
     # meaning "provision", and the rule above blocked the very names it exists
     # to protect. Blank every official Chinese card name the text uses before
-    # the forbidden-pattern rules read it.
+    # the other forbidden-pattern rules read it.
     if direction == "encn":
-        surface = blank_chinese_card_names(surface)
+        surface = blank_chinese_card_names(official_free)
 
     for rule in rules:
         rid = rule["id"]
@@ -187,7 +190,7 @@ def run_phase_c_check(
             continue
 
         if check_type == "regex_forbidden":
-            read = colon_surface if rid == "encn-09" else surface
+            read = official_free if rid == "encn-09" else surface
             matches = check_regex_forbidden(read, pattern)
             if rid == "encn-08":
                 # The surface is the text at full length with spans blanked:

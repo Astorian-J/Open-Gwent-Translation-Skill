@@ -7,22 +7,38 @@
 
 ## v1.0.5 — 2026-12-26
 
-词表里有两个写法，照着写会被门禁拦。这次把它们改成能过的写法；门禁本身没变。
+这一版有三件事：词表里两个照着写会被门禁拦的写法，改成了能过的；照抄的官方效果文字不再被拦；「抽滤牌组」不再被拦。
 
-- **`thin`（减少牌组）现在写「抽滤 / 压缩」**，原来是「滤牌 / 压缩」。「滤牌」在纠正表上（要求写「抽滤」），照着写会被禁用词检查拦。pro 词表和 lite / flash 的速查表一共四处都改了。flash 没有门禁，这一处对它最要紧：速查表不再让它写成「滤牌」。
-- **`cost/fee (SY Tribute)`（辛迪加的场内支付）现在写「献金」**，原来是「费用/献金」。「费用」同样在纠正表上，照着写会被拦，提示让人改成「人口」，而「人口」是组卡时的人口，不是这个意思。这一行只在 pro 词表里。
+**词表的两个写法**
+
+- **`thin`（减少牌组）写「抽滤 / 压缩」**，原来是「滤牌 / 压缩」。「滤牌」在纠正表上（要求写「抽滤」），照着写会被禁用词检查拦。pro 词表和 lite / flash 的速查表一共四处都改了；flash 没有门禁，速查表不再让它写成「滤牌」。
+- **`cost/fee (SY Tribute)` 写「献金」**，原来是「费用/献金」。「费用」也在纠正表上——那一条限定的是人口的语境，门禁分不清语境，所以译者自己写「费用」会被拦。官方文字里「费用 N：」和「献金 N：」是两个并排的关键词写法（50 张卡和 33 张卡）；`cost/fee` 对的是「费用」，`tribute` 才对「献金」。照抄官方文字时保留「费用」，这一版起不会被拦（见下一节）。自己行文里写辛迪加的费用该用哪个词，仓库主人还可以再定。
+
+**照抄的官方效果文字不再被拦**
+
+- 以前把官方效果文字原样抄进译文，句子里的「费用 N：」「存活」「夜宴」「被打出」「(1)」，以及带基名的衍生物（「叶奈法的幻象」），都会被门禁当成译者自己的用词来报。把全部 2167 句官方效果文字逐句量过：上一版有 81 句会被报，这一版 0 句。
+- 只有逐字相同才算。改了一个字、转述、只引半句，照旧按译者自己写的来查。
+
+**「抽滤牌组」不再被拦**
+
+- 「抽滤牌组」「抽滤牌库」四个字里有「滤牌」，以前会被拦，提示还让人写「抽滤」。现在不拦了。单独写「滤牌」照旧被拦。
+
+**更新后要注意**：门禁比 `v1.0.4` 少拦上面两类，没有多拦任何东西。拿仓库主人的 17 篇真实译文量过，结果和 `v1.0.4` 逐条相同。译文里自己写的「滤牌」「费用」（不在照抄的官方句子里）照旧会被拦。
+
+**已知还没解决的**（等仓库主人定）：① 原文出现 `Sabbath`（雅妲的衍生物）时，照词表写「夜宴」会被拦，写「女巫夜宴」又被术语锁拦，目前没有能过的写法；② 原文里是字面的 `cost/fee` 时，同样没有能过的写法。
 
 另外，`v1.0.4` 里留给仓库主人定的两处，他定了先保持现状：冒号后面直接跟着 ASCII 字符的不报；精简模式不查中→英的全角冒号。
 
-**更新后要注意**：没有要改的东西。拿 17 篇真实译文量过，门禁结果和 `v1.0.4` 逐条相同。译文里写「滤牌」「费用」照旧会被拦（这是纠正表本来的要求）：前者改成「抽滤」；后者在人口的意思上写「人口」，在辛迪加献金的意思上写「献金」。
-
 ### English summary
 
-- v1.0.5 changes two wordings of the term tables that the gate blocked. The gate itself is unchanged.
-- thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the quick tables of lite and flash. 滤牌 is on the correction list (it asks for 抽滤), so a translation that followed the table was blocked. flash has no gate, so its quick table is where this matters most.
-- cost/fee (SY Tribute) is now 献金 (was 费用/献金), in the pro table only. 费用 is on the correction list too, and the gate's message points to 人口, which is the deck-building provision and not this meaning.
-- The two choices v1.0.4 left to the owner are settled for now, both kept as they are: a colon followed directly by an ASCII character is not reported, and lite mode does not check the CN→EN full-width colon.
-- Nothing to change after updating. Measured on the owner's 17 real translations: the gate's results are identical to v1.0.4. 滤牌 and 费用 in a translation are still reported, as the correction list has always asked: write 抽滤 for the first; 人口 where provision is meant and 献金 for the Syndicate payment.
+- v1.0.5 changes two wordings of the term tables that the gate blocked, and makes the gate report less in two places; it reports nothing new.
+- thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the quick tables of lite and flash. 滤牌 is on the correction list (it asks for 抽滤), so a translation that followed the table was blocked.
+- cost/fee (SY Tribute) is now 献金 (was 费用/献金), in the pro table only. 费用 is on the correction list as well, and the gate cannot tell the provision sense from another, so 费用 in the translator's own words is still reported. Official card text has two keywords side by side, 费用 N： (50 cards) and 献金 N： (33 cards): cost/fee goes with 费用 and tribute with 献金. Official text copied word for word keeps 费用 and is no longer reported. Which word to use for the Syndicate fee in the translator's own words is left to the owner.
+- Official ability text copied word for word is no longer reported. Before, 81 of the 2167 official ability sentences were reported when quoted as they are, for 费用, 存活, 夜宴, passive voice, half-width parentheses or the base name of a quoted token; now none is. Only a word-for-word copy counts: one character changed, a paraphrase or half a sentence is judged again as the translator's own wording.
+- 抽滤牌组 and 抽滤牌库 are no longer reported for holding 滤牌: they already say 抽滤. 滤牌 on its own still is.
+- Nothing to change after updating. Measured on the owner's 17 real translations: the gate's results are identical to v1.0.4.
+- Known, not solved, for the owner to decide: when the source has Sabbath (Yaga's token), 夜宴 as the table says is reported as an outdated card name and 女巫夜宴 is reported by the term lock, so no translation passes; the same when the source has a literal cost/fee.
+- The two choices v1.0.4 left to the owner are settled for now, both kept: a colon followed directly by an ASCII character is not reported, and lite mode does not check the CN→EN full-width colon.
 
 ### 怎么更新到这一版
 

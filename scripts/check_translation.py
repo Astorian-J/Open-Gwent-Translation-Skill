@@ -469,13 +469,15 @@ def _style_surface(text: str, source_text: str | None) -> str:
 
 @functools.lru_cache(maxsize=1)
 def official_ability_sentences() -> tuple[str, ...]:
-    """Sentences of official Chinese ability text in which ENGLISH_COLON
-    matches: a few abilities write a keyword with a half-width colon
-    (「遗愿: …」) where the rest of the official text uses 「：」.
+    """Sentences of official Chinese ability text, four characters or longer.
 
-    Quoted word for word, such a sentence keeps the colon it came with, so
-    the colon rule reads a translation without them. Without the card data
-    there is nothing to spare.
+    Quoted word for word, an official sentence is official text and keeps
+    what it came with: the half-width colon of 「遗愿: …」, its 费用 (the
+    keyword Fee is written 费用 N：, although 费用 is on the correction list
+    for the provision sense), its 存活. The colon rule, the forbidden-term
+    scan and the Phase C pattern rules read a translation without them
+    (blank_official_abilities). Without the card data there is nothing to
+    spare.
     """
     path = _get_ref_path("effect_text.json")
     if not path.exists():
@@ -491,7 +493,7 @@ def official_ability_sentences() -> tuple[str, ...]:
             continue
         for sentence in re.split(r"[\n。]", ability):
             sentence = sentence.strip()
-            if len(sentence) >= 4 and ENGLISH_COLON.search(sentence):
+            if len(sentence) >= 4:
                 sentences.add(sentence)
     return tuple(sorted(sentences, key=lambda s: (-len(s), s)))
 
@@ -507,6 +509,22 @@ def blank_official_abilities(text: str) -> str:
             text = text[:start] + " " * len(sentence) + text[start + len(sentence):]
             start = text.find(sentence, start + len(sentence))
     return text
+
+
+def _overlaps_replacement(text: str, start: int, end: int, replace: str) -> bool:
+    """True where the match shares a character with the wording that replaces
+    the forbidden term. 抽滤牌组 holds the forbidden 滤牌, but only as the
+    second half of its own replacement 抽滤: the text already says it right.
+    ``replace`` may list wordings separated by ``/``.
+    """
+    for wording in replace.split("/"):
+        wording = wording.strip()
+        if not wording:
+            continue
+        for found in re.finditer(re.escape(wording), text):
+            if found.start() < end and start < found.end():
+                return True
+    return False
 
 
 def _in_text_order(text: str, items: Iterable[str]) -> list[str]:
@@ -732,12 +750,27 @@ def check_translation(
             f"check if 'X for Y' was reversed"
         )
 
-    # 3. Check forbidden terms, outside official card names (see
-    #    blank_chinese_card_names). The blanked text has the text's length, so
-    #    the context is quoted from the text at the match's offsets.
-    name_free = blank_chinese_card_names(text)
+    # The translation in the translator's own words: the text without the
+    # official ability sentences it quotes word for word. Quoted word for
+    # word, an official sentence is official text and keeps what it came with
+    # (the 费用 of 费用 3：, the 夜宴 of 夜宴：取消上述技能, a (1), a 被打出), so
+    # every check that reads the translation's own wording reads this text. It
+    # has the text's length, so a context is quoted from the text at the
+    # match's offsets.
+    own = blank_official_abilities(text)
+
+    # 3. Check forbidden terms, outside official text and outside the wording
+    #    that replaces them: not inside an official card name
+    #    (blank_chinese_card_names), not inside an official ability sentence
+    #    quoted word for word (blank_official_abilities), and not where the
+    #    match shares a character with its own replacement (抽滤牌组, see
+    #    _overlaps_replacement). The official sentences are taken out first:
+    #    they name cards.
+    name_free = blank_chinese_card_names(own)
     for forbid, replace in forbidden_terms.items():
         for match in re.finditer(re.escape(forbid), name_free):
+            if _overlaps_replacement(name_free, match.start(), match.end(), replace):
+                continue
             idx = match.start()
             start = max(0, idx - 10)
             end = min(len(text), idx + len(forbid) + 10)
@@ -751,14 +784,14 @@ def check_translation(
     #    the card 怀柔兼济 — not the old name (user's ruling, 2026-12-21).
     known_cn = get_term_authority().cn_entries
     for old_name, new_name in card_corrections.items():
-        if stands_alone(text, old_name, known_cn):
+        if stands_alone(own, old_name, known_cn):
             issues.append(
                 f"outdated card name: 「{old_name}」→ 「{new_name}」"
             )
 
     # 6. Check ambiguous card names (base name without subtitle)
     for base_name, versions in ambiguous.items():
-        if base_name not in text:
+        if base_name not in own:
             continue
         # Exempt only when a disambiguating locked phrase is actually present
         # in the text. Requiring `phrase in text` keeps the exemption local to
@@ -778,8 +811,8 @@ def check_translation(
             )
 
     # 7. Check Chinese numerals
-    cn_nums = CHINESE_NUMERALS.findall(text)
-    for match in _in_text_order(text, cn_nums):
+    cn_nums = CHINESE_NUMERALS.findall(own)
+    for match in _in_text_order(own, cn_nums):
         issues.append(
             f"Chinese numerals: 「{match}」→ use Arabic numerals"
         )
@@ -788,7 +821,7 @@ def check_translation(
     for indicator in PASSIVE_INDICATORS:
         start_idx = 0
         while True:
-            idx = text.find(indicator, start_idx)
+            idx = own.find(indicator, start_idx)
             if idx == -1:
                 break
             start = max(0, idx - 15)
@@ -803,9 +836,11 @@ def check_translation(
     # Both read the text without its preserved spans (code, and links that occur
     # in the source) and without every link target: those are kept verbatim by
     # the format rules or are Markdown syntax, so their parentheses and colons
-    # are not the translation's (see _style_surface).
-    surface = _style_surface(text, source_text)
-    for m in list(ENGLISH_PARENS.finditer(surface))[:3]:
+    # are not the translation's (see _style_surface). Both also read it
+    # without the official ability sentences quoted word for word, as every
+    # check above does.
+    own_surface = blank_official_abilities(_style_surface(text, source_text))
+    for m in list(ENGLISH_PARENS.finditer(own_surface))[:3]:
         # The surface is the text at full length with spans blanked: quote
         # what the translator wrote.
         match = text[m.start():m.end()]
@@ -813,7 +848,7 @@ def check_translation(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )
 
-    eng_colons = ENGLISH_COLON.findall(blank_official_abilities(surface))
+    eng_colons = ENGLISH_COLON.findall(own_surface)
     for match in eng_colons[:3]:
         issues.append(
             f"English colon: 「{match}」→ use Chinese colon 「：」"
@@ -853,8 +888,8 @@ def check_translation(
     for wrong, info in fuzzy_fixes["typos"].items():
         if wrong in already_detected:
             continue
-        if stands_alone(text, wrong, known_cn):
-            idx = text.index(wrong)
+        if stands_alone(own, wrong, known_cn):
+            idx = own.index(wrong)
             start = max(0, idx - 10)
             end = min(len(text), idx + len(wrong) + 10)
             ctx = text[start:end].replace('\n', ' ')
@@ -865,8 +900,8 @@ def check_translation(
 
     # 12b. Homophones
     for wrong, info in fuzzy_fixes["homophones"].items():
-        if wrong in text:
-            idx = text.index(wrong)
+        if wrong in own:
+            idx = own.index(wrong)
             start = max(0, idx - 15)
             end = min(len(text), idx + len(wrong) + 15)
             ctx = text[start:end].replace('\n', ' ')

@@ -6,7 +6,7 @@
 |---------|---------|-------|
 | provision | 人口 | Deck-building cost. Formal: always "人口". Casual: "5P" or "4费战士" allowed, consistent within article |
 | power | 战力 | Unit strength value |
-| cost/fee (SY Tribute) | 献金 | In-game payment, Syndicate only; 费用 is on the correction list, the gate blocks it |
+| cost/fee (SY Tribute) | 献金 | In-game payment, Syndicate only. Official card text has 费用 N： (cost/fee) and 献金 N： (tribute) side by side: copy it as it is. In your own words the gate reports 费用 (it is on the correction list), so write 献金 |
 | stat / card stat | 卡位 | Card numerical attributes |
 | deck-building cost | 人口 | Same as provision |
 

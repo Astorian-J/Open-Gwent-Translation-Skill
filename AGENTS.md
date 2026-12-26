@@ -249,13 +249,20 @@ check, for both directions. Old names (outdated card names and typos, from
 on their own (`_shared.stands_alone`): 怀柔 inside the card 怀柔兼济 and 夜宴
 inside 女巫夜宴 are those cards. Forbidden terms (correction_guide.md, section 1)
 are not reported inside official card names (`blank_chinese_card_names`): the
-力量 in 巨人力量腰带 is part of the name. The colon rule (`english_colon`)
-reports a half-width colon after Chinese characters when a space, the end of the
-line, a non-ASCII character or an ASCII double quote follows it, and does not
-read official ability sentences quoted word for word
-(`blank_official_abilities`, read from `effect_text.json`). CN→EN output has no
-colon rule here: that one is the Phase C rule `cnen-05`, which `finish --lite`
-skips.
+力量 in 巨人力量腰带 is part of the name. Nor where the match shares a
+character with the wording that replaces it (`_overlaps_replacement`):
+抽滤牌组 already says 抽滤. Nor is any official ability sentence quoted word
+for word read by a check that scans the translation for a literal string
+(`blank_official_abilities`, every sentence of `effect_text.json` of four
+characters or more): forbidden terms, outdated card names, ambiguous names,
+Chinese numerals, passive voice, parentheses, the colon, typos and homophones
+here, and in `phase_c_check.py` every pattern rule but `encn-09`, which reads
+the text with the card names still in it. Only a word-for-word copy is
+official text: one character of the translator's own and the sentence is
+judged again. The colon rule (`english_colon`) reports a half-width colon
+after Chinese characters when a space, the end of the line, a non-ASCII
+character or an ASCII double quote follows it. CN→EN output has no colon rule
+here: that one is the Phase C rule `cnen-05`, which `finish --lite` skips.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json

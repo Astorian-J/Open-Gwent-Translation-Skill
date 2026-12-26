@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.5** (2026-12-26). What changed since v1.0.4: two wordings of the term tables are no longer ones the gate blocks. thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the lite and flash quick tables; cost/fee (SY Tribute) is now 献金 (was 费用/献金). The gate itself is unchanged; the lite and flash quick tables changed, so copy their files after updating pro. v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
+Current version: **v1.0.5** (2026-12-26). What changed since v1.0.4: two wordings of the term tables are no longer ones the gate blocks — thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the lite and flash quick tables, and cost/fee (SY Tribute) is now 献金 (was 费用/献金). The gate also reports less, and nothing new: official ability text copied word for word is no longer reported, and 抽滤牌组 is no longer taken for 滤牌. Copy the lite and flash files after updating pro. v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (119 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (68 tests)
+│   ├── health_check.py          # Integrity check (120 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (69 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow

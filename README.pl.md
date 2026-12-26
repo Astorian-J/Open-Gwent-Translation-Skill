@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.5** (2026-12-26). Co się zmieniło od v1.0.4: dwa zapisy w tabelach terminów nie są już takimi, których bramka nie przepuszcza. thin to teraz 抽滤 / 压缩 (było 滤牌 / 压缩), w tabeli pro i w skróconych tabelach lite i flash; cost/fee (SY Tribute) to teraz 献金 (było 费用/献金). Sama bramka się nie zmieniła; skrócone tabele lite i flash się zmieniły, więc po aktualizacji pro skopiuj też ich pliki. W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.5** (2026-12-26). Co się zmieniło od v1.0.4: tabele terminów podają teraz dwa zapisy, których bramka już nie zgłasza: thin to 抽滤 / 压缩 (było 滤牌 / 压缩), w tabeli pro i w skróconych tabelach lite i flash, a cost/fee (SY Tribute) to 献金 (było 费用/献金). Bramka zgłasza też mniej i niczego nowego: oficjalny tekst zdolności kopiowany dosłownie nie jest już zgłaszany, a 抽滤牌组 nie jest już brane za 滤牌. Po aktualizacji pro skopiuj pliki lite i flash. W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
@@ -192,8 +192,8 @@ gwent-translation-pro/
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (119 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (68 tests)
+    ├── health_check.py          # Integrity check (120 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (69 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 
