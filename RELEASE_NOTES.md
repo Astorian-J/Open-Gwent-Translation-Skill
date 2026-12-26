@@ -5,6 +5,29 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.5 — 2026-12-26
+
+词表里有两个写法，照着写会被门禁拦。这次把它们改成能过的写法；门禁本身没变。
+
+- **`thin`（减少牌组）现在写「抽滤 / 压缩」**，原来是「滤牌 / 压缩」。「滤牌」在纠正表上（要求写「抽滤」），照着写会被禁用词检查拦。pro 词表和 lite / flash 的速查表一共四处都改了。flash 没有门禁，这一处对它最要紧：速查表不再让它写成「滤牌」。
+- **`cost/fee (SY Tribute)`（辛迪加的场内支付）现在写「献金」**，原来是「费用/献金」。「费用」同样在纠正表上，照着写会被拦，提示让人改成「人口」，而「人口」是组卡时的人口，不是这个意思。这一行只在 pro 词表里。
+
+另外，`v1.0.4` 里留给仓库主人定的两处，他定了先保持现状：冒号后面直接跟着 ASCII 字符的不报；精简模式不查中→英的全角冒号。
+
+**更新后要注意**：没有要改的东西。拿 17 篇真实译文量过，门禁结果和 `v1.0.4` 逐条相同。译文里写「滤牌」「费用」照旧会被拦（这是纠正表本来的要求）：前者改成「抽滤」；后者在人口的意思上写「人口」，在辛迪加献金的意思上写「献金」。
+
+### English summary
+
+- v1.0.5 changes two wordings of the term tables that the gate blocked. The gate itself is unchanged.
+- thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the quick tables of lite and flash. 滤牌 is on the correction list (it asks for 抽滤), so a translation that followed the table was blocked. flash has no gate, so its quick table is where this matters most.
+- cost/fee (SY Tribute) is now 献金 (was 费用/献金), in the pro table only. 费用 is on the correction list too, and the gate's message points to 人口, which is the deck-building provision and not this meaning.
+- The two choices v1.0.4 left to the owner are settled for now, both kept as they are: a colon followed directly by an ASCII character is not reported, and lite mode does not check the CN→EN full-width colon.
+- Nothing to change after updating. Measured on the owner's 17 real translations: the gate's results are identical to v1.0.4. 滤牌 and 费用 in a translation are still reported, as the correction list has always asked: write 抽滤 for the first; 人口 where provision is meant and 献金 for the Syndicate payment.
+
+### 怎么更新到这一版
+
+先更新 pro（`git pull`，或重跑 `install.sh`），再把 `lite/` 和 `flash/` 里的 Markdown 文件拷到 lite、flash 的安装目录：lite / flash 的速查表改了一行。更新后 `git describe --tags` 输出正好是 `v1.0.5` 就是这一版。
+
 ## v1.0.4 — 2026-12-26
 
 门禁对冒号写法的检查补齐了三处。规则没变（`v1.0.2` 定的是：留下来的冒号，中文用「：」，英文用 `:`），是门禁以前查不全。

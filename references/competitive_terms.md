@@ -53,7 +53,7 @@
 |---------|---------|---------------|---------|
 | bleed | 逼牌 | | R1 drain opponent resources |
 | brick | 卡手 | | Draw unusable cards |
-| thin | 滤牌 / 压缩 | | Reduce deck size |
+| thin | 抽滤 / 压缩 | | Reduce deck size; 滤牌 is on the correction list, the gate blocks it |
 | dry pass | 空过 | | Pass round without playing |
 | blue coin | 蓝币 | | 先手 |
 | red coin | 红币 | | 后手 |

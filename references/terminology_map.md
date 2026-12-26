@@ -6,7 +6,7 @@
 |---------|---------|-------|
 | provision | 人口 | Deck-building cost. Formal: always "人口". Casual: "5P" or "4费战士" allowed, consistent within article |
 | power | 战力 | Unit strength value |
-| cost/fee (SY Tribute) | 费用/献金 | In-game payment, Syndicate only |
+| cost/fee (SY Tribute) | 献金 | In-game payment, Syndicate only; 费用 is on the correction list, the gate blocks it |
 | stat / card stat | 卡位 | Card numerical attributes |
 | deck-building cost | 人口 | Same as provision |
 

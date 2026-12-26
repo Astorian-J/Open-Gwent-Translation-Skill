@@ -2185,6 +2185,78 @@ def _t_forbidden_term_inside_card_name() -> tuple[str, str]:
                     "(巨人力量腰带); every official card name passes; the gate lets the card be named")
 
 
+def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
+    """No Chinese wording that a term table lists is reported by a check that
+    reads the translation literally.
+
+    滤牌 and 费用 are on the correction list (滤牌 → 抽滤, 费用 → 人口), and the
+    forbidden-term scan reads the translation as written. The tables listed
+    both anyway: thin → 滤牌 / 压缩 in competitive_terms.md and in the quick
+    tables of lite and flash, cost/fee (SY Tribute) → 费用/献金 in
+    terminology_map.md. Neither entry is term-locked, so a translator who
+    followed the table was blocked and had nothing else to go by. Since
+    2026-12-26 (the owner's ruling) the tables give 抽滤 / 压缩 and 献金; this
+    test keeps the tables and the gate from drifting apart again.
+
+    What is checked: every wording of the EN->CN term tables and of the slang
+    table, and the Chinese column of the lite / flash quick tables, each on its
+    own, against the forbidden-term scan and the Phase C rules for EN->CN that
+    are a regex over the text. Card names are left out: the gate spares them
+    (_t_forbidden_term_inside_card_name). The Chinese column of
+    reverse_terminology_map.md says what a Chinese source may contain; it is
+    not a wording for the translator.
+    """
+    from phase_c_check import check_regex_forbidden, load_rules
+
+    rules = [r for r in load_rules(SCRIPT_DIR.parent / "references")
+             if r["check_type"] == "regex_forbidden" and r["id"].startswith("encn-")]
+
+    def reported(text: str) -> list[str]:
+        issues, _ = check_translation.check_translation(text, direction="encn")
+        hits = [i.split(" (context")[0] for i in issues if i.startswith("forbidden term")]
+        for rule in rules:
+            if check_regex_forbidden(text, rule["pattern"]):
+                hits.append(f"[{rule['id']}]")
+        return hits
+
+    wordings: dict[str, str] = {}
+
+    def add(cell: str, where: str) -> None:
+        for wording in [w.strip() for w in cell.split("/") if w.strip()]:
+            wordings.setdefault(wording, where)
+
+    ta = TermAuthority()
+    entries = 0
+    for entry in ta._entries.values():
+        if entry.get("type") == "card" or entry.get("source") in (
+                "card_names_4lang.json", "card_overrides.md", "reverse_terminology_map.md"):
+            continue
+        entries += 1
+        add(entry.get("cn") or "", f"{entry.get('source')}: {entry.get('canonical_en')}")
+    for key, slang in ta._slang.items():
+        entries += 1
+        add(str(slang.get("intended_cn") or ""), f"slang_map.md: {key}")
+    rows = 0
+    for doc in ("lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md"):
+        for line in (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8").split("\n"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+            # a quick-table row: an English term, then a short Chinese rendering
+            if (len(cells) >= 2 and cells[0] and not re.search(r"[^ -~]", cells[0])
+                    and re.search(r"[一-鿿]", cells[1]) and len(cells[1]) <= 16):
+                rows += 1
+                add(cells[1], f"{doc}: {cells[0]}")
+    if not rules:
+        return ("FAIL", "no literal EN->CN rule found in the Phase C checklist")
+    if entries < 200 or rows < 50:
+        return ("FAIL", f"the tables did not load as expected: {entries} term and slang entries, {rows} quick-table rows")
+    for wording in sorted(wordings):
+        hits = reported(wording)
+        if hits:
+            return ("FAIL", f"a table lists a wording the gate reports: {wording!r} ({wordings[wording]}) is reported by {hits}")
+    return ("PASS", f"table wordings pass the gate: {len(wordings)} Chinese wordings from {entries} term and slang entries "
+                    f"and {rows} quick-table rows, none reported by the forbidden-term scan or the literal Phase C rules")
+
+
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     """EN->CN style rules no longer block correct translations: the adverb 一点
     (有一点强, 多一点增益), a Markdown link kept from the source, 免费, and as
@@ -4032,6 +4104,7 @@ _TESTS = [
     _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
     _t_forbidden_term_inside_card_name,
+    _t_table_wordings_pass_the_gate,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,
