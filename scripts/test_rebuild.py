@@ -829,6 +829,8 @@ def _t_colon_form_rules() -> tuple[str, str]:
     # check_translation has no CN->EN colon rule of its own; phase_c has both.
     reported_encn = ("我的ID: 是小明", "这张卡很强: 光靠它就能赢回合。", "这张卡很强:光靠它就能赢回合。",
                      "作者: /u/Kubson_18", "- **杰洛特**: 很强", "杰洛特:伊格尼法印很强。", '标题:"欧菲尔"',
+                     # a wrong colon form inside a card name: Phase C reads the text with the card names in it
+                     "希里:新星很强。",
                      "作者 : /u/x", "作者:\n下一行")
     for text in reported_encn:
         first, second = colon_issues(text, "encn")
@@ -886,14 +888,17 @@ def _t_colon_form_rules() -> tuple[str, str]:
             return ("FAIL", f"a second quotation of the official text is reported: {first} {second}")
     finally:
         ct.official_ability_sentences = original_loader
-    # With the card data of today: the loader spares exactly the official
-    # sentences in which the EN->CN pattern matches, and each passes.
+    # With the card data of today: the loader holds every official sentence of
+    # four characters or more (the other checks that read without them are
+    # _t_official_text_quoted_word_for_word's business), and each sentence in
+    # which the EN->CN pattern matches passes both checkers.
     data = json.loads((ref_dir / "effect_text.json").read_text(encoding="utf-8"))
-    expected = {piece.strip() for record in data.values() for piece in re.split(r"[\n。]", record.get("cn_ability") or "")
-                if len(piece.strip()) >= 4 and ct.ENGLISH_COLON.search(piece.strip())}
-    if set(ct.official_ability_sentences()) != expected:
-        return ("FAIL", "official_ability_sentences() is not the set of official sentences with a half-width colon: "
-                        f"{len(ct.official_ability_sentences())} loaded, {len(expected)} in the card data")
+    all_sentences = {piece.strip() for record in data.values() for piece in re.split(r"[\n。]", record.get("cn_ability") or "")
+                     if len(piece.strip()) >= 4}
+    if set(ct.official_ability_sentences()) != all_sentences:
+        return ("FAIL", "official_ability_sentences() is not the set of official sentences of the card data: "
+                        f"{len(ct.official_ability_sentences())} loaded, {len(all_sentences)} in the card data")
+    expected = {sentence for sentence in all_sentences if ct.ENGLISH_COLON.search(sentence)}
     for sentence in sorted(expected):
         first, second = colon_issues(sentence + "。", "encn")
         if first or second:
@@ -2183,6 +2188,309 @@ def _t_forbidden_term_inside_card_name() -> tuple[str, str]:
                                 f"exit {r.returncode}: {r.stdout[-300:]}")
     return ("PASS", "forbidden terms: reported where they are the translator's own word, not inside an official card name "
                     "(巨人力量腰带); every official card name passes; the gate lets the card be named")
+
+
+def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
+    """No Chinese wording that a term table lists is reported by a check that
+    reads the translation's own wording literally, apart from the wordings
+    that wait for the owner's ruling (KNOWN_PENDING below).
+
+    滤牌 and 费用 are on the correction list (滤牌 → 抽滤, 费用 → 人口), and the
+    forbidden-term scan reads the translation as written. The tables listed
+    both anyway: thin → 滤牌 / 压缩 in competitive_terms.md and in the quick
+    tables of lite and flash, cost/fee (SY Tribute) → 费用/献金 in
+    terminology_map.md. Neither entry is term-locked, so a translator who
+    followed the table was blocked and had nothing else to go by. Since
+    2026-12-26 (the owner's ruling) the tables give 抽滤 / 压缩 and 献金; this
+    test keeps the tables and the gate from drifting apart again.
+
+    What is checked, each on its own: every wording of the EN->CN term tables
+    and of the slang table; the Chinese of every reverse-table entry that is
+    locked EN->CN as well (its Chinese is then a wording the lock demands);
+    and the Chinese column of every quick table of the four tier documents (a
+    table whose header names an English column and a Chinese column). The
+    checks: the ones of check_translation that scan the translation for a
+    literal string (forbidden terms, outdated card names, typos, homophones)
+    and the Phase C rules for EN->CN that are a regex over the text. Left out:
+    card names, which the gate spares
+    (_t_forbidden_term_inside_card_name); the other Chinese of the reverse
+    table, which says what a Chinese source may contain; and the
+    ambiguous-name check, which looks for a disambiguating phrase and so
+    cannot judge a wording on its own.
+
+    KNOWN_PENDING lists wordings that are reported although the entry is
+    locked too, so for them no translation passes. They are the owner's to
+    settle (term_decisions.md, 2026-12-26). A wording that is not in it fails
+    the test; one of it that is no longer reported, or whose row is gone,
+    fails it too, so the list cannot outlive the problem.
+    """
+    from phase_c_check import check_regex_forbidden, load_rules
+
+    rules = [r for r in load_rules(SCRIPT_DIR.parent / "references")
+             if r["check_type"] == "regex_forbidden" and r["id"].startswith("encn-")]
+    literal = ("forbidden_term", "outdated_card_name", "typo", "homophone")
+    # (wording, check): the rows it applies to, spelled as the test names a
+    # row ("<file>: <English>") and matched as a whole. Pinned to its rows, so
+    # that the exemption cannot cover the same wording in another table, nor
+    # a row whose English only starts the same way.
+    known_pending = {
+        ("夜宴", "outdated_card_name"): ("terminology_map.md: Sabbath",),
+        ("费用", "forbidden_term"): ("reverse_terminology_map.md: cost/fee",),
+        ("费用", "encn-01"): ("reverse_terminology_map.md: cost/fee",),
+    }
+
+    def reported(text: str) -> list[str]:
+        issues, _ = check_translation.check_translation(text, direction="encn")
+        hits = {check_translation.categorize_issue(issue)["category"] for issue in issues}
+        hits &= set(literal)
+        for rule in rules:
+            if check_regex_forbidden(text, rule["pattern"]):
+                hits.add(rule["id"])
+        return sorted(hits)
+
+    wordings: dict[str, set[str]] = {}
+
+    def add(cell: str, where: str) -> None:
+        for wording in [w.strip() for w in cell.split("/") if w.strip()]:
+            if re.search(r"[一-鿿]", wording):
+                wordings.setdefault(wording, set()).add(where)
+
+    def quick_tables(doc: str) -> list[tuple[str, str]]:
+        """The English and the Chinese cell of every row of the tables in
+        ``doc`` whose header names an English column and a Chinese column
+        (a header cell that contains English / 英文, and one that contains
+        Chinese / 中文 / 译名)."""
+        lines = (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8").split("\n")
+        rows: list[tuple[str, str]] = []
+        i = 0
+        while i < len(lines) - 1:
+            is_header = lines[i].startswith("|") and re.fullmatch(r"\|(\s*:?-+:?\s*\|)+", lines[i + 1].strip())
+            if not is_header:
+                i += 1
+                continue
+            header = [c.strip().lower() for c in lines[i].strip().strip("|").split("|")]
+            en_cols = [n for n, h in enumerate(header) if any(k in h for k in ("english", "英文"))]
+            cn_cols = [n for n, h in enumerate(header) if any(k in h for k in ("chinese", "中文", "译名"))]
+            j = i + 2
+            while j < len(lines) and lines[j].startswith("|"):
+                cells = [c.strip() for c in lines[j].strip().strip("|").split("|")]
+                if en_cols and cn_cols and len(cells) > max(en_cols + cn_cols):
+                    rows.append((cells[en_cols[0]], cells[cn_cols[0]]))
+                j += 1
+            i = j
+        return rows
+
+    if not rules:
+        return ("FAIL", "no literal EN->CN rule found in the Phase C checklist")
+    ta = TermAuthority()
+    entries = 0
+    sources: set[str] = set()
+    for entry in ta._entries.values():
+        if entry.get("type") == "card" or entry.get("source") in ("card_names_4lang.json", "card_overrides.md"):
+            continue
+        source = entry.get("source") or ""
+        if source == "reverse_terminology_map.md" and entry["canonical_en"].lower() not in ta._game_terms:
+            continue
+        entries += 1
+        sources.add(source)
+        add(entry.get("cn") or "", f"{source}: {entry.get('canonical_en')}")
+    for key, slang in ta._slang.items():
+        entries += 1
+        sources.add("slang_map.md")
+        add(str(slang.get("intended_cn") or ""), f"slang_map.md: {key}")
+    docs = ("SKILL.md", "lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md")
+    quick = {doc: quick_tables(doc) for doc in docs}
+    for doc, rows in quick.items():
+        for english, chinese in rows:
+            add(chinese, f"{doc}: {english}")
+    missing = {"terminology_map.md", "keywords_map.md", "competitive_terms.md", "category_map.md",
+               "card_attributes_map.md", "slang_map.md"} - sources
+    thin = [doc for doc, rows in quick.items() if len(rows) < 2]
+    if missing or thin or sum(len(rows) for rows in quick.values()) < 80:
+        return ("FAIL", f"the tables did not load as expected: sources missing {sorted(missing)}, "
+                        f"quick tables with fewer than two rows {thin}, {sum(len(rows) for rows in quick.values())} quick-table rows")
+    seen_pending: set[tuple[str, str]] = set()
+    seen_rows: set[str] = set()
+    for wording, rows_of in sorted(wordings.items()):
+        hits = reported(wording)
+        if not hits:
+            continue
+        pending_rows = {row.lower() for (word, hit), prefixes in known_pending.items() if word == wording
+                        for row in rows_of if row.lower() in {prefix.lower() for prefix in prefixes}}
+        allowed_hits = {hit for (word, hit) in known_pending if word == wording}
+        unsettled = {row for row in rows_of if row.lower() not in pending_rows}
+        if unsettled or not set(hits) <= allowed_hits:
+            return ("FAIL", f"a table lists a wording the gate reports: {wording!r} "
+                            f"({sorted(unsettled or rows_of)}) is reported by {hits}")
+        seen_pending.update((wording, hit) for hit in hits)
+        seen_rows.update(pending_rows)
+    pinned_rows = {prefix.lower() for prefixes in known_pending.values() for prefix in prefixes}
+    if seen_pending != set(known_pending) or seen_rows != pinned_rows:
+        return ("FAIL", "a wording waiting for the owner's ruling is no longer reported as expected: "
+                        f"not seen {sorted(set(known_pending) - seen_pending)}, rows gone {sorted(pinned_rows - seen_rows)}; "
+                        "settle it in term_decisions.md and take it out of this test")
+    return ("PASS", f"table wordings pass the gate: {len(wordings)} Chinese wordings from {entries} term and slang entries "
+                    f"and {sum(len(rows) for rows in quick.values())} quick-table rows; none is reported by the literal checks "
+                    f"but the {len(known_pending)} hits of the wordings that wait for the owner's ruling")
+
+
+def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
+    """Official ability text quoted word for word is not judged by the checks
+    that read the translation's own wording; the translator's own words still
+    are. The same test holds the other place where the forbidden-term scan
+    reported a correct text: 抽滤牌组.
+
+    v1.0.2 lets official text copied verbatim keep what it came with, and
+    v1.0.3 took the official card names out of the forbidden-term scan. The
+    sentences between them were still judged as the translator's wording: of
+    the official ability sentences of 2026-12-26, 81 were reported when quoted
+    as they are. 费用 in 费用 3：获得护盾 (the keyword Fee, although 费用 is on
+    the correction list for the provision sense), 存活, 夜宴 in 夜宴：取消上述
+    技能, 被打出, (1), and base names of quoted tokens (叶奈法的幻象). Every
+    check of that kind in check_translation and every Phase C pattern rule now
+    reads the translation without the official sentences it quotes word for
+    word (blank_official_abilities).
+
+    抽滤牌组 holds the forbidden 滤牌, but as the second half of its own
+    replacement 抽滤: a match that shares a character with the wording that
+    replaces it is not reported (_overlaps_replacement).
+
+    The colon rule judges by the colon's own position (in_official_text), not
+    by blanking the quotation first: a colon right after a quotation is the
+    translator's, and the character the rule needs before that colon is the
+    quotation's last one.
+    """
+    import check_translation as ct
+
+    ref_dir = SCRIPT_DIR.parent / "references"
+    literal = {"forbidden_term", "outdated_card_name", "typo", "homophone", "passive_voice",
+               "english_parentheses", "english_colon", "chinese_numerals", "ambiguous_name"}
+
+    def own_issues(text: str) -> list[str]:
+        issues, _ = ct.check_translation(text, direction="encn", source_text=None)
+        return [i for i in issues if ct.categorize_issue(i)["category"] in literal]
+
+    def phase_c(text: str) -> list[str]:
+        auto, _ = run_phase_c_check(text, "encn", ref_dir, source_path=None)
+        return auto
+
+    def forbidden(text: str) -> list[str]:
+        return [i for i in own_issues(text) if i.startswith("forbidden term")]
+
+    # 1. The replacement overlap. 滤牌 on its own is still the translator's.
+    for text in ("这套卡组靠间谍抽滤牌组。", "这套卡组靠间谍抽滤牌库。", "这张牌能抽滤。"):
+        if forbidden(text):
+            return ("FAIL", f"a text that already says 抽滤 is reported: {text!r} {forbidden(text)}")
+    alone = forbidden("这套卡组靠间谍滤牌。")
+    if len(alone) != 1 or "间谍滤牌" not in alone[0]:
+        return ("FAIL", f"滤牌 on its own is not reported once with its own context: {alone}")
+    twice = forbidden("这套卡组能抽滤，那套靠滤牌。")
+    if len(twice) != 1 or "那套靠滤牌" not in twice[0]:
+        return ("FAIL", f"only the 滤牌 that is not part of 抽滤 is to be reported: {twice}")
+    # A wrong colon form inside a card name is reported by both checkers:
+    # Phase C reads the text with the card names still in it. (杰洛特 on its
+    # own is not a card name, so 杰洛特:伊格尼法印 would prove nothing here.)
+    card_colon = "希里:新星很强。"
+    if (not any(i.startswith("English colon") for i in own_issues(card_colon))
+            or not any("encn-09" in i for i in phase_c(card_colon))):
+        return ("FAIL", f"a wrong colon form inside a card name is not reported by both checkers: {card_colon!r}")
+
+    # 2. The mechanism, with a stand-in list so it does not depend on what the
+    #    card data holds: each sentence stands for one check. With no official
+    #    sentences every one of them is reported; quoted as official text none
+    #    is, in check_translation and in Phase C; one character of the
+    #    translator's own and it is reported again.
+    passive = ct.PASSIVE_INDICATORS[0]
+    fuzzy = ct.load_fuzzy_fixes()
+    typo, homophone = next(iter(fuzzy["typos"])), next(iter(fuzzy["homophones"]))
+    stand_in = (
+        "费用 3：获得护盾",                 # forbidden term 费用, Phase C encn-01
+        "若其尚存活，则自身获得 1 点护甲",   # forbidden term 存活
+        "夜宴：取消上述技能",               # outdated card name
+        f"己方每打出 1 个单位，若其{passive}",  # passive voice, Phase C encn-03
+        "使 1 个友军单位获得活力 (1) 回合",  # English parentheses, Phase C encn-08
+        "遗愿: 在同排生成 2 只“老鼠”",       # English colon, Phase C encn-09
+        "获得十二点护甲",                   # Chinese numerals, Phase C encn-04
+        "部署：生成“叶奈法的幻象”至同排",   # ambiguous name
+        f"这张卡是{typo}的",               # typo (的 at the end: the changed copy below still holds it)
+        f"这套卡组是{homophone}的",        # homophone
+        "护盾，被削弱",                   # starts inside 费用 3：获得护盾: the two cross
+    )
+    real_loader = ct.official_ability_sentences
+    try:
+        ct.official_ability_sentences = lambda: ()
+        for sentence in stand_in:
+            if not own_issues(sentence) and not phase_c(sentence):
+                return ("FAIL", f"the sentence no longer stands for a check and proves nothing: {sentence!r}")
+        ct.official_ability_sentences = lambda: stand_in
+        for sentence in stand_in:
+            for text in (sentence, sentence + "。", f"这张卡的效果是「{sentence}」，很强。", f"{sentence}。{sentence}"):
+                hits = own_issues(text) + phase_c(text)
+                if hits:
+                    return ("FAIL", f"official text quoted word for word is reported: {text!r} {hits}")
+            changed = sentence.replace("1", "9", 1) if "1" in sentence else sentence[:-1] + "牌"
+            if changed != sentence and not own_issues(changed) and not phase_c(changed):
+                return ("FAIL", f"an ability that is not the official text keeps being spared: {changed!r}")
+        # A quotation is taken as a whole: once taken, a sentence that starts
+        # inside it is not matched across its end, so what follows the
+        # quotation is the translator's and is judged.
+        crossing = f"{stand_in[0]}，被削弱"
+        if not any(i.startswith("passive voice") for i in own_issues(crossing)):
+            return ("FAIL", f"the translator's words right after a quotation are taken for official text: {crossing!r}")
+        # The translator's own colon right after a quotation: its anchor is
+        # the quotation's last character, so it is reported as before.
+        after = f"{stand_in[0]}:这张卡很强。"
+        if (not any(i.startswith("English colon") for i in own_issues(after))
+                or not any("encn-09" in i for i in phase_c(after))):
+            return ("FAIL", f"the translator's own colon right after a quoted official sentence is not reported: {after!r}")
+        ct.official_ability_sentences = real_loader
+    finally:
+        ct.official_ability_sentences = real_loader
+
+    # 3. With the card data of today: no official ability sentence is reported
+    #    when it is quoted as it is.
+    sentences = ct.official_ability_sentences()
+    if len(sentences) < 1000 or not any("费用" in s for s in sentences):
+        return ("FAIL", "the card data does not hold the official sentences this test was written for")
+    offenders = []
+    for sentence in sentences:
+        hits = own_issues(sentence) + phase_c(sentence)
+        if hits:
+            offenders.append((sentence, hits[:2]))
+    if offenders:
+        return ("FAIL", f"{len(offenders)} official ability sentences are reported when quoted as they are; "
+                        f"first: {offenders[0]}")
+
+    # 4. The translator's own words are still reported, next to the official text.
+    mixed = "狡诈的美人儿\n费用 3：获得护盾。\n这张卡的费用是 3。"
+    hits = forbidden(mixed)
+    if len(hits) != 1 or "这张卡的费用是 3" not in hits[0]:
+        return ("FAIL", f"the translator's own 费用 next to the official text is not reported once: {hits}")
+
+    # 5. The real entry point, both modes: the quoted official text passes and
+    #    the paraphrase does not; 抽滤牌组 passes.
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        cases = [
+            ("Sly Seductress is a strong card.\n", "狡诈的美人儿\n费用 3：获得护盾。\n", 0),
+            ("Sly Seductress is a strong card.\n", "狡诈的美人儿的费用是 3，能获得护盾。\n", 1),
+            ("The deck is thin, so it draws well.\n", "这套卡组靠间谍抽滤牌组。\n", 0),
+            ("The deck is thin, so it draws well.\n", "这套卡组靠间谍滤牌。\n", 1),
+        ]
+        for n, (source, translated, expected) in enumerate(cases):
+            src = repo / f"official_source_{n}.md"
+            src.write_text(source, encoding="utf-8")
+            for extra in ([], ["--lite"]):
+                out = repo / f"official_{n}.md"
+                out.write_text(translated, encoding="utf-8")
+                r = _run(repo, ["finish", str(out), "--source", str(src), "--direction", "encn", "--json", *extra], env)
+                passed = r.returncode == 0
+                if passed != (expected == 0):
+                    return ("FAIL", f"the gate {' '.join(extra) or 'full'}: {translated!r} of {source!r} "
+                                    f"exits {r.returncode}, expected {expected}: {r.stdout[-300:]}")
+    return ("PASS", f"official text: all {len(sentences)} official ability sentences pass every literal check when quoted word for word; "
+                    "the translator's own 费用, 存活, 夜宴, passive voice, parentheses, colon, numerals and base names are still reported; "
+                    "抽滤牌组 is not reported, 滤牌 on its own is")
 
 
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
@@ -4032,6 +4340,8 @@ _TESTS = [
     _t_extraction_is_seed_independent,
     _t_style_rules_spare_correct_text,
     _t_forbidden_term_inside_card_name,
+    _t_table_wordings_pass_the_gate,
+    _t_official_text_quoted_word_for_word,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

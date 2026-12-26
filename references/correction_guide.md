@@ -19,6 +19,8 @@ Mandatory rules for Gwent article translation. Apply these after initial draft.
 | 未被解掉 | 对手不管她 | Active voice |
 | 调整回 | 回调到 / 改回去 | |
 
+The gate reports these in the translation's own words only: not inside an official card name (巨人力量腰带 keeps 力量), not inside official ability text quoted word for word (费用 3：获得护盾 keeps 费用), and not where the word is part of the wording that replaces it (抽滤牌组 is 抽滤).
+
 ## 2. Concept Distinctions
 
 ### base power != full health

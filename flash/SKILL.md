@@ -139,7 +139,7 @@ agent_created: true
 | deploy | 部署 | 最常见关键词 |
 | bleed | 逼牌 | R1 消耗对手资源 |
 | brick | 卡手 | 抽到打不出的牌 |
-| thin | 滤牌 / 压缩 | 减少牌组 |
+| thin | 抽滤 / 压缩 | 减少牌组 |
 | dry pass | 空过 | 直接过小局 |
 | blue coin | 蓝币 | = 先手 |
 | red coin | 红币 | = 后手 |

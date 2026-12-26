@@ -210,7 +210,7 @@ High-frequency items the agent can use without lookup:
 | deploy | 部署 | most common keyword |
 | bleed | 逼牌 | drain resources in R1 |
 | brick | 卡手 | unusable draw |
-| thin | 滤牌 / 压缩 | reduce deck size |
+| thin | 抽滤 / 压缩 | reduce deck size |
 | blue coin | 蓝币 | = going first |
 | red coin | 红币 | = going second |
 | tutor | 检索 | find a specific card |
