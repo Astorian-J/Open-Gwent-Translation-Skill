@@ -256,12 +256,16 @@ for word read by a check that scans the translation for a literal string
 (`blank_official_abilities`, every sentence of `effect_text.json` of four
 characters or more): forbidden terms, outdated card names, ambiguous names,
 Chinese numerals, passive voice, parentheses, the colon, typos and homophones
-here, and in `phase_c_check.py` every pattern rule but `encn-09`, which reads
-the text with the card names still in it. Only a word-for-word copy is
-official text: one character of the translator's own and the sentence is
-judged again. The colon rule (`english_colon`) reports a half-width colon
-after Chinese characters when a space, the end of the line, a non-ASCII
-character or an ASCII double quote follows it. CN→EN output has no colon rule
+here, and in `phase_c_check.py` every pattern rule but `encn-09`. The colon
+is judged by its own position (`in_official_text`), not by blanking first:
+a colon inside an official sentence is the sentence's own, one right after
+a quotation is the translator's. `encn-09` reads the text with the card
+names still in it (a wrong colon form inside a card name, 希里:新星, is
+what it reports). Only a word-for-word copy is official text, spaces and
+line breaks included: one character of the translator's own and the
+sentence is judged again. The colon rule (`english_colon`) reports a
+half-width colon after Chinese characters when a space, the end of the
+line, a non-ASCII character or an ASCII double quote follows it. CN→EN output has no colon rule
 here: that one is the Phase C rule `cnen-05`, which `finish --lite` skips.
 
 ```bash

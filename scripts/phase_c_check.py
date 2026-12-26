@@ -27,9 +27,11 @@ from _shared import DIRECTIONS, json_output, parse_markdown_table
 from check_translation import (
     _style_surface,
     blank_chinese_card_names,
-    blank_official_abilities,
     check_chinese_residue,
     check_english_residue,
+    in_official_text,
+    official_ability_spans,
+    without_spans,
 )
 
 
@@ -156,22 +158,22 @@ def run_phase_c_check(
     source_text = None
     if source_path and source_path.exists():
         source_text = source_path.read_text(encoding="utf-8")
-    surface = _style_surface(text, source_text)
+    prose = _style_surface(text, source_text)
+    surface = prose
     # Official ability sentences quoted word for word are official text and
     # keep what they came with (its 费用, its half-width colon), so no pattern
-    # rule reads them. They are looked up before the card names are blanked:
+    # rule judges them. They are looked up before the card names are blanked:
     # an ability names cards (遗愿: … 2 只“老鼠”), and once the name is spaces
-    # the sentence is no longer the official one. The colon rule encn-09 reads
-    # this text with the card names still in it: a wrong colon form inside a
-    # card name (杰洛特:伊格尼法印) is exactly what it reports.
-    official_free = blank_official_abilities(surface)
+    # the sentence is no longer the official one. EN->CN only: the sentences
+    # are Chinese, and CN->EN output is English.
+    official = official_ability_spans(prose) if direction == "encn" else []
     # The characters of an official card name belong to the name, not to the
     # translation's wording: 希拉德·费兹奥耶斯泰兰 or 邓戈·费特 carry 费 without
     # meaning "provision", and the rule above blocked the very names it exists
     # to protect. Blank every official Chinese card name the text uses before
     # the other forbidden-pattern rules read it.
     if direction == "encn":
-        surface = blank_chinese_card_names(official_free)
+        surface = blank_chinese_card_names(without_spans(prose, official))
 
     for rule in rules:
         rid = rule["id"]
@@ -190,8 +192,21 @@ def run_phase_c_check(
             continue
 
         if check_type == "regex_forbidden":
-            read = official_free if rid == "encn-09" else surface
-            matches = check_regex_forbidden(read, pattern)
+            if rid == "encn-09":
+                # The colon rule reads the text with the card names still in
+                # it (a wrong colon form inside a card name, 希里:新星, is
+                # exactly what it reports) and asks where each colon sits: one
+                # inside an official sentence is the sentence's own. Not by
+                # blanking first: a colon right after a quotation is the
+                # translation's, and the character the rule needs before it is
+                # the quotation's last one.
+                try:
+                    matches = [m.group(0) for m in re.finditer(pattern, prose)
+                               if not in_official_text(m.end() - 1, official)]
+                except re.error as e:
+                    matches = [f"[checker error] invalid regex '{pattern}': {e}"]
+            else:
+                matches = check_regex_forbidden(surface, pattern)
             if rid == "encn-08":
                 # The surface is the text at full length with spans blanked:
                 # quote what the translator wrote.

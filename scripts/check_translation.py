@@ -498,17 +498,48 @@ def official_ability_sentences() -> tuple[str, ...]:
     return tuple(sorted(sentences, key=lambda s: (-len(s), s)))
 
 
+def official_ability_spans(text: str) -> list[tuple[int, int]]:
+    """Where ``text`` quotes an official ability sentence word for word: the
+    ``(start, end)`` of every quotation. Longest sentences first, and a
+    quotation is taken as a whole, so a shorter sentence never matches inside
+    a longer one that was already taken.
+    """
+    taken = text
+    spans: list[tuple[int, int]] = []
+    for sentence in official_ability_sentences():
+        start = taken.find(sentence)
+        while start != -1:
+            end = start + len(sentence)
+            spans.append((start, end))
+            taken = taken[:start] + " " * len(sentence) + taken[end:]
+            start = taken.find(sentence, start + len(sentence))
+    return spans
+
+
+def without_spans(text: str, spans: list[tuple[int, int]]) -> str:
+    """``text`` with each ``(start, end)`` replaced by as many spaces as it had
+    characters, so every index still points into ``text``.
+    """
+    for start, end in spans:
+        text = text[:start] + " " * (end - start) + text[end:]
+    return text
+
+
 def blank_official_abilities(text: str) -> str:
     """``text`` with every official ability sentence it quotes word for word
     replaced by as many spaces as it had characters, so every index still
     points into ``text``.
     """
-    for sentence in official_ability_sentences():
-        start = text.find(sentence)
-        while start != -1:
-            text = text[:start] + " " * len(sentence) + text[start + len(sentence):]
-            start = text.find(sentence, start + len(sentence))
-    return text
+    return without_spans(text, official_ability_spans(text))
+
+
+def in_official_text(pos: int, spans: list[tuple[int, int]]) -> bool:
+    """True where the character at ``pos`` lies inside one of ``spans`` (see
+    official_ability_spans). For a rule whose match needs the characters
+    around it: blanking a quotation would take them away, so the rule reads
+    the text as it is and asks where its own character sits.
+    """
+    return any(start <= pos < end for start, end in spans)
 
 
 def _overlaps_replacement(text: str, start: int, end: int, replace: str) -> bool:
@@ -836,11 +867,14 @@ def check_translation(
     # Both read the text without its preserved spans (code, and links that occur
     # in the source) and without every link target: those are kept verbatim by
     # the format rules or are Markdown syntax, so their parentheses and colons
-    # are not the translation's (see _style_surface). Both also read it
-    # without the official ability sentences quoted word for word, as every
-    # check above does.
-    own_surface = blank_official_abilities(_style_surface(text, source_text))
-    for m in list(ENGLISH_PARENS.finditer(own_surface))[:3]:
+    # are not the translation's (see _style_surface). Neither is the official
+    # ability text quoted word for word, as in every check above. The colon is
+    # judged by its own position, not by blanking the quotation first: a colon
+    # right after a quotation is the translation's, and the character the rule
+    # needs before that colon is the quotation's last one.
+    surface = _style_surface(text, source_text)
+    official = official_ability_spans(surface)
+    for m in list(ENGLISH_PARENS.finditer(without_spans(surface, official)))[:3]:
         # The surface is the text at full length with spans blanked: quote
         # what the translator wrote.
         match = text[m.start():m.end()]
@@ -848,7 +882,8 @@ def check_translation(
             f"English parentheses: 「{match}」→ use Chinese brackets 「（）」"
         )
 
-    eng_colons = ENGLISH_COLON.findall(own_surface)
+    eng_colons = [m.group(0) for m in ENGLISH_COLON.finditer(surface)
+                  if not in_official_text(m.end() - 1, official)]
     for match in eng_colons[:3]:
         issues.append(
             f"English colon: 「{match}」→ use Chinese colon 「：」"

@@ -12,12 +12,12 @@
 **词表的两个写法**
 
 - **`thin`（减少牌组）写「抽滤 / 压缩」**，原来是「滤牌 / 压缩」。「滤牌」在纠正表上（要求写「抽滤」），照着写会被禁用词检查拦。pro 词表和 lite / flash 的速查表一共四处都改了；flash 没有门禁，速查表不再让它写成「滤牌」。
-- **`cost/fee (SY Tribute)` 写「献金」**，原来是「费用/献金」。「费用」也在纠正表上——那一条限定的是人口的语境，门禁分不清语境，所以译者自己写「费用」会被拦。官方文字里「费用 N：」和「献金 N：」是两个并排的关键词写法（50 张卡和 33 张卡）；`cost/fee` 对的是「费用」，`tribute` 才对「献金」。照抄官方文字时保留「费用」，这一版起不会被拦（见下一节）。自己行文里写辛迪加的费用该用哪个词，仓库主人还可以再定。
+- **`cost/fee (SY Tribute)` 写「献金」**，原来是「费用/献金」。「费用」也在纠正表上——那一条限定的是人口的语境，门禁分不清语境，所以译者自己写「费用」会被拦。官方文字把「费用」和「献金」写成两个并排的关键词（50 张卡的能力文字带「费用」，33 张带「献金」）；按词表原来的那一行，`cost/fee` 对的是「费用」，`tribute` 对「献金」。照抄官方文字时保留「费用」，这一版起不会被拦（见下一节）。自己行文里写辛迪加的费用该用哪个词，仓库主人还可以再定。
 
 **照抄的官方效果文字不再被拦**
 
 - 以前把官方效果文字原样抄进译文，句子里的「费用 N：」「存活」「夜宴」「被打出」「(1)」，以及带基名的衍生物（「叶奈法的幻象」），都会被门禁当成译者自己的用词来报。把全部 2167 句官方效果文字逐句量过：上一版有 81 句会被报，这一版 0 句。
-- 只有逐字相同才算。改了一个字、转述、只引半句，照旧按译者自己写的来查。
+- 只有逐字相同才算，空格和换行也要一样。改了一个字、转述、只引半句，照旧按译者自己写的来查；写成「费用3：」、或者官方句子中途换了行，认不出来，也会照报。
 
 **「抽滤牌组」不再被拦**
 
@@ -33,8 +33,8 @@
 
 - v1.0.5 changes two wordings of the term tables that the gate blocked, and makes the gate report less in two places; it reports nothing new.
 - thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the quick tables of lite and flash. 滤牌 is on the correction list (it asks for 抽滤), so a translation that followed the table was blocked.
-- cost/fee (SY Tribute) is now 献金 (was 费用/献金), in the pro table only. 费用 is on the correction list as well, and the gate cannot tell the provision sense from another, so 费用 in the translator's own words is still reported. Official card text has two keywords side by side, 费用 N： (50 cards) and 献金 N： (33 cards): cost/fee goes with 费用 and tribute with 献金. Official text copied word for word keeps 费用 and is no longer reported. Which word to use for the Syndicate fee in the translator's own words is left to the owner.
-- Official ability text copied word for word is no longer reported. Before, 81 of the 2167 official ability sentences were reported when quoted as they are, for 费用, 存活, 夜宴, passive voice, half-width parentheses or the base name of a quoted token; now none is. Only a word-for-word copy counts: one character changed, a paraphrase or half a sentence is judged again as the translator's own wording.
+- cost/fee (SY Tribute) is now 献金 (was 费用/献金), in the pro table only. 费用 is on the correction list as well, and the gate cannot tell the provision sense from another, so 费用 in the translator's own words is still reported. Official card text writes 费用 and 献金 as two keywords side by side (50 cards carry 费用, 33 carry 献金); in the term table as it was, cost/fee went with 费用 and tribute with 献金. Official text copied word for word keeps 费用 and is no longer reported. Which word to use for the Syndicate fee in the translator's own words is left to the owner.
+- Official ability text copied word for word is no longer reported. Before, 81 of the 2167 official ability sentences were reported when quoted as they are, for 费用, 存活, 夜宴, passive voice, half-width parentheses or the base name of a quoted token; now none is. Only a word-for-word copy counts, spaces and line breaks included: one character changed, a paraphrase or half a sentence is judged again as the translator's own wording, and so are 费用3： or an official sentence broken across lines, which are not recognised.
 - 抽滤牌组 and 抽滤牌库 are no longer reported for holding 滤牌: they already say 抽滤. 滤牌 on its own still is.
 - Nothing to change after updating. Measured on the owner's 17 real translations: the gate's results are identical to v1.0.4.
 - Known, not solved, for the owner to decide: when the source has Sabbath (Yaga's token), 夜宴 as the table says is reported as an outdated card name and 女巫夜宴 is reported by the term lock, so no translation passes; the same when the source has a literal cost/fee.

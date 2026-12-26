@@ -829,6 +829,8 @@ def _t_colon_form_rules() -> tuple[str, str]:
     # check_translation has no CN->EN colon rule of its own; phase_c has both.
     reported_encn = ("我的ID: 是小明", "这张卡很强: 光靠它就能赢回合。", "这张卡很强:光靠它就能赢回合。",
                      "作者: /u/Kubson_18", "- **杰洛特**: 很强", "杰洛特:伊格尼法印很强。", '标题:"欧菲尔"',
+                     # a wrong colon form inside a card name: Phase C reads the text with the card names in it
+                     "希里:新星很强。",
                      "作者 : /u/x", "作者:\n下一行")
     for text in reported_encn:
         first, second = colon_issues(text, "encn")
@@ -2219,19 +2221,20 @@ def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
     KNOWN_PENDING lists wordings that are reported although the entry is
     locked too, so for them no translation passes. They are the owner's to
     settle (term_decisions.md, 2026-12-26). A wording that is not in it fails
-    the test; one of it that is no longer reported fails it too, so the list
-    cannot outlive the problem.
+    the test; one of it that is no longer reported, or whose row is gone,
+    fails it too, so the list cannot outlive the problem.
     """
     from phase_c_check import check_regex_forbidden, load_rules
 
     rules = [r for r in load_rules(SCRIPT_DIR.parent / "references")
              if r["check_type"] == "regex_forbidden" and r["id"].startswith("encn-")]
     literal = ("forbidden_term", "outdated_card_name", "typo", "homophone")
-    # (wording, check): the rows it applies to, as the test names a row
-    # ("<file>: <English>"). Pinned to its rows, so that the exemption cannot
-    # cover the same wording in another table.
+    # (wording, check): the rows it applies to, spelled as the test names a
+    # row ("<file>: <English>") and matched as a whole. Pinned to its rows, so
+    # that the exemption cannot cover the same wording in another table, nor
+    # a row whose English only starts the same way.
     known_pending = {
-        ("夜宴", "outdated_card_name"): ("keywords_map.md: sabbath", "terminology_map.md: Sabbath"),
+        ("夜宴", "outdated_card_name"): ("terminology_map.md: Sabbath",),
         ("费用", "forbidden_term"): ("reverse_terminology_map.md: cost/fee",),
         ("费用", "encn-01"): ("reverse_terminology_map.md: cost/fee",),
     }
@@ -2254,7 +2257,9 @@ def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
 
     def quick_tables(doc: str) -> list[tuple[str, str]]:
         """The English and the Chinese cell of every row of the tables in
-        ``doc`` whose header names an English column and a Chinese column."""
+        ``doc`` whose header names an English column and a Chinese column
+        (a header cell that contains English / 英文, and one that contains
+        Chinese / 中文 / 译名)."""
         lines = (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8").split("\n")
         rows: list[tuple[str, str]] = []
         i = 0
@@ -2264,8 +2269,8 @@ def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
                 i += 1
                 continue
             header = [c.strip().lower() for c in lines[i].strip().strip("|").split("|")]
-            en_cols = [n for n, h in enumerate(header) if h in ("english", "英文")]
-            cn_cols = [n for n, h in enumerate(header) if h in ("chinese", "中文")]
+            en_cols = [n for n, h in enumerate(header) if any(k in h for k in ("english", "英文"))]
+            cn_cols = [n for n, h in enumerate(header) if any(k in h for k in ("chinese", "中文", "译名"))]
             j = i + 2
             while j < len(lines) and lines[j].startswith("|"):
                 cells = [c.strip() for c in lines[j].strip().strip("|").split("|")]
@@ -2305,21 +2310,25 @@ def _t_table_wordings_pass_the_gate() -> tuple[str, str]:
         return ("FAIL", f"the tables did not load as expected: sources missing {sorted(missing)}, "
                         f"quick tables with fewer than two rows {thin}, {sum(len(rows) for rows in quick.values())} quick-table rows")
     seen_pending: set[tuple[str, str]] = set()
+    seen_rows: set[str] = set()
     for wording, rows_of in sorted(wordings.items()):
         hits = reported(wording)
         if not hits:
             continue
         pending_rows = {row.lower() for (word, hit), prefixes in known_pending.items() if word == wording
-                        for row in rows_of if row.lower().startswith(tuple(prefix.lower() for prefix in prefixes))}
+                        for row in rows_of if row.lower() in {prefix.lower() for prefix in prefixes}}
         allowed_hits = {hit for (word, hit) in known_pending if word == wording}
         unsettled = {row for row in rows_of if row.lower() not in pending_rows}
         if unsettled or not set(hits) <= allowed_hits:
             return ("FAIL", f"a table lists a wording the gate reports: {wording!r} "
                             f"({sorted(unsettled or rows_of)}) is reported by {hits}")
         seen_pending.update((wording, hit) for hit in hits)
-    if seen_pending != set(known_pending):
+        seen_rows.update(pending_rows)
+    pinned_rows = {prefix.lower() for prefixes in known_pending.values() for prefix in prefixes}
+    if seen_pending != set(known_pending) or seen_rows != pinned_rows:
         return ("FAIL", "a wording waiting for the owner's ruling is no longer reported as expected: "
-                        f"not seen {sorted(set(known_pending) - seen_pending)}; settle it in term_decisions.md and take it out of this test")
+                        f"not seen {sorted(set(known_pending) - seen_pending)}, rows gone {sorted(pinned_rows - seen_rows)}; "
+                        "settle it in term_decisions.md and take it out of this test")
     return ("PASS", f"table wordings pass the gate: {len(wordings)} Chinese wordings from {entries} term and slang entries "
                     f"and {sum(len(rows) for rows in quick.values())} quick-table rows; none is reported by the literal checks "
                     f"but the {len(known_pending)} hits of the wordings that wait for the owner's ruling")
@@ -2345,6 +2354,11 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
     抽滤牌组 holds the forbidden 滤牌, but as the second half of its own
     replacement 抽滤: a match that shares a character with the wording that
     replaces it is not reported (_overlaps_replacement).
+
+    The colon rule judges by the colon's own position (in_official_text), not
+    by blanking the quotation first: a colon right after a quotation is the
+    translator's, and the character the rule needs before that colon is the
+    quotation's last one.
     """
     import check_translation as ct
 
@@ -2373,6 +2387,13 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
     twice = forbidden("这套卡组能抽滤，那套靠滤牌。")
     if len(twice) != 1 or "那套靠滤牌" not in twice[0]:
         return ("FAIL", f"only the 滤牌 that is not part of 抽滤 is to be reported: {twice}")
+    # A wrong colon form inside a card name is reported by both checkers:
+    # Phase C reads the text with the card names still in it. (杰洛特 on its
+    # own is not a card name, so 杰洛特:伊格尼法印 would prove nothing here.)
+    card_colon = "希里:新星很强。"
+    if (not any(i.startswith("English colon") for i in own_issues(card_colon))
+            or not any("encn-09" in i for i in phase_c(card_colon))):
+        return ("FAIL", f"a wrong colon form inside a card name is not reported by both checkers: {card_colon!r}")
 
     # 2. The mechanism, with a stand-in list so it does not depend on what the
     #    card data holds: each sentence stands for one check. With no official
@@ -2380,6 +2401,8 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
     #    is, in check_translation and in Phase C; one character of the
     #    translator's own and it is reported again.
     passive = ct.PASSIVE_INDICATORS[0]
+    fuzzy = ct.load_fuzzy_fixes()
+    typo, homophone = next(iter(fuzzy["typos"])), next(iter(fuzzy["homophones"]))
     stand_in = (
         "费用 3：获得护盾",                 # forbidden term 费用, Phase C encn-01
         "若其尚存活，则自身获得 1 点护甲",   # forbidden term 存活
@@ -2389,6 +2412,8 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
         "遗愿: 在同排生成 2 只“老鼠”",       # English colon, Phase C encn-09
         "获得十二点护甲",                   # Chinese numerals, Phase C encn-04
         "部署：生成“叶奈法的幻象”至同排",   # ambiguous name
+        f"这张卡是{typo}的",               # typo (的 at the end: the changed copy below still holds it)
+        f"这套卡组是{homophone}的",        # homophone
     )
     real_loader = ct.official_ability_sentences
     try:
@@ -2405,6 +2430,12 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
             changed = sentence.replace("1", "9", 1) if "1" in sentence else sentence[:-1] + "牌"
             if changed != sentence and not own_issues(changed) and not phase_c(changed):
                 return ("FAIL", f"an ability that is not the official text keeps being spared: {changed!r}")
+        # The translator's own colon right after a quotation: its anchor is
+        # the quotation's last character, so it is reported as before.
+        after = f"{stand_in[0]}:这张卡很强。"
+        if (not any(i.startswith("English colon") for i in own_issues(after))
+                or not any("encn-09" in i for i in phase_c(after))):
+            return ("FAIL", f"the translator's own colon right after a quoted official sentence is not reported: {after!r}")
         ct.official_ability_sentences = real_loader
     finally:
         ct.official_ability_sentences = real_loader
