@@ -351,8 +351,9 @@ name in the source is not locked either. And where the source names one
 version of the longer card, a translation that writes the base for the
 shorter card elsewhere (「梅里泰莉和梅里泰莉神庙」 for Melitele and Temple of
 Melitele: Congregation) gets the ambiguous-name advice, not a wrong card: the
-source does name the longer card. A name the English text writes entirely in
-lowercase (temple of melitele) is not reported, by the rule above.
+source does name the longer card. A look-alike card whose shorter card's words the English text does not
+spell as the table has them (The Temple of melitele, Golden nekker, TEMPLE OF
+MELITELE) is not reported, by the rule above.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json

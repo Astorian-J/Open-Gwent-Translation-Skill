@@ -2814,8 +2814,9 @@ def _t_wrong_card_is_blocked() -> tuple[str, str]:
     # The shorter card's words in lowercase make an ordinary phrase, not the
     # name: the table's own rule for a lowercase name, on the one part that
     # cannot be an ordinary phrase. So none of these is a wrong card — the
-    # price being that a name written entirely in lowercase (the first one)
-    # is not reported either.
+    # price being that a look-alike card is not reported either where the
+    # shorter card's words are not spelled as the table has them (the first
+    # one; in capitals alike).
     for source, translation in (("梅里泰莉很强。", "temple of melitele is strong."),
                                 ("贡品很强，渔民向大海献祭是老传统。",
                                  "Offering is strong; an offering to the sea is an old tradition of the fishermen."),

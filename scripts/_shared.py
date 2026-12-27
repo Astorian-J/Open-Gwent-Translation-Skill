@@ -2798,8 +2798,16 @@ def _card_written(name: str, short: str) -> "re.Pattern[str]":
     for a lowercase name holds on them: a phrase with them in lowercase is the
     ordinary phrase (offering to the sea, amphibious assault, siege towers),
     not the card. The term lock is satisfied by Melitele inside temple of
-    Melitele, so this is what tells the two apart. Where ``short``'s words are
-    not in ``name`` whole, every word is read as `_spelt` reads them."""
+    Melitele, so this is what tells the two apart.
+
+    A name with no word spelled as the shorter card's has nothing to be strict
+    on, and every word is read as `_spelt` reads them. lookalike_cards holds
+    the shorter name inside the longer one in any case, so such a name is one
+    the table itself spells otherwise (Golden nekker for Nekker), or an
+    ambiguous base whose versions hold the shorter card in their subtitles
+    alone — base_unnamed needs every version to. No pair of the card table of
+    2026-12-27 is either; the base of Melitele's two Temples holds Melitele.
+    """
     words = _words_of(name)
     bare = [word[:-1] if word.endswith(":") else word for word in words]
     short_words = _words_of(short)
@@ -3099,7 +3107,8 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
     shorter card's own as the table spells them, the other words in any case,
     each with its regular plural and a possessive, any spacing after a colon.
     A phrase with the shorter card's words in lowercase (offering to the sea,
-    siege towers, temple of melitele) is the ordinary phrase, not the card.
+    siege towers, temple of melitele) is the ordinary phrase, not the card;
+    nor is the name in capitals (TEMPLE OF MELITELE).
 
     Each hit: term (the card the source names, English), expected_cn (its
     Chinese, the base's Chinese for an ambiguous base), type and written_type
