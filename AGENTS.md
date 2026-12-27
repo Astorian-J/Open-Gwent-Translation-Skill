@@ -334,13 +334,25 @@ of that card — being what would send the translation further from a source
 that never names the card.
 
 EN→CN reads the translation without the official ability sentences quoted
-word for word (they name cards). CN→EN reads the English as a text may write a
-name: in any case and with a regular plural on any word (`_mentioned`: the
-temple of Melitele, Temples of Melitele), since the lock is satisfied by the
-word Melitele inside each of them and nothing else would report them. Two
-limits are known: a source that writes the shorter card in lowercase
-(melitele) locks nothing, so no wrong card is reported for it, and a misspelt
-name in the source is not locked either.
+word for word (they name cards). CN→EN reads the English as a translation
+writes a name (`_card_written`): the words that are the shorter card's own as
+the table spells them (Melitele, Nekker), the other words in any case, each
+word with its regular plural and an optional possessive, and any spacing after
+a colon — the temple of Melitele, Temples of Melitele, Letho:Kingslayer. The
+term lock is satisfied by the word Melitele inside each of them, so this is
+what reports them. A phrase with the shorter card's words in lowercase is the
+ordinary phrase, not the card — offering to the sea, amphibious assault,
+siege towers — which is the table's own rule for a lowercase name, on the one
+part that cannot be an ordinary phrase.
+
+Three limits are known. A source that writes the shorter card in lowercase
+(melitele) locks nothing, so no wrong card is reported for it. A misspelt
+name in the source is not locked either. And where the source names one
+version of the longer card, a translation that writes the base for the
+shorter card elsewhere (「梅里泰莉和梅里泰莉神庙」 for Melitele and Temple of
+Melitele: Congregation) gets the ambiguous-name advice, not a wrong card: the
+source does name the longer card. A name the English text writes entirely in
+lowercase (temple of melitele) is not reported, by the rule above.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json
