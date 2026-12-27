@@ -3048,7 +3048,8 @@ _HAN = re.compile(r"[一-鿿]")
 def _beside_chinese(text: str, start: int, end: int) -> bool:
     """A Han character next to ``text[start:end]``, a run of whitespace aside:
     the space set between the two scripts does not part them (GN 卡组 is
-    GN卡组). Punctuation does (GN，孽鬼也强)."""
+    GN卡组). Punctuation does, on both sides alike (GN，孽鬼也强 is the card;
+    孽鬼和 GN，都很强 is not). A zero-width space is no whitespace here."""
     left, right = text[:start].rstrip(), text[end:].lstrip()
     return bool(left and _HAN.match(left[-1]) or right and _HAN.match(right[0]))
 
@@ -3095,17 +3096,19 @@ def _on_its_own(text: str, start: int, end: int, addresses: list[tuple[int, int]
     (#nekker) or an identifier (melitele_fan, sihil2026, melitele.example.com).
     A translation copies those as they are, which is not the translator
     naming the card. Nekker/Melitele is two names: a slash after a word is a
-    separator, after a handle's u or r it is the handle's. An underscore is
-    part of an identifier only with a letter or a digit beyond it: _Nekker_
-    and __Melitele__ are Markdown emphasis, and the name is a word of its own.
+    separator, after a handle's u or r it is the handle's, in capitals too.
+    An underscore before the name glues it only with a letter, a digit, a
+    tag's # or a mention's @ beyond; after the name, with a letter or a
+    digit. _Nekker_ and __Melitele__ are Markdown emphasis, and the name is a
+    word of its own; #_Nekker_ is a tag.
     """
     if any(p <= start and end <= q for p, q in addresses):
         return False
     before, after = text[start - 1:start], text[end:end + 2]
-    handle = (before == "/" and text[start - 2:start - 1] in ("u", "r")
+    handle = (before == "/" and text[start - 2:start - 1].lower() in ("u", "r")
               and not text[start - 3:start - 2].isalnum())
     glued = (handle or before in ("#", "@") or before.isdigit()
-             or (before == "_" and text[start - 2:start - 1].isalnum())
+             or (before == "_" and (text[start - 2:start - 1].isalnum() or text[start - 2:start - 1] in ("#", "@")))
              or after[:1] in ("#", "@") or after[:1].isdigit()
              or (after[:1] == "_" and after[1:2].isalnum())
              or (after[:1] == "." and after[1:2].isalnum()))

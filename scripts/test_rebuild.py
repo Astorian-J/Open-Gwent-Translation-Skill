@@ -3066,8 +3066,9 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
     it (gn deck). Written inside Chinese — a Han character beside it, a run
     of whitespace aside — it is not read, and a card the translation writes
     on its own is reported, as in v1.0.6: whether what follows names a deck
-    or not is in no table. Punctuation after it parts them (GN，孽鬼也强 is
-    the card), which v1.0.6 got wrong.
+    or not is in no table. It is a word of its own only where no Han
+    character stands on either side that way (GN，孽鬼也强 is the card, which
+    v1.0.6 got wrong; 孽鬼和 GN，都很强 is not).
 
     The cards are those of the card data of 2026-12-27. A card renamed or
     retyped upstream turns some of these red for that, not for the code.
@@ -3131,7 +3132,11 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
             # Markdown emphasis is not an identifier: the name is a word of its own.
             ("the _nekker_ is strong.", {"nekker": "Nekker"}),
             ("the _Nekker_ is strong.", {"Nekker": "Nekker"}),
-            ("__melitele__ is strong.", {"melitele": "Melitele"})):
+            ("__melitele__ is strong.", {"melitele": "Melitele"}),
+            # A handle's u or r in capitals is a handle; a tag with emphasis
+            # is a tag.
+            ("check U/nekker for the list.", {}),
+            ("post it with #_nekker_.", {})):
         terms = {term: info.get("canonical_en") for term, info in _lock_from(source, "encn")["terms"].items()}
         if terms != locked:
             return ("FAIL", f"{source!r} locks {terms}, not {locked}")
@@ -3207,7 +3212,9 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
             ("see https://example.com/melitele-guide for the list.", "清单见 https://example.com/melitele-guide 。"),
             ("Temple of Melitele: Congregation is strong, says u/melitele_fan.",
              "梅里泰莉神庙：众祷很强，u/melitele_fan 说的。"),
-            ("the _nekker_ is strong.", "孽鬼很强。")):
+            ("the _nekker_ is strong.", "孽鬼很强。"),
+            ("check U/nekker for the list.", "去看 U/nekker 的清单。"),
+            ("post it with #_nekker_.", "带上 #_nekker_ 发出来。")):
         code, lines = _guard(source, translation, "encn")
         if code != 0 or any("wrong card" in line for line in lines):
             return ("FAIL", f"a text wrongly reported ({source!r} with {translation!r}): exit {code}, {lines}")
