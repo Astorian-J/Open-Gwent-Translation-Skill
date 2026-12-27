@@ -17,8 +17,8 @@ section), not loading more files. For an article that predates an expansion,
 
 Open nothing before translating. `translate.py prepare` has already read the
 reference tables the gate uses for this article and put what the translation
-needs into the pack: the term lock table, ambiguous names, official effect text
-and slang hints. The pack is your reference for one article, and
+needs into the pack: the term lock table, ambiguous names, look-alike card names,
+official effect text and slang hints. The pack is your reference for one article, and
 `card_names_4lang.json` alone is about 200 KB.
 
 Three files `prepare` does not read are optional background — worked examples

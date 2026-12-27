@@ -89,7 +89,9 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 For multi-line or quote-heavy content, save with a heredoc instead of `printf`,
 then run the same prepare. `--lite` builds the chat-length pack (article
 grade sections dropped; term lock content identical). Focus on the **[COPY]**
-sections in the output (locked term table, ambiguous names with context clues).
+sections in the output (locked term table, ambiguous names with context clues, look-alike
+card names — different cards whose names share words, e.g. `Melitele` the unit 梅里泰莉 and
+`Temple of Melitele` the artifact 梅里泰莉神庙: write the one the source names, never the other).
 `lookup.py` remains available for one-off interactive queries:
 
 ```bash

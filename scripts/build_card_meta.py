@@ -5,9 +5,11 @@ card_meta.json IS committed to the repo (unlike card_names_4lang.json and
 effect_text.json, which are gitignored build-time artifacts). It holds only
 structural facts derived from the gwent.one card data (see NOTICE) — card
 type, leader-ability flag, disloyal flag — keyed by lowercased English name
-so translate.py can look a card up by the EN name in the source and annotate
-injected official-effect entries with the right Balance Change Direction tag
-(leader=provision-reversed, disloyal=power-reversed, unit=normal). This script
+so a card can be looked up by its EN name (_shared.card_meta): the pack
+annotates injected official-effect entries with the right Balance Change
+Direction tag (leader=provision-reversed, disloyal=power-reversed,
+unit=normal), and look-alike cards are told apart by it (the unit 梅里泰莉,
+the artifact 梅里泰莉神庙). This script
 is the reproducible source of that committed table: run it after an upstream
 data update, then diff and commit the result.
 
@@ -96,7 +98,7 @@ def _report_counts(out: dict, skipped: int, collisions: dict, source: str) -> No
 
 def _write_out(out: dict) -> None:
     """Atomically write card_meta.json (tempfile + os.replace) so a crashed
-    half-write can never leave a corrupt file that _load_card_meta would
+    half-write can never leave a corrupt file that card_meta (_shared) would
     otherwise parse and silently drop type tags across the pipeline."""
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(OUT.parent), suffix=".tmp")

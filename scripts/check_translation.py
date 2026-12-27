@@ -17,11 +17,8 @@ Rules are loaded from references/ directory to stay in sync.
 import argparse
 import functools
 import json
-import os
 import re
-import subprocess
 import sys
-import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -29,6 +26,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from _shared import (
     DIRECTIONS,
     SKIP_WORDS_MINIMAL,
+    build_lock_from_source,
+    card_type_word,
     extract_card_names,
     extract_card_names_no_colon,
     extract_cn_variants,
@@ -38,9 +37,9 @@ from _shared import (
     get_term_authority,
     json_output,
     load_lock_file,
-    run_utf8,
     stands_alone,
     validate_direction,
+    wrong_lookalike_cards,
 )
 
 # --- Load rules from references ---
@@ -95,54 +94,55 @@ def load_card_corrections():
     return dict(get_card_name_corrections())
 
 
-def load_locked_phrases_from_source(source_path: Path, direction: str) -> set[str]:
-    """Build a context lock from the source and return locked Chinese phrases.
+def load_lock(lock_path: Path | None, source_path: Path | None, direction: str) -> dict | None:
+    """The context lock the source-aware checks read: the pre-built lock file,
+    else one built from the source file.
 
-    These phrases represent the official/community translations that the agent
-    is required to use. An ambiguous base name counts as disambiguated only
-    when one of these phrases is actually present in the translation (see the
-    ambiguous-name guard in check_translation). direction selects how the
-    source is extracted, exactly as for the gate's own lock.
+    Its Chinese phrases are what the translation has to use (see
+    extract_cn_variants): an ambiguous base name counts as disambiguated only
+    when one of them is in the translation. Its cards are what tells a
+    look-alike card the source never named from one it did (see
+    _shared.wrong_lookalike_cards). A lock file is read, never rebuilt: the
+    caller built it once (e.g. completeness_guard). Only when there is none,
+    or it holds no Chinese phrase, does the source supply the lock, built
+    exactly as the gate's own. None when there is neither, or the file could
+    not be read: the checks then run without a lock, as they do for a text
+    checked on its own.
     """
+    lock = None
+    if lock_path and lock_path.exists():
+        try:
+            lock = load_lock_file(lock_path)
+        except (json.JSONDecodeError, ValueError, OSError):
+            lock = None
+    if extract_cn_variants(lock or {}):
+        return lock
+    if not (source_path and source_path.exists()):
+        return lock
     validate_direction(direction)
-    script = Path(__file__).parent / "context_lock.py"
-    if not script.exists():
-        return set()
-
-    # Reserve a path only; context_lock.py writes the lock itself via --output.
-    tmp_fd, tmp_name = tempfile.mkstemp(suffix=".json")
-    tmp_path = Path(tmp_name)
-    os.close(tmp_fd)
-
     try:
-        result = run_utf8(
-            [sys.executable, str(script), "build", str(source_path),
-             "--direction", direction, "--output", str(tmp_path)],
-            timeout=60,
-        )
-        if result.returncode != 0:
-            return set()
-        lock = json.loads(tmp_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, ValueError, OSError, subprocess.SubprocessError):
-        return set()
+        built = build_lock_from_source(source_path, direction)
+    except RuntimeError:
+        return lock
+    try:
+        return load_lock_file(built)
     finally:
-        tmp_path.unlink(missing_ok=True)
-
-    return extract_cn_variants(lock)
+        Path(built).unlink(missing_ok=True)
 
 
-def load_locked_phrases_from_lock(lock_path: Path) -> set[str]:
-    """Read locked Chinese phrases directly from a pre-built lock file.
-
-    Unlike load_locked_phrases_from_source this does not shell out to
-    context_lock.py — the lock must already exist (built once by the caller,
-    e.g. completeness_guard). Used by the --lock path to avoid rebuilding.
-    """
-    try:
-        lock = load_lock_file(lock_path)
-    except (json.JSONDecodeError, ValueError, OSError):
-        return set()
-    return extract_cn_variants(lock)
+def _wrong_card_issue(hit: dict, direction: str) -> str:
+    """The message for a look-alike card the source never names (a hit of
+    _shared.wrong_lookalike_cards): what to write, then the two cards that
+    were mixed up, each with its type where the card table has one."""
+    kind = card_type_word(hit["type"], direction)
+    other = card_type_word(hit["written_type"], direction)
+    if direction == "encn":
+        return (f"wrong card: 「{hit['written']}」→ 「{hit['expected_cn']}」 — "
+                f"「{hit['written_cn']}」 is {hit['written_en']} ({other}), which the source does not name. "
+                f"The source says {hit['term']} = 「{hit['expected_cn']}」 ({kind}): a different card")
+    return (f"wrong card: \"{hit['written']}\" → \"{hit['term']}\" — "
+            f"\"{hit['written_en']}\" is 「{hit['written_cn']}」 ({other}), which the source does not name. "
+            f"The source says 「{hit['expected_cn']}」 = {hit['term']} ({kind}): a different card")
 
 
 @functools.lru_cache(maxsize=1)
@@ -672,8 +672,13 @@ def check_translation(
     *,
     direction: str,
     source_text: str | None = None,
+    lock: dict | None = None,
 ) -> tuple[list[str], list[str]]:
     """Check translation text, return (issues, warnings).
+
+    With `lock` (the context lock of the source, see load_lock) a look-alike
+    card the source never names is reported in either direction: the source
+    says Melitele and the translation writes 梅里泰莉神庙 (wrong card).
 
     If `source_text` is given, slang terms in it are reverse-scanned and a
     non-blocking warning is emitted when the translation lacks any intended CN
@@ -739,9 +744,12 @@ def check_translation(
 
     # CN->EN output: the only term-level residue is Chinese card names that
     # were not translated to English. The EN->CN checks below all assume a
-    # Chinese output and would false-positive on English text.
+    # Chinese output and would false-positive on English text. The wrong-card
+    # check reads English here, so it comes first.
     if direction == "cnen":
-        return check_chinese_residue(text) + issues, []
+        wrong_cards = wrong_lookalike_cards(text, lock, direction, source_text) if lock else []
+        return (check_chinese_residue(text)
+                + [_wrong_card_issue(hit, direction) for hit in wrong_cards] + issues, [])
 
     forbidden_terms = load_forbidden_terms()
     card_corrections = load_card_corrections()
@@ -820,9 +828,22 @@ def check_translation(
                 f"outdated card name: 「{old_name}」→ 「{new_name}」"
             )
 
+    # 5b. Check look-alike cards: one the source never names (the source says
+    #     Melitele, the unit 梅里泰莉) written for one it does (Temple of
+    #     Melitele, 梅里泰莉神庙). The source is read beside its lock, so a
+    #     card the source mentions in a spelling the lock does not take
+    #     (crow messenger, lowercase) is not called unnamed. Read on the
+    #     translator's own words: an official ability sentence names cards. Where the text shows the
+    #     ambiguous base alone, the check below leaves that base to this one:
+    #     its advice — pick a version of this card — would send the
+    #     translation further from a source that never names that card.
+    wrong_cards = wrong_lookalike_cards(own, lock, direction, source_text) if lock else []
+    wrong_bases = {hit["base_cn"] for hit in wrong_cards if hit["base_cn"]}
+    issues.extend(_wrong_card_issue(hit, direction) for hit in wrong_cards)
+
     # 6. Check ambiguous card names (base name without subtitle)
     for base_name, versions in ambiguous.items():
-        if base_name not in own:
+        if base_name not in own or base_name in wrong_bases:
             continue
         # Exempt only when a disambiguating locked phrase is actually present
         # in the text. Requiring `phrase in text` keeps the exemption local to
@@ -1142,6 +1163,7 @@ ISSUE_CATEGORIES = {
     "identical numbers:": "identical_numbers",
     "forbidden term:": "forbidden_term",
     "outdated card name:": "outdated_card_name",
+    "wrong card:": "wrong_card",
     "ambiguous name:": "ambiguous_name",
     "Chinese numerals:": "chinese_numerals",
     "passive voice:": "passive_voice",
@@ -1192,23 +1214,20 @@ def main():
     text = path.read_text(encoding="utf-8")
     direction = args.direction
 
-    locked_phrases: set[str] = set()
+    # Independent of --lock: the guard passes BOTH (the lock file for the
+    # enforced term set, the source for the structural checks), and only a lock
+    # file without Chinese phrases, or none, is backfilled from the source.
+    lock = load_lock(Path(args.lock) if args.lock else None,
+                     Path(args.source) if args.source else None, direction)
+    locked_phrases = extract_cn_variants(lock) if lock else set()
     source_text: str | None = None
-    if args.lock:
-        lock_path = Path(args.lock)
-        if lock_path.exists():
-            locked_phrases = load_locked_phrases_from_lock(lock_path)
-    # Independent of --lock: the guard passes BOTH (lock for the enforced term
-    # set, source for the structural checks). Only when no lock exists does the
-    # source backfill locked_phrases.
     if args.source:
         source_path = Path(args.source)
         if source_path.exists():
             source_text = source_path.read_text(encoding="utf-8")
-            if not locked_phrases:
-                locked_phrases = load_locked_phrases_from_source(source_path, direction)
 
-    issues, warnings = check_translation(text, locked_phrases, direction=direction, source_text=source_text)
+    issues, warnings = check_translation(text, locked_phrases, direction=direction,
+                                         source_text=source_text, lock=lock)
 
     # Apply auto-fix before emitting any output so JSON reports accurate counts.
     auto_fixed_count = 0
@@ -1223,7 +1242,8 @@ def main():
             auto_fixed_count = fix_count
             if fix_count > 0:
                 path.write_text(fixed_text, encoding="utf-8")
-                issues, warnings = check_translation(fixed_text, locked_phrases, direction=direction, source_text=source_text)
+                issues, warnings = check_translation(fixed_text, locked_phrases, direction=direction,
+                                                    source_text=source_text, lock=lock)
 
     if args.json:
         structured = [categorize_issue(i) for i in issues]

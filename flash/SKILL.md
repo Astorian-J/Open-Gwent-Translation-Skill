@@ -182,9 +182,27 @@ Geralt / Regis / Triss / Yennefer / Ciri 这类基础名一张卡有好几个版
 | Triss | 特莉丝·梅莉葛德 / 特莉丝：流星雨 / 特莉丝：蝴蝶咒语 |
 | Yennefer | 叶奈法：咒术师 / 叶奈法：幻术师 / 叶奈法：未卜先知 |
 | Ciri | 希里 / 希里：冲刺 / 希里：新星 |
+| Temple of Melitele | 梅里泰莉神庙：众祷（神器）/ 梅里泰莉神庙：朝圣（神器）——和单位 Melitele「梅里泰莉」是两张卡，见下一节 |
+| Treant Mantis | 树人螳螂：拟态（神器）/ 树人螳螂：出击（单位） |
 | Roche | 弗农·罗契（人名卡，2 战 9 人口不忠间谍，GN 北方核心）/ 罗契：冷酷之心（4 战 12 人口直伤+蓝衣铁卫）——两张都常见，别默认名气大的那张 |
 
 中→英方向反过来：裸基础名写基础名的英文即可（杰洛特 → Geralt、希里 → Ciri），不用选版本。
+例外是上面这两行：`Temple of Melitele`（「梅里泰莉神庙」）和 `Treant Mantis`（「树人螳螂」）
+要写版本的英文全名（`Temple of Melitele: Congregation` 或 `Temple of Melitele: Pilgrimage`；
+`Treant Mantis: Stalk` 或 `Treant Mantis: Strike`），拿不准版本就 lookup 查证。
+
+### 名字含在别的卡名里的不同卡（别把一张写成另一张）
+
+有的卡名整段含在另一张卡的英文名里，是两张**不同**的卡。原文写的是左边这张，就译左边，
+别写成名字更长的另一张；中→英方向同理，原文写「梅里泰莉」就写 Melitele，不写 Temple of Melitele。
+
+| 英文 | 中文 | 这张卡是 |
+|------|------|----------|
+| Melitele | 梅里泰莉 | 单位。不是 Temple of Melitele（梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣，神器） |
+| Knight-Errant | 游侠骑士 | 单位。不是 Toussaintois Knight-Errant（陶森特游侠骑士） |
+| Nekker | 孽鬼 | 单位。不是 Golden Nekker（黄金孽鬼像），也不是 Nekker Warrior（孽鬼战士） |
+| Sihil | 矮人符文剑 | 特殊牌。不是 Masterful Sihil（大师级矮人符文剑） |
+| Ard Feainn | 日轮之师 | 神器。不是 Ard Feainn Crossbowman（日轮之师十字弩手）等四个带这个名字的单位 |
 
 ### "The X" 类卡名（历史上整批漏锁过）
 

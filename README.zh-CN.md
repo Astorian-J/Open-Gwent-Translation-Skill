@@ -108,7 +108,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 
 ## 最近更新
 
-当前版本：**v1.0.5**（2026-12-26）。相比 v1.0.4：词表里两个照着写会被门禁拦的写法改成了能过的——`thin` 写「抽滤 / 压缩」（原「滤牌 / 压缩」），pro 词表和 lite / flash 的速查表都改了；`cost/fee (SY Tribute)` 写「献金」（原「费用/献金」）。门禁少拦两类，没有多拦：照抄的官方效果文字不再被报，「抽滤牌组」不再被当成「滤牌」。更新 pro 之后要把 lite 和 flash 的文件也拷过去。v1.0.4 让门禁开始检查留下来的冒号的写法（汉字后面的半角冒号；英文译文里的全角冒号只有完整模式查）；v1.0.3 修了一处误拦：门禁不再把官方卡名「巨人力量腰带」里的「力量」当成禁用词；v1.0.2 给破折号和冒号的规则加了例外；v1.0.1 修了一处让回归测试在 Python 3.10 和 3.11 上跑不起来的语法错误。v1.0.0（第一个打版本号的版本）的要点：
+当前版本：**v1.0.6**（2026-12-27）。相比 v1.0.5：名字互相包含的两张卡不再搞混。`Melitele` 是单位「梅里泰莉」，`Temple of Melitele` 是神器「梅里泰莉神庙」，是两张不同的卡。pro 和 lite 的翻译包多一节「易混卡名」，flash 的速查表也加了同样的一节。门禁多一类提示 `wrong card`（写错卡），中→英、英→中都查：原文是 `Melitele`、译文写成「梅里泰莉神庙」会被拦（以前中→英方向能直接通过）。更新后多一条要求：中→英原文只写「梅里泰莉神庙」不带版本时，英文要写版本的英文全名。更新 pro 之后要把 lite 和 flash 的文件也拷过去。v1.0.5 把词表里两个会被门禁拦的写法改成能过的（`thin` 写「抽滤 / 压缩」，`cost/fee (SY Tribute)` 写「献金」），门禁少报了照抄的官方效果文字和「抽滤牌组」。v1.0.4 让门禁开始检查留下来的冒号的写法（汉字后面的半角冒号；英文译文里的全角冒号只有完整模式查）；v1.0.3 修了一处误拦：门禁不再把官方卡名「巨人力量腰带」里的「力量」当成禁用词；v1.0.2 给破折号和冒号的规则加了例外；v1.0.1 修了一处让回归测试在 Python 3.10 和 3.11 上跑不起来的语法错误。v1.0.0（第一个打版本号的版本）的要点：
 
 - `prepare` 直接打印翻译包；翻译包新增「Context & Expression」一节：先通读全文，同一事物全文用同一个说法。
 - 门禁的两个方向都少了一批误拦（复数卡名、`no-unit`、现起的卡组说法、卡组名里的阵营缩写、中→英的迪迦类卡组名）。
@@ -116,7 +116,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 - 删了 `--date` / `--type` 两个参数和几个用不到的脚本——带它们的旧命令会报错；命令统一写 `python3`。
 
 每个版本的更新说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 和 [GitHub Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases)；每处改动的细节在 [references/changelog.md](references/changelog.md)。
-想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.5` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.5-3-g1a2b3c4`）说明比这一版又多了几个提交。
+想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.6` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.6-3-g1a2b3c4`）说明比这一版又多了几个提交。
 
 ## 用法
 
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # 构建 card_meta.json（可复现，字节级一致）
 │   ├── lookup.py                # 术语/卡牌查询（词表 + 1381 卡全库）
 │   ├── learn.py                 # 学习新术语
-│   ├── health_check.py          # 完整性检查（120 PASS）
-│   ├── test_rebuild.py          # 行为回归套件（69 用例）
+│   ├── health_check.py          # 完整性检查（126 PASS）
+│   ├── test_rebuild.py          # 行为回归套件（74 用例）
 │   └── _shared.py               # 共享逻辑（TermAuthority、run_utf8）
 ├── lite/                    # 精简版 skill（聊天翻译）
 │   ├── SKILL.md                 # 精简版 skill 工作流（聊天翻译）

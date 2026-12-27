@@ -23,7 +23,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _shared import DIRECTIONS, json_output, run_utf8, terms_summary, TermAuthority
+from _shared import (DIRECTIONS, json_output, lookalike_hints, run_utf8, terms_summary,
+                     TermAuthority)
 
 
 # Cap on how many official card effects the pre-translation report injects.
@@ -112,11 +113,19 @@ def build_card_lookup_table(source_path: Path) -> list[tuple[str, str]]:
     return results
 
 
-def build_term_authority_report(lock_file: Path) -> dict:
-    """Build the mandatory term authority report from a context lock file.
+def read_lock(lock_file: Path) -> dict:
+    """The lock context_lock.py built; {} when it is missing or cannot be parsed."""
+    try:
+        return json.loads(lock_file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
 
-    The lock file is produced by context_lock.py build and contains terms
-    with status: auto_locked, ambiguous, or pending.
+
+def build_term_authority_report(lock: dict) -> dict:
+    """Build the mandatory term authority report from a context lock.
+
+    The lock comes from context_lock.py build and holds terms with status:
+    auto_locked, ambiguous, or pending. An empty lock gives the empty report.
     """
     default = {
         "locked_count": 0,
@@ -126,12 +135,7 @@ def build_term_authority_report(lock_file: Path) -> dict:
         "ambiguous_terms": [],
         "pending_terms": [],
     }
-    if not lock_file.exists():
-        return default
-
-    try:
-        lock = json.loads(lock_file.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+    if not lock:
         return default
 
     locked_terms: list[dict] = []
@@ -231,8 +235,9 @@ def pre_translation(source_path: Path, direction: str, verbose_terms: bool = Fal
         # Diagnostic, not report data — stderr keeps stdout pure JSON.
         print(f"[WARN] context lock build failed: {out.strip()[-500:]}", file=sys.stderr)
 
-    # Step 2: Build term authority report from lock file
-    term_authority = build_term_authority_report(lock_file)
+    # Step 2: Build term authority report from the lock
+    lock = read_lock(lock_file)
+    term_authority = build_term_authority_report(lock)
 
     # Step 3: Build card name quick reference table
     quick_ref = build_card_lookup_table(source_path)
@@ -259,6 +264,14 @@ def pre_translation(source_path: Path, direction: str, verbose_terms: bool = Fal
     source_text = source_path.read_text(encoding="utf-8")
     slang_hits = authority.get_slang_for_text(source_text)
 
+    # Step 6: Look-alike cards — a card of the source whose English name other
+    # official cards hold (Melitele by Temple of Melitele), and those of them
+    # the source does not name, each with its type. The lock row says Melitele
+    # is 梅里泰莉 and nothing more; the unit was taken for the artifact
+    # 梅里泰莉神庙 (user's report, 2026-12-27). The source is handed in beside
+    # its lock: a card the source mentions in lowercase is not called unnamed.
+    lookalikes = lookalike_hints(lock, source_path.read_text(encoding="utf-8"))
+
     card_refs = [{"english": en, "chinese": cn} for en, cn in quick_ref]
     ta_report = term_authority
     # By default emit COUNTS + a top-N sample of the big lists so a card-heavy
@@ -284,6 +297,7 @@ def pre_translation(source_path: Path, direction: str, verbose_terms: bool = Fal
         "official_effects_total": len(official_effects),
         "slang_hints": slang_hits[:SLANG_HINTS_CAP],
         "slang_hints_total": len(slang_hits),
+        "lookalikes": lookalikes,
         "term_authority": ta_report,
     }
     return data, all_ok
