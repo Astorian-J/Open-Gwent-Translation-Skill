@@ -929,15 +929,16 @@ def _singular_forms(word: str) -> list[str]:
     return []
 
 
-def _name_pattern(name: str) -> "re.Pattern[str]":
+def _name_pattern(name: str, any_case: bool = False) -> "re.Pattern[str]":
     """Regex matching `name` as the table spells it, wherever it sits in a text.
 
     Words may be separated by any whitespace, a hard-wrapped line break
     included; a hyphen may be any dash; a colon may be followed by any
     spacing; "deck" and "decks" are one word. The case is the table's: a card
-    name written in lowercase English is the ordinary phrase, not the card —
-    save where lookup_names takes the name in any case, a name that holds one
-    of the game's own (Masterful Sihil, Melitele deck).
+    name written in lowercase English is the ordinary phrase, not the card.
+    ``any_case`` is set for a name that holds one of the game's own look-alike
+    names (Masterful Sihil, Melitele deck; see lookup_names), which are no
+    ordinary phrases.
 
     Two spellings of the same name are accepted. An apostrophe, and the 's
     after one, may be left out ("Crow's-eye Rhizome" is also written
@@ -968,7 +969,7 @@ def _name_pattern(name: str) -> "re.Pattern[str]":
             parts.append(r":\s*")
         elif i < len(words) - 1:
             parts.append(r"\s+")
-    return re.compile(r"(?<!\w)" + "".join(parts) + r"(?!\w)")
+    return re.compile(r"(?<!\w)" + "".join(parts) + r"(?!\w)", re.IGNORECASE if any_case else 0)
 
 
 def extract_capitalized_phrases(
@@ -2015,9 +2016,9 @@ class TermAuthority:
         occurrences, or an alias next to its canonical name); callers collect
         the results.
         A name that holds one of the game's own look-alike names (see
-        LOWERCASE_CARD_NAMES) is looked up in any case: Masterful Sihil,
-        Nekker Warrior and Melitele deck are the same written in lowercase,
-        and no ordinary phrase reads like them.
+        LOWERCASE_CARD_NAMES) is looked up in any case (_name_pattern): Masterful
+        Sihil, Nekker Warrior and Melitele deck are the same written in
+        lowercase, and no ordinary phrase reads like them.
         The other terms of the table (keywords, community phrases) are not
         names: they are found by the direct scans in get_all_for_text.
 
@@ -2035,10 +2036,8 @@ class TermAuthority:
                     if " " not in name:
                         continue
                     first = re.match(r"\w+", name).group().lower()
-                    pattern = _name_pattern(name)
-                    if any(_whole_words(short).search(name) for short in LOWERCASE_CARD_NAMES):
-                        pattern = re.compile(pattern.pattern, pattern.flags | re.IGNORECASE)
-                    index.setdefault(first, []).append((pattern, entry["canonical_en"]))
+                    any_case = any(_whole_words(short).search(name) for short in LOWERCASE_CARD_NAMES)
+                    index.setdefault(first, []).append((_name_pattern(name, any_case), entry["canonical_en"]))
         for word in re.finditer(r"\w+", text):
             # The index is keyed by the name's first word as the table spells
             # it; the text may write that word in the plural ("Crows-eye").
@@ -2198,7 +2197,7 @@ class TermAuthority:
         # translate): sources write "Dragon’s Dream" while card data uses
         # "Dragon's Dream" — without this fold the phrase extractors miss the
         # real card and only its substrings get locked.
-        text = text.translate(_QUOTE_NORM)
+        text = _without_glued_names(text.translate(_QUOTE_NORM))
         candidates: set[str] = set()
         for name in extract_card_names(text):
             candidates.add(name.strip())
@@ -3043,19 +3042,32 @@ def _card_forms(english: str, ta: "TermAuthority") -> list[str]:
     return forms
 
 
+_HAN = re.compile(r"[一-鿿]")
+
+
 def _mentioned_in_source(english: str, source: str) -> bool:
     """Whether ``source`` (quotes normalized) writes the card ``english`` in a
     spelling the lock does not take: its name in lowercase (crow messenger —
-    the lock takes a multi-word name only as the table spells it), or its
-    abbreviation (GN for Golden Nekker) where that stands outside a deck name
-    — GN deck is the deck, and does not make the source name the card."""
+    the lock takes a multi-word name only as the table spells it); or its
+    abbreviation (GN for Golden Nekker) where that stands as a word of its
+    own outside a deck name: gn is still strong names the card, gn deck is
+    the deck. In a Chinese text an abbreviation is glued to the words after
+    it, and whether those name a deck (GN卡组) or not (GN很强) is not in the
+    tables: there it does not count."""
     if _mentioned(english).search(source):
         return True
     ta = get_term_authority()
     abbrevs = [_mentioned(str(a).strip()) for a in (ta.resolve(english) or {}).get("abbrevs", [])
                if str(a).strip()]
     decks = [_mentioned(name) for name in _non_card_names(ta) if any(a.search(name) for a in abbrevs)]
-    return any(_first_outside(source, abbrev, decks) for abbrev in abbrevs)
+    taken = [(x.start(), x.end()) for deck in decks for x in deck.finditer(source)]
+    for abbrev in abbrevs:
+        for m in abbrev.finditer(source):
+            if any(p <= m.start() and m.end() <= q for p, q in taken):
+                continue
+            if not _HAN.search(source[m.start() - 1:m.start()] + source[m.end():m.end() + 1]):
+                return True
+    return False
 
 
 def _unnamed(index: dict, short: str, named: dict, ta: "TermAuthority") -> tuple[str, ...]:
@@ -3065,12 +3077,53 @@ def _unnamed(index: dict, short: str, named: dict, ta: "TermAuthority") -> tuple
                  if not any(form in named for form in _card_forms(en, ta)))
 
 
+_ADDRESS = re.compile(r"(?:[a-z][a-z0-9+.-]*://|www\.)\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+/\S*", re.IGNORECASE)
+
+
+def _on_its_own(text: str, start: int, end: int, addresses: list[tuple[int, int]]) -> bool:
+    """Whether the name at ``text[start:end]`` stands as a word of its own: not
+    part of an address (…/melitele-guide), a handle (u/melitele), a tag
+    (#nekker) or an identifier (melitele_fan, sihil2026, melitele.example.com).
+    A translation copies those as they are, which is not the translator
+    naming the card. Nekker/Melitele is two names: a slash after a word is a
+    separator, after a handle's u or r it is the handle's."""
+    if any(p <= start and end <= q for p, q in addresses):
+        return False
+    before, after = text[start - 1:start], text[end:end + 2]
+    handle = (before == "/" and text[start - 2:start - 1] in ("u", "r")
+              and not text[start - 3:start - 2].isalnum())
+    glued = (handle or before in ("_", "#", "@") or before.isdigit()
+             or after[:1] in ("_", "#", "@") or after[:1].isdigit()
+             or (after[:1] == "." and after[1:2].isalnum()))
+    return not glued
+
+
+def _without_glued_names(text: str) -> str:
+    """``text`` (quotes normalized) with every look-alike card name of the
+    game's own blanked where it is glued into an address, a handle, a tag or
+    an identifier (_on_its_own): u/melitele_fan, #Nekker, sihil2026. The text
+    keeps its length, so positions hold. A translation copies those as they
+    are, which is not the translator naming the card; read afterwards, the
+    text names a card only where its name stands as a word of its own — for
+    every scan of the lock and for _drop_subsumed alike, which folds a glued
+    name into a word like any other."""
+    addresses = [(m.start(), m.end()) for m in _ADDRESS.finditer(text)]
+    for short in sorted(lookalike_cards(), key=str.lower):
+        if short.lower() not in LOWERCASE_CARD_NAMES:
+            continue
+        for m in _mentioned(short).finditer(text):
+            if not _on_its_own(text, m.start(), m.end(), addresses):
+                text = text[:m.start()] + " " * (m.end() - m.start()) + text[m.end():]
+    return text
+
+
 def _named_in_source(source: str, named: set[str]) -> list[tuple[str, str]]:
-    """The look-alike cards ``source`` (quotes normalized) writes in a spelling
-    the lock does not take — lowercase, a plural, a possessive (melitele is so
-    strong) — and ``named`` does not hold (the cards found so far,
-    lowercased): (the name as the source writes it at its first mention, the
-    card as the table spells it).
+    """The look-alike cards ``source`` (quotes normalized, glued names
+    blanked by _without_glued_names) writes in a spelling the lock does not
+    take — lowercase, a plural, a possessive (melitele is so strong) — and
+    ``named`` does not hold (the cards found so far, lowercased): (the name
+    as the source writes it at its first mention, the card as the table
+    spells it).
 
     Only a name that is the game's own counts (LOWERCASE_CARD_NAMES). A name
     that sits inside a longer name of the source — golden nekker, melitele

@@ -311,9 +311,12 @@ What the source names is read from its lock (`cards_named_in_lock`) and, where
 the source is at hand, from the source itself. A card the lock holds by a
 version, by its base or by an abbreviation is named, and so is one the source
 writes in a spelling the lock does not take — crow messenger, lowercase; gn,
-a lowercase abbreviation (`_not_in_source`; the lock takes a name of several
-words only as the table spells it). Only a card that is in neither is
-reported. The shorter card, the one the source is said to name, has to be one
+a lowercase abbreviation that stands as a word of its own (`_not_in_source`;
+the lock takes a name only as the table spells it, save where it is the
+game's own, below). Only a card that is in neither is reported. An
+abbreviation glued to the Chinese after it is not read there: whether that
+names a deck (GN卡组) or not (GN很强) is in no table, so a Chinese source
+says what its lock says. The shorter card, the one the source is said to name, has to be one
 the source writes by name — as the card table spells it, in its regular
 plural or possessive, or by a known alias or abbreviation (`_names_its_card`);
 a misspelt name the lock guessed at is no ground for "the source says".
@@ -329,6 +332,12 @@ congregation). They are locked as the table's spelling of them is: in the
 lock table of the pack, their official Chinese required, a look-alike card
 reported. A name inside a longer name is not locked on its own, as for any
 card (`_drop_subsumed`): melitele deck is the deck, nekker warrior that card.
+
+A name glued into an address, a handle, a tag or an identifier is not a
+mention of the card, whatever its case: the lock builder blanks those before
+it reads the text (`_without_glued_names`, positions kept) — u/melitele_fan,
+#Nekker, sihil2026, …/melitele-guide. A translation copies them as they are.
+Nekker/Melitele is two names.
 
 A deck name that holds a card's name does not make the source name that card:
 GN deck is 黄金孽鬼像卡组, but a translation that then writes 黄金孽鬼像 as a

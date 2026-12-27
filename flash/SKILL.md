@@ -163,12 +163,14 @@ agent_created: true
 | Golden Nekker / GN | 黄金孽鬼像（中立特殊卡，GN=Golden Nekker，别和 NG=Nilfgaard 搞混！） |
 | GN deck | 黄金孽鬼像卡组 / 孽鬼卡组 |
 | GN Movement / Golden Nekker Movement | 孽鬼跳松 |
-| Melitele deck | 女神北（也叫女神北方）：以单位「梅里泰莉」为核心的卡组 |
-| Temple deck | 神庙北：以神器「梅里泰莉神庙」为核心的卡组，和女神北不是一套 |
 | Selfwound Armor Nekker | 孽鬼自残 |
 | GN Armor Selfwound | 孽鬼护甲自残 |
 | SK Movement GN | 孽鬼位移岛 |
 | Fruits Consume Nekker | 果实领袖的孽鬼吞 |
+| Melitele deck | 女神北 / 女神北方 |
+| Temple deck | 神庙北 |
+
+两套不同的卡组：`Melitele deck` 以单位「梅里泰莉」为核心，`Temple deck` 以神器「梅里泰莉神庙」为核心。
 
 ### 歧义基础名（未确认版本时禁止裸名直翻）
 
