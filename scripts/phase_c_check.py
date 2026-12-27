@@ -110,18 +110,14 @@ def check_ambiguous_names(
     forwarded verbatim — the check must run for the task's direction, whatever
     the mix of languages in the text.
     """
-    from check_translation import (
-        check_translation,
-        load_locked_phrases_from_lock,
-        load_locked_phrases_from_source,
-    )
-    if lock_path:
-        locked_phrases = load_locked_phrases_from_lock(lock_path)
-    elif source_path:
-        locked_phrases = load_locked_phrases_from_source(source_path, direction)
-    else:
-        locked_phrases = set()
-    all_issues, _warnings = check_translation(text, locked_phrases, direction=direction)
+    from check_translation import check_translation, load_lock
+    from _shared import extract_cn_variants
+    # The lock built from the source, the same one the terminology check reads:
+    # an ambiguous base a translation wrote for a look-alike card the source
+    # never names is reported there as a wrong card, and is not one here.
+    lock = load_lock(lock_path, source_path, direction)
+    locked_phrases = extract_cn_variants(lock) if lock else set()
+    all_issues, _warnings = check_translation(text, locked_phrases, direction=direction, lock=lock)
     return [issue for issue in all_issues if "ambiguous name:" in issue]
 
 

@@ -31,7 +31,14 @@ Categories:
                             where it occurs, the rest by term name; the lock
                             lists a source's terms in the source's own order
   11. Retired metadata    — --date / --type are argument errors, and the pack
-                            and the JSON carry neither"""
+                            and the JSON carry neither
+  12. Look-alike cards    — a different card whose English name holds a
+                            card's name (Melitele / Temple of Melitele): the
+                            pack names both with their types, the gate blocks
+                            the one the source never names in either
+                            direction, and a bare ambiguous base in a Chinese
+                            source locks as that base, not as the card its
+                            name begins with"""
 
 import argparse
 import contextlib
@@ -1528,6 +1535,25 @@ def _gate(source: str, translation: str, direction: str) -> list[str]:
     return [f"{v['term']} -> {v.get('expected_official')}" for v in res["violations"]]
 
 
+def _guard(source: str, translation: str, direction: str, lite: bool = False) -> tuple[int, list[str]]:
+    """The real gate for one (source, translation) pair — completeness_guard
+    with the lock it builds from the source: its exit code and every issue
+    and term violation it reports, as ``[check] text``. 0 and [] is a PASS."""
+    with tempfile.TemporaryDirectory() as td:
+        src, out = Path(td) / "source.md", Path(td) / "translated.txt"
+        src.write_text(source + "\n", encoding="utf-8")
+        out.write_text(translation + "\n", encoding="utf-8")
+        r = run_utf8([sys.executable, "-B", str(SCRIPT_DIR / "completeness_guard.py"), str(out),
+                      "--source", str(src), "--direction", direction, "--json", "--verbose-terms"]
+                     + (["--lite"] if lite else []), timeout=120)
+        lines: list[str] = []
+        for check in json.loads(r.stdout)["data"]["checks"]:
+            for item in (check.get("issues") or []) + (check.get("violations") or []):
+                text = item.get("message") or f"{item.get('term')} -> {item.get('expected_official')}"
+                lines.append(f"[{check['name']}] {text}")
+        return r.returncode, lines
+
+
 def _t_single_char_official_cn() -> tuple[str, str]:
     """EN->CN: a one-character official Chinese (rain → 雨) can be satisfied.
 
@@ -2491,6 +2517,313 @@ def _t_official_text_quoted_word_for_word() -> tuple[str, str]:
     return ("PASS", f"official text: all {len(sentences)} official ability sentences pass every literal check when quoted word for word; "
                     "the translator's own 费用, 存活, 夜宴, passive voice, parentheses, colon, numerals and base names are still reported; "
                     "抽滤牌组 is not reported, 滤牌 on its own is")
+
+
+def _t_lookalike_cards() -> tuple[str, str]:
+    """Look-alike cards are the different official cards whose English name
+    holds a card's name as whole words: Melitele by Temple of Melitele,
+    Nekker by Golden Nekker. A "Base: subtitle" version of the card itself is
+    not one (that is an ambiguous name), a word of a longer name is not one
+    (Sapper in Vrihedd Sappers), the words of a name in another order are not
+    one (Crow Messenger and Messenger Crow hold each other's words), and
+    nothing but the card table decides it.
+
+    The rule runs on a small table of its own, so it does not depend on what
+    the card data holds. The card data of today supplies the pair the owner
+    reported (2026-12-27: Melitele taken for the Temple) and the types that
+    tell the two cards apart.
+    """
+    from _shared import card_type, card_type_word, lookalike_cards
+    table = {
+        "1": {"en": "Melitele", "cn": "梅里泰莉"},
+        "2": {"en": "Temple of Melitele: Congregation", "cn": "梅里泰莉神庙：众祷"},
+        "3": {"en": "Temple of Melitele: Pilgrimage", "cn": "梅里泰莉神庙：朝圣"},
+        "4": {"en": "Regis", "cn": "雷吉斯"},
+        "5": {"en": "Regis: Bloodlust", "cn": "雷吉斯：血欲化身"},
+        "6": {"en": "Sapper", "cn": "工兵"},
+        "7": {"en": "Vrihedd Sappers", "cn": "维里赫德旅工兵"},
+        "8": {"en": "Caretaker", "cn": "看门人"},
+        "9": {"en": "Dana Méadbh: Caretaker", "cn": "达娜梅碧：抚育者"},
+        "10": {"en": "Golden Nekker", "cn": "黄金孽鬼像"},
+        "11": {"en": "Crow Messenger", "cn": "信鸦"},
+        "12": {"en": "Messenger Crow", "cn": " Crow Messenger 倒写"},
+    }
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td) / "card_names_4lang.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
+        got = lookalike_cards(td)
+    temples = ("Temple of Melitele: Congregation", "Temple of Melitele: Pilgrimage")
+    if got != {"Melitele": temples, "Caretaker": ("Dana Méadbh: Caretaker",)}:
+        return ("FAIL", f"look-alike cards of the small table: {got}")
+
+    real = lookalike_cards()
+    if real.get("Melitele") != temples:
+        return ("FAIL", f"the card data no longer holds Melitele -> the two Temples: {real.get('Melitele')}")
+    if "Golden Nekker" not in real.get("Nekker", ()) or any(en.startswith("Ciri:") for en in real.get("Ciri", ())):
+        return ("FAIL", f"Nekker -> {real.get('Nekker')}, Ciri -> {real.get('Ciri')}")
+    types = {card_type("Melitele"), card_type("Temple of Melitele: Congregation")}
+    words = (card_type_word("Unit", "encn"), card_type_word("Artifact", "cnen"),
+             card_type_word("Artifact", "encn"), card_type_word("Ability", "encn"))
+    if types != {"Unit", "Artifact"} or words != ("单位", "artifact", "神器", ""):
+        return ("FAIL", f"types {types}, words {words}")
+    return ("PASS", "look-alike cards: whole-word containment between different cards on a table of its own; "
+                    "Melitele -> the two Temples in the card data, told apart by Unit and Artifact")
+
+
+def _t_lookalike_pack() -> tuple[str, str]:
+    """The pack names the look-alike cards of a source: for a card the source
+    names whose English name other official cards hold, those of them the
+    source does not name, each with the type that tells them apart — in both
+    packs and both directions. The lock row says Melitele is 梅里泰莉 and
+    nothing about the artifact 梅里泰莉神庙 (owner's report, 2026-12-27).
+
+    A source that names the Temple and a card it does not name, the Temple's
+    other version: only the unnamed one is listed. A card the source names
+    through a deck name (Golden Nekker in GN deck) is not listed either.
+    """
+    row = "| Melitele | 梅里泰莉（单位） | Temple of Melitele → 梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣（神器） |"
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+
+        def section(name: str, text: str, direction: str, lite: bool = False) -> str:
+            src = repo / name
+            src.write_text(text + "\n", encoding="utf-8")
+            r = _run(repo, ["prepare", str(src), "--direction", direction] + (["--lite"] if lite else []), env)
+            if r.returncode != 0:
+                raise AssertionError(f"prepare exit {r.returncode}: {r.stdout[-200:]}")
+            pack = (repo / f"{name[:-3]}.pack.md").read_text(encoding="utf-8")
+            return pack.split("## [COPY] Look-alike Card Names", 1)[1].split("\n## ", 1)[0] \
+                if "## [COPY] Look-alike Card Names" in pack else ""
+
+        for lite in (False, True):
+            got = section(f"unit{int(lite)}.md", "Melitele is still one of the top high ladder picks.", "encn", lite)
+            if row not in got:
+                return ("FAIL", f"{'lite' if lite else 'full'} pack lacks the Melitele row: {got!r}")
+        if section("temple.md", "Temple of Melitele: Congregation is a strong pick.", "encn"):
+            return ("FAIL", "a source that names only the Temple gets a look-alike row")
+        both = section("both.md", "Melitele and Temple of Melitele: Congregation are both in this deck.", "encn")
+        if ("| Melitele | 梅里泰莉（单位） | Temple of Melitele: Pilgrimage → 梅里泰莉神庙：朝圣（神器） |"
+                not in both):
+            return ("FAIL", f"with one version named, the other is not the one listed: {both!r}")
+        gn = section("gn.md", "Nekker is strong. GN deck is the best archetype.", "encn")
+        gn_row = [line for line in gn.split("\n") if line.startswith("| Nekker")]
+        if (len(gn_row) != 1 or "Nekker Warrior → 孽鬼战士" not in gn_row[0]
+                or "Golden Nekker →" in gn or "GN deck" in gn):
+            return ("FAIL", f"with Golden Nekker named through GN deck, the row is: {gn!r}")
+        cn = section("cn.md", "梅里泰莉依然是北方高分段最热门的选择之一。", "cnen")
+        cn_row = ("| 梅里泰莉 | Melitele (unit) | 梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣 "
+                  "= Temple of Melitele (artifact) |")
+        if cn_row not in cn:
+            return ("FAIL", f"CN->EN pack lacks the 梅里泰莉 row: {cn!r}")
+    return ("PASS", "look-alike cards in the pack: both packs, both directions; only the cards the source "
+                    "does not name, with their types")
+
+
+def _t_wrong_card_is_blocked() -> tuple[str, str]:
+    """A look-alike card the source never names is blocked, and the message
+    names both cards: the source says Melitele (the unit 梅里泰莉) and the
+    translation wrote the artifact 梅里泰莉神庙, or the other way round.
+
+    EN->CN used to report that as an ambiguous name — "pick one of the two
+    versions" of a card the source never mentions — and CN->EN let it PASS:
+    Melitele is a whole word of Temple of Melitele, so the lock was satisfied.
+    What the source names is read from its lock, so a card it names by an
+    abbreviation (GN) is not reported, nor is a look-alike card inside official
+    ability text quoted word for word.
+    """
+    unit = "Melitele is still one of the top high ladder picks."
+    right = "梅里泰莉依然是高分段最热门的选择之一。"
+    code, lines = _guard(unit, "梅里泰莉神庙依然是高分段最热门的选择之一。", "encn")
+    wrong = [line for line in lines if "wrong card: 「梅里泰莉神庙」→ 「梅里泰莉」" in line]
+    if code == 0 or len(wrong) != 1:
+        return ("FAIL", f"EN->CN: the Temple written for the unit: exit {code}, wrong-card lines {wrong}")
+    if not all(part in wrong[0] for part in ("Temple of Melitele (神器)", "which the source does not name",
+                                             "Melitele = 「梅里泰莉」 (单位)")):
+        return ("FAIL", f"the wrong-card message does not name both cards with their types: {wrong[0]}")
+    if any("ambiguous name" in line for line in lines):
+        return ("FAIL", f"the ambiguous-name message still points at a card the source does not name: {lines}")
+    # The category the gate's JSON carries, which is what finish prints.
+    if check_translation.categorize_issue(wrong[0].split("[terminology] ", 1)[1])["category"] != "wrong_card":
+        return ("FAIL", f"the wrong-card issue has no category of its own: {wrong[0]}")
+
+    code, lines = _guard(unit, "梅里泰莉神庙：众祷依然是高分段最热门的选择之一。", "encn")
+    if code == 0 or not any("wrong card: 「梅里泰莉神庙：众祷」→ 「梅里泰莉」" in line for line in lines):
+        return ("FAIL", f"EN->CN: one version of the Temple written for the unit: exit {code}, {lines}")
+    code, lines = _guard("Two Meliteles in one deck is rare.", "一套牌里带两张梅里泰莉神庙的情况很少见。", "encn")
+    if code == 0 or not any("wrong card:" in line for line in lines):
+        return ("FAIL", f"EN->CN: a plural name of the unit: exit {code}, {lines}")
+    code, lines = _guard(unit, "梅里泰莉神庙依然是高分段最热门的选择之一。", "encn", lite=True)
+    if code == 0 or not any("wrong card:" in line for line in lines):
+        return ("FAIL", f"finish --lite: exit {code}, {lines}")
+
+    for source, translation in ((unit, right),
+                                ("Temple of Melitele: Congregation is a strong pick.", "梅里泰莉神庙：众祷依然是很强的选择。"),
+                                ("Nekker is strong, and so is GN.", "孽鬼很强，黄金孽鬼像也是。")):
+        code, lines = _guard(source, translation, "encn")
+        if code != 0 or any("wrong card" in line for line in lines):
+            return ("FAIL", f"a correct text is reported ({source!r}): exit {code}, {lines}")
+    code, lines = _guard("Nekker is strong.", "孽鬼战士很强。", "encn")
+    if code == 0 or not any("wrong card: 「孽鬼战士」→ 「孽鬼」" in line for line in lines):
+        return ("FAIL", f"a look-alike card that is no ambiguous base: exit {code}, {lines}")
+    # The possessive is the source writing the name (a lock keeps the 's of a
+    # name of several words: Viper Witcher's).
+    code, lines = _guard("Viper Witcher's poison is strong.", "毒蛇学派猎魔人导师的毒很强。", "encn")
+    if code == 0 or not any("wrong card: 「毒蛇学派猎魔人导师」→ 「毒蛇学派猎魔人」" in line for line in lines):
+        return ("FAIL", f"a name in the possessive: exit {code}, {lines}")
+
+    # A deck name that holds a card's name is the deck's. The source names
+    # Nekker and GN deck (黄金孽鬼像卡组), Crow and a deck registered as 信鸦复活岛,
+    # Griffin and a deck registered as 带狮鹫学派猎魔人和咯咯哒的孽鬼北: the
+    # translation writes the deck name as it is registered, and no wrong card
+    # is claimed. Each of the three was reported before this rule.
+    for source, translation in (
+            ("Nekker is strong. GN deck is still the best archetype.", "孽鬼很强。黄金孽鬼像卡组依然是最强的体系。"),
+            ("Crow is a strong card. Crowmandos and Otkell decks are fun.", "乌鸦是张强卡。信鸦复活岛很好玩。"),
+            ("Griffin is a strong card. Golden Nekker with Griffin Witchers and Coodcoodak is the best deck.",
+             "狮鹫是张强卡。带狮鹫学派猎魔人和咯咯哒的孽鬼北是最强的卡组。")):
+        code, lines = _guard(source, translation, "encn")
+        if any("wrong card" in line for line in lines):
+            return ("FAIL", f"a card inside a deck name is reported ({source!r}): {lines}")
+    code, lines = _guard("孽鬼很强，孽鬼跳松也是。", "Nekker is strong, and so is Golden Nekker Movement.", "cnen")
+    if any("wrong card" in line for line in lines):
+        return ("FAIL", f"CN->EN: a card inside a deck name is reported: {lines}")
+    # The deck name beside it does not hide the card written on its own, and a
+    # chain is reported once, for the card that stands in the text.
+    code, lines = _guard("Nekker is strong. GN deck is the best archetype.", "孽鬼战士很强。黄金孽鬼像卡组是最强的体系。", "encn")
+    if code == 0 or not any("wrong card: 「孽鬼战士」→ 「孽鬼」" in line for line in lines):
+        return ("FAIL", f"beside a deck name: exit {code}, {lines}")
+    code, lines = _guard("Griffin is a strong card.", "狮鹫学派猎魔人学徒是张强卡。", "encn")
+    wrong = [line for line in lines if "wrong card" in line]
+    if code == 0 or len(wrong) != 1 or "「狮鹫学派猎魔人学徒」→ 「狮鹫」" not in wrong[0]:
+        return ("FAIL", f"a chain of look-alike cards: exit {code}, {wrong}")
+
+    # A card the lock only guessed at is not the source naming it: the source
+    # misspells Melitele, or writes Crown Clan Adept — no such card — of which
+    # the lock makes Crow, one letter away. No wrong card is claimed on a guess
+    # (an article of 2026-08 wrote Crow Clan Druid for the author's Crown Clan
+    # Adept, and the guess would have called it a wrong card).
+    for source, translation in (("Melitel is strong.", "梅里泰莉神庙很强。"),
+                                ("Leveraging the abilities of the Crown Clan Adept.", "撬动鸦母德鲁伊的能力。")):
+        code, lines = _guard(source, translation, "encn")
+        if any("wrong card" in line for line in lines):
+            return ("FAIL", f"a guessed card is taken for one the source names ({source!r}): {lines}")
+
+    # The source names the Temple by its base: that card is in the source, and
+    # the ambiguous-name message stays, as before.
+    code, lines = _guard("Temple of Melitele is a strong pick.", "梅里泰莉神庙依然是很强的选择。", "encn")
+    if code == 0 or not any("ambiguous name:" in line for line in lines) or any("wrong card" in line for line in lines):
+        return ("FAIL", f"a base the source does name: exit {code}, {lines}")
+
+    # Official ability text names cards (乌鸦 turning into 信鸦). Quoted word
+    # for word it is official text, not the translation's wording. Checked with
+    # a stand-in sentence, so it does not depend on what the card data holds.
+    import check_translation as ct
+    from _shared import extract_cn_variants
+    official = "部署：将相邻的“乌鸦”转变为“信鸦”"
+    phrases = extract_cn_variants(_lock_from("Crow is a strong card.", "encn"))
+    loader = ct.official_ability_sentences
+    try:
+        ct.official_ability_sentences = lambda: (official,)
+        issues, _warnings = ct.check_translation(f"乌鸦是张强卡。{official}", phrases, direction="encn",
+                                                 lock=_lock_from("Crow is a strong card.", "encn"))
+    finally:
+        ct.official_ability_sentences = loader
+    if any("wrong card" in issue for issue in issues):
+        return ("FAIL", f"official ability text naming a look-alike card is reported: {issues}")
+    code, lines = _guard("Crow is a strong card.", "乌鸦是张强卡。信鸦也不错。", "encn")
+    if code == 0 or not any("wrong card: 「信鸦」→ 「乌鸦」" in line for line in lines):
+        return ("FAIL", f"the translator's own 信鸦: exit {code}, {lines}")
+
+    # CN->EN, the mirror.
+    cn_source = "梅里泰莉依然是高分段最热门的选择之一。"
+    for translation, written in (("Temple of Melitele is still one of the top high ladder picks.", '"Temple of Melitele"'),
+                                 ("Temple of Melitele: Congregation is still one of the top high ladder picks.",
+                                  '"Temple of Melitele: Congregation"')):
+        code, lines = _guard(cn_source, translation, "cnen")
+        wrong = [line for line in lines if f"wrong card: {written} → \"Melitele\"" in line]
+        if code == 0 or len(wrong) != 1:
+            return ("FAIL", f"CN->EN: the Temple written for 「梅里泰莉」: exit {code}, wrong-card lines {wrong}")
+        if not all(part in wrong[0] for part in ("(artifact)", "which the source does not name", "= Melitele (unit)")):
+            return ("FAIL", f"the CN->EN wrong-card message does not name both cards: {wrong[0]}")
+    code, lines = _guard(cn_source, "Melitele is still one of the top high ladder picks.", "cnen")
+    if code != 0 or any("wrong card" in line for line in lines):
+        return ("FAIL", f"CN->EN: a correct text is reported: exit {code}, {lines}")
+    return ("PASS", "wrong card blocked in both directions (full and lite), the message naming both cards with "
+                    "their types; no ambiguous-name advice for a card the source does not name; what the source "
+                    "names by an abbreviation or in quoted official text is not reported")
+
+
+def _t_bare_ambiguous_base_in_chinese_source() -> tuple[str, str]:
+    """A Chinese source that writes an ambiguous base alone — 「梅里泰莉神庙」,
+    no version — locks that base as ambiguous: either English version passes.
+
+    It used to lock the shorter card inside it, the unit Melitele: the source
+    named the artifact and the lock demanded the unit, so "Melitele is strong"
+    PASSED for 「梅里泰莉神庙很强」. 树人螳螂 locked the keyword 树人 the same
+    way. A base that is a card of its own (雷吉斯) and one with no shorter
+    name inside (篡位者) lock as before.
+    """
+    temples = ["Temple of Melitele: Congregation", "Temple of Melitele: Pilgrimage"]
+    terms = _lock_from("梅里泰莉神庙很强。", "cnen")["terms"]
+    base = terms.get("梅里泰莉神庙") or {}
+    if base.get("status") != "ambiguous" or sorted(v["en"] for v in base.get("variants", [])) != temples:
+        return ("FAIL", f"「梅里泰莉神庙」 locks as {base}")
+    if "梅里泰莉" in terms:
+        return ("FAIL", f"the unit 梅里泰莉 is locked inside 「梅里泰莉神庙」: {terms}")
+    terms = _lock_from("树人螳螂很强。", "cnen")["terms"]
+    if (terms.get("树人螳螂") or {}).get("status") != "ambiguous" or "树人" in terms:
+        return ("FAIL", f"「树人螳螂」 locks as {terms}")
+    if (terms := _lock_from("梅里泰莉很强。", "cnen")["terms"]).get("梅里泰莉", {}).get("canonical_en") != "Melitele":
+        return ("FAIL", f"the unit alone no longer locks to Melitele: {terms}")
+    if _lock_from("雷吉斯很强。", "cnen")["terms"].get("雷吉斯", {}).get("canonical_en") != "Regis":
+        return ("FAIL", "a base that is a card of its own no longer locks to that card")
+    if _lock_from("篡位者很强。", "cnen")["terms"]:
+        return ("FAIL", "a base with no shorter name inside it is locked now")
+
+    code, lines = _guard("梅里泰莉神庙很强。", "Melitele is strong.", "cnen")
+    expected = "梅里泰莉神庙 -> Temple of Melitele: Congregation / Temple of Melitele: Pilgrimage"
+    if code == 0 or not any(expected in line for line in lines):
+        return ("FAIL", f"the unit written for 「梅里泰莉神庙」: exit {code}, {lines}")
+    code, lines = _guard("梅里泰莉神庙很强。", "Temple of Melitele: Congregation is strong.", "cnen")
+    if code != 0:
+        return ("FAIL", f"a version of the Temple written for its base is blocked: {lines}")
+    return ("PASS", "a bare ambiguous base in a Chinese source locks as that base (「梅里泰莉神庙」, 「树人螳螂」); "
+                    "the unit for the Temple is blocked; other bases lock as before")
+
+
+def _t_lookalike_health_check() -> tuple[str, str]:
+    """The integrity check of the look-alike cards: one PASS while every card
+    of a pair has a type in card_meta.json, a FAIL naming the cards that lost
+    theirs, and an INFO — no verdict — where no card table is built.
+
+    The type is what tells the two cards apart in the pack and in the gate's
+    message, and card_meta.json is a committed table that a rebuild can
+    leave behind the card table.
+    """
+    import health_check
+    from _shared import _card_meta_cache
+    ref_dir = SCRIPT_DIR.parent / "references"
+    results = health_check.check_lookalike_names(ref_dir)
+    if [status for status, _message in results] != ["PASS"]:
+        return ("FAIL", f"the check as it is: {results}")
+    with tempfile.TemporaryDirectory() as td:
+        untyped = health_check.check_lookalike_names(Path(td))
+    if untyped != [("INFO", "look-alike cards: card_names_4lang.json 未构建，跳过")]:
+        return ("FAIL", f"without a card table: {untyped}")
+    # The table with Melitele's type gone, put back afterwards.
+    path = next(iter(_card_meta_cache))
+    full = _card_meta_cache[path]
+    try:
+        _card_meta_cache[path] = {key: entry for key, entry in full.items() if key != "melitele"}
+        results = health_check.check_lookalike_names(ref_dir)
+    finally:
+        _card_meta_cache[path] = full
+    if ([status for status, _message in results] != ["FAIL"]
+            or "Melitele" not in results[0][1] or "Temple of Melitele" in results[0][1]):
+        return ("FAIL", f"a card without a type: {results}")
+    if health_check.check_lookalike_names(ref_dir)[0][0] != "PASS":
+        return ("FAIL", "the card table was not put back")
+    return ("PASS", "look-alike integrity check: PASS as it is, FAIL naming a card that lost its type, "
+                    "INFO without a card table")
 
 
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
@@ -4342,6 +4675,11 @@ _TESTS = [
     _t_forbidden_term_inside_card_name,
     _t_table_wordings_pass_the_gate,
     _t_official_text_quoted_word_for_word,
+    _t_lookalike_cards,
+    _t_lookalike_pack,
+    _t_wrong_card_is_blocked,
+    _t_bare_ambiguous_base_in_chinese_source,
+    _t_lookalike_health_check,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

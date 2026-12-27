@@ -45,7 +45,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _shared import DIRECTIONS, candidate_english, format_issue, json_output, run_utf8
+from _shared import (DIRECTIONS, candidate_english, card_meta, card_type_word, format_issue,
+                     json_output, run_utf8)
 from check_translation import UNTRANSLATED_SUMMARY
 
 SCRIPTS_DIR = Path(__file__).parent
@@ -325,40 +326,16 @@ def _card_db_status() -> tuple[int, bool]:
     return _CARD_DB_CACHE
 
 
-_CARD_META_CACHE: dict | None = None
-
-
-def _load_card_meta() -> dict:
-    """Load references/card_meta.json (card type / leader / disloyal flags).
-
-    Used to annotate injected official-effect entries with a direction-relevant
-    type tag (leader=provision-reversed, disloyal=power-reversed, unit=normal),
-    so the agent applies the Balance Change Direction rule correctly. Cached at
-    module level after the first load. Gracefully degrades to an empty dict if the
-    file is missing or unreadable — the pack still builds, just without type tags.
-    """
-    global _CARD_META_CACHE
-    if _CARD_META_CACHE is not None:
-        return _CARD_META_CACHE
-    meta_json = SCRIPTS_DIR.parent / "references" / "card_meta.json"
-    try:
-        if meta_json.exists():
-            _CARD_META_CACHE = json.loads(meta_json.read_text(encoding="utf-8"))
-        else:
-            _CARD_META_CACHE = {}
-    except (json.JSONDecodeError, OSError, ValueError):
-        _CARD_META_CACHE = {}
-    return _CARD_META_CACHE
-
-
 def _card_type_tag(english_name: str) -> str:
     """Return a balance-direction type tag for a card name, or '' if unknown.
 
     Precedence: leader (provision-reversed) > disloyal unit (power-reversed) >
     plain unit. The tag hints which Balance Change Direction sub-rule applies to
-    this card's effect, matching the guidance injected into the pack.
+    this card's effect, matching the guidance injected into the pack. Reads the
+    card table _shared.card_meta loads: without it the tag is '', and the pack
+    builds as it always did.
     """
-    meta = _load_card_meta()
+    meta = card_meta()
     if not meta or not english_name:
         return ""
     entry = meta.get(english_name.lower().strip())
@@ -371,6 +348,26 @@ def _card_type_tag(english_name: str) -> str:
     if entry.get("type") == "Unit":
         return "[单位]"
     return ""
+
+
+def _typed(entry: dict, direction: str) -> str:
+    """A card as the target language writes it, with its type where the card
+    table has one: 梅里泰莉（单位） for EN->CN, Melitele (unit) for CN->EN."""
+    word = card_type_word(entry.get("type", ""), direction)
+    if direction == "encn":
+        return f"{entry.get('chinese', '')}（{word}）" if word else entry.get("chinese", "")
+    return f"{entry.get('english', '')} ({word})" if word else entry.get("english", "")
+
+
+def _lookalike_cells(entry: dict, direction: str) -> tuple[str, str]:
+    """The two cells a card fills in the pack's look-alike table: the card in
+    the language of the source (English for EN->CN, Chinese for CN->EN), and
+    _typed. The entry of the "Not this card" column is written as
+    ``english -> _typed`` (Temple of Melitele -> 梅里泰莉神庙：众祷（神器）),
+    so both of its names are before the translator."""
+    both = f"{entry.get('chinese', '')} = " if direction == "cnen" else f"{entry.get('english', '')} → "
+    return (entry.get("english", "") if direction == "encn" else entry.get("chinese", ""),
+            both + _typed(entry, direction))
 
 
 def _ensure_card_db() -> tuple[int, bool]:
@@ -438,6 +435,7 @@ def build_pack(source_path: Path, direction: str, pre_data: dict, lock_built: bo
     card_refs = pre_data.get("card_references", []) or []
     effects = pre_data.get("official_effects", []) or []
     slang = pre_data.get("slang_hints", []) or []
+    lookalikes = pre_data.get("lookalikes", []) or []
 
     is_encn = direction == "encn"
     dir_label = "EN -> CN" if is_encn else "CN -> EN"
@@ -559,6 +557,29 @@ def build_pack(source_path: Path, direction: str, pre_data: dict, lock_built: bo
             else:
                 vstr = a.get("type", "")
             L.append(f"- **{en}** — {vstr}")
+        L.append("")
+
+    # Look-alike cards. A card the source names whose English name another
+    # official card holds, next to that other card and its type: the lock row
+    # (Melitele = 梅里泰莉) says which Chinese to write and nothing about the
+    # artifact 梅里泰莉神庙 the name brings to mind. In the lite pack too: the
+    # lite gate reports the same wrong card.
+    if lookalikes:
+        L.append("## [COPY] Look-alike Card Names (易混卡名 — 名字含在别的卡名里，是不同的卡)")
+        L.append("")
+        if is_encn:
+            L.append("原文写的是第一列的卡，译文用第二列（第一列是歧义基础名的，版本按上一节选）。")
+            L.append("第三列是另一张卡，名字更长，原文没有提，别写进译文：")
+            L.append("")
+            L.append("| In the source | Translate as | Not this card |")
+        else:
+            L.append("原文写的是第一列的卡，译文用第二列。第三列是另一张卡，英文名更长，原文没有提，别写进译文：")
+            L.append("")
+            L.append("| 原文 | Translate as | Not this card |")
+        L.append("|---|---|---|")
+        for h in lookalikes:
+            L.append(f"| {_lookalike_cells(h, direction)[0]} | {_typed(h, direction)} | "
+                     + "；".join(_lookalike_cells(o, direction)[1] for o in h.get("others", [])) + " |")
         L.append("")
 
     # Pending terms

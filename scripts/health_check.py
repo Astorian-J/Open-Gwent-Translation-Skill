@@ -197,6 +197,30 @@ def check_data_integrity(ref_dir: Path) -> list[tuple[str, str]]:
     return results
 
 
+def check_lookalike_names(ref_dir: Path) -> list[tuple[str, str]]:
+    """Look-alike cards are derived from the card table when first used
+    (_shared.lookalike_cards), so there is no file to keep in step with it.
+    What can go missing is the type: the pack row and the gate's message tell
+    the two cards apart by it (the unit 梅里泰莉 against the artifact
+    梅里泰莉神庙), and it comes from card_meta.json. Every card of a pair
+    must have one there."""
+    if not (ref_dir / "card_names_4lang.json").exists():
+        return [("INFO", "look-alike cards: card_names_4lang.json 未构建，跳过")]
+    try:
+        from _shared import card_meta, lookalike_cards
+        index = lookalike_cards(ref_dir)
+        meta = card_meta()
+        untyped = sorted({en for short, longer in index.items() for en in (short, *longer)
+                          if not meta.get(en.lower().strip(), {}).get("type")})
+    except Exception as exc:  # noqa: BLE001
+        return [("FAIL", f"look-alike cards: 推导失败 ({exc})")]
+    if untyped:
+        return [("FAIL", f"look-alike cards: {len(untyped)} 张卡在 card_meta.json 里没有类型 — "
+                         f"{untyped[:6]}")]
+    pairs = sum(len(longer) for longer in index.values())
+    return [("PASS", f"look-alike cards: {len(index)} 个卡名整词含在别的卡名里，共 {pairs} 对；类型齐全")]
+
+
 def check_phase_c_checklist(ref_dir: Path) -> list[tuple[str, str]]:
     """Validate phase_c_checklist.md structure and regex patterns."""
     results = []
@@ -1091,6 +1115,7 @@ def main():
     script_results = run_section("Scripts", lambda: check_scripts(script_dir))
     skill_results = run_section("SKILL.md Structure", lambda: check_skill_file(skill_file))
     data_results = run_section("Data Integrity", lambda: check_data_integrity(ref_dir))
+    lookalike_results = run_section("Look-alike Cards", lambda: check_lookalike_names(ref_dir))
     phase_c_results = run_section("Phase C Checklist", lambda: check_phase_c_checklist(ref_dir))
     authority_results = run_section("TermAuthority Invariants", lambda: check_term_authority_invariants(script_dir))
     ambiguous_results = run_section("Ambiguous Names", lambda: check_ambiguous_names(ref_dir))
@@ -1130,6 +1155,7 @@ def main():
         ("Scripts", script_results),
         ("SKILL.md Structure", skill_results),
         ("Data Integrity", data_results),
+        ("Look-alike Cards", lookalike_results),
         ("Phase C Checklist", phase_c_results),
         ("TermAuthority Invariants", authority_results),
         ("Ambiguous Names", ambiguous_results),
