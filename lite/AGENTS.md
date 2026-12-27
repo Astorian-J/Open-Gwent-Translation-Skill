@@ -229,6 +229,10 @@ High-frequency items the agent can use without lookup:
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
 | Enemy Boost (NG) | 帝国毒奶 |
+| Melitele deck | 女神北 / 女神北方 |
+| Temple deck | 神庙北 |
+
+Melitele deck and Temple deck are two different decks: the first is built on the unit 梅里泰莉, the second on the artifact 梅里泰莉神庙.
 
 For anything not listed, run `lookup.py`.
 

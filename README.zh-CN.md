@@ -12,7 +12,7 @@
 
 - **双向 + 方向感知** —— EN→CN 用 Bilibili 玩家社区口吻（短句、主动语态）；CN→EN 译成自然英文并保留社区术语，也不会把译文里的英文卡名误判为"未翻译残留"。方向是每条流水线命令的必填参数（`--direction encn` / `cnen`），翻译包、术语锁和门禁都跟着它走；脚本不会从文本猜方向。
 - **1381 张卡逐字锁定** —— 每张卡的官方中英文名、类别、属性（稀有度/阵营）、效果文本从 CDPR 官方数据加载并逐字强制，卡牌信息绝不"再翻译"。卡牌数据在安装时拉取（运行 `install.sh` 或 `scripts/build_effect_reference.py --fetch`），不入库——见 NOTICE。
-- **56 个社区卡组名 + 197 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
+- **57 个社区卡组名 + 197 条比赛术语/黑话** —— 中文玩家真正在用的绰号（大金北、孽鬼跳松、赤诚骑士北、状态帝国……），不是直译。
 - **拦住没翻的译文** —— `finish` 拒收还算不上翻译的输出：中→英译文里留着中文、英→中译文仍以英文为主（按占比判断，已知漏洞见 [AGENTS.md](AGENTS.md)）、或与原文一字不差。完整门禁和精简版门禁都查。
 - **黑话/行话注入** —— 源文里的英文黑话（op、brick、tutor、mulligan、on steroids、sweet spot……）会被检测并预注入意向译法，不再翻成看不懂的东西。
 - **修辞与语气保留** —— 比喻、夸张、反讽按*意图*翻译，而非逐字。"loud design"不会变成"太大声"。翻译包还会提醒译者先通读全文再动笔、把指代理清、按目标语言读者的读感来写。
@@ -108,7 +108,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 
 ## 最近更新
 
-当前版本：**v1.0.6**（2026-12-27）。相比 v1.0.5：名字互相包含的两张卡不再搞混。`Melitele` 是单位「梅里泰莉」，`Temple of Melitele` 是神器「梅里泰莉神庙」，是两张不同的卡。pro 和 lite 的翻译包多一节「易混卡名」，flash 的速查表也加了同样的一节。门禁多一类提示 `wrong card`（写错卡），中→英、英→中都查：原文是 `Melitele`、译文写成「梅里泰莉神庙」会被拦（以前中→英方向能直接通过）。更新后多一条要求：中→英原文只写「梅里泰莉神庙」不带版本时，英文要写版本的英文全名。更新 pro 之后要把 lite 和 flash 的文件也拷过去。v1.0.5 把词表里两个会被门禁拦的写法改成能过的（`thin` 写「抽滤 / 压缩」，`cost/fee (SY Tribute)` 写「献金」），门禁少报了照抄的官方效果文字和「抽滤牌组」。v1.0.4 让门禁开始检查留下来的冒号的写法（汉字后面的半角冒号；英文译文里的全角冒号只有完整模式查）；v1.0.3 修了一处误拦：门禁不再把官方卡名「巨人力量腰带」里的「力量」当成禁用词；v1.0.2 给破折号和冒号的规则加了例外；v1.0.1 修了一处让回归测试在 Python 3.10 和 3.11 上跑不起来的语法错误。v1.0.0（第一个打版本号的版本）的要点：
+当前版本：**v1.0.7**（2026-12-28）。相比 v1.0.6：`Melitele deck` 和 `Temple deck` 是两套不同的卡组。`Melitele deck` 是「女神北」（也叫「女神北方」），以单位「梅里泰莉」为核心；`Temple deck` 是「神庙北」，以神器「梅里泰莉神庙」为核心。黑话表原来把它们并成一行（都译「神庙北」），门禁因此把 `Melitele deck` 的正确译名「女神北」拦下，`Temple deck` 则根本不认识。易混卡名在原文里写成小写也认了（`melitele is so strong`）：和大写卡名一样锁，官方中文名必须写对，写成另一张卡报 `wrong card`（以前这两种都能通过）。只对 15 个游戏专名和用它们起名的卡、卡组生效；普通词的小写（`scout`、`siege`）照旧当普通词。更新 pro 之后要把 lite 和 flash 的文件也拷过去。v1.0.6 把名字互相包含的两张卡分开：`Melitele` 是单位「梅里泰莉」，`Temple of Melitele` 是神器「梅里泰莉神庙」，是两张不同的卡。pro 和 lite 的翻译包多一节「易混卡名」，flash 的速查表也加了同样的一节。门禁多一类提示 `wrong card`（写错卡），中→英、英→中都查。更新后多一条要求：中→英原文只写「梅里泰莉神庙」不带版本时，英文要写版本的英文全名。v1.0.5 把词表里两个会被门禁拦的写法改成能过的（`thin` 写「抽滤 / 压缩」，`cost/fee (SY Tribute)` 写「献金」），门禁少报了照抄的官方效果文字和「抽滤牌组」。v1.0.4 让门禁开始检查留下来的冒号的写法（汉字后面的半角冒号；英文译文里的全角冒号只有完整模式查）；v1.0.3 修了一处误拦：门禁不再把官方卡名「巨人力量腰带」里的「力量」当成禁用词；v1.0.2 给破折号和冒号的规则加了例外；v1.0.1 修了一处让回归测试在 Python 3.10 和 3.11 上跑不起来的语法错误。v1.0.0（第一个打版本号的版本）的要点：
 
 - `prepare` 直接打印翻译包；翻译包新增「Context & Expression」一节：先通读全文，同一事物全文用同一个说法。
 - 门禁的两个方向都少了一批误拦（复数卡名、`no-unit`、现起的卡组说法、卡组名里的阵营缩写、中→英的迪迦类卡组名）。
@@ -116,7 +116,7 @@ cp flash/*.md ../gwent-translation-flash/     # 3. 最后更新 flash
 - 删了 `--date` / `--type` 两个参数和几个用不到的脚本——带它们的旧命令会报错；命令统一写 `python3`。
 
 每个版本的更新说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 和 [GitHub Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases)；每处改动的细节在 [references/changelog.md](references/changelog.md)。
-想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.6` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.6-3-g1a2b3c4`）说明比这一版又多了几个提交。
+想知道装的是哪个版本：在 pro 目录里跑 `git describe --tags`。输出正好是 `v1.0.7` 就是这一版；后面带着 `-数字-g哈希`（例如 `v1.0.7-3-g1a2b3c4`）说明比这一版又多了几个提交。
 
 ## 用法
 
@@ -153,7 +153,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # 关键词翻译
 │   ├── category_map.md          # 卡牌类别（遗物、构造体……）
 │   ├── card_attributes_map.md   # 稀有度 + 阵营名/缩写
-│   ├── competitive_terms.md     # 56 个卡组名 + 197 条比赛术语/黑话
+│   ├── competitive_terms.md     # 57 个卡组名 + 197 条比赛术语/黑话
 │   ├── slang_map.md             # 黑话/行话提示（op、brick、tutor……）
 │   ├── effect_text.json         # 官方效果文本（构建期生成，由 build_effect_reference.py 拉取；见 NOTICE）
 │   ├── cn_fuzzy_fixes.md        # 中文错字/缩写修正
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # 构建 card_meta.json（可复现，字节级一致）
 │   ├── lookup.py                # 术语/卡牌查询（词表 + 1381 卡全库）
 │   ├── learn.py                 # 学习新术语
-│   ├── health_check.py          # 完整性检查（126 PASS）
-│   ├── test_rebuild.py          # 行为回归套件（74 用例）
+│   ├── health_check.py          # 完整性检查（128 PASS）
+│   ├── test_rebuild.py          # 行为回归套件（76 用例）
 │   └── _shared.py               # 共享逻辑（TermAuthority、run_utf8）
 ├── lite/                    # 精简版 skill（聊天翻译）
 │   ├── SKILL.md                 # 精简版 skill 工作流（聊天翻译）

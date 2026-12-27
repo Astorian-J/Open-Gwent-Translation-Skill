@@ -310,13 +310,39 @@ wrong card: 「梅里泰莉神庙」→ 「梅里泰莉」 — 「梅里泰莉�
 What the source names is read from its lock (`cards_named_in_lock`) and, where
 the source is at hand, from the source itself. A card the lock holds by a
 version, by its base or by an abbreviation is named, and so is one the source
-writes in a spelling the lock does not take — crow messenger, lowercase
-(`_not_in_source`; the lock takes a name only as the table spells it). Only a
-card that is in neither is reported. The shorter card, the one the source is
-said to name, has to be one the source writes by name — as the card table
-spells it, in its regular plural or possessive, or by a known alias or
-abbreviation (`_names_its_card`); a misspelt name the lock guessed at is no
-ground for "the source says".
+writes in a spelling the lock does not take — crow messenger, lowercase; gn,
+a lowercase abbreviation that stands as a word of its own (`_not_in_source`;
+the lock takes a name only as the table spells it, save where it is the
+game's own, below). Only a card that is in neither is reported. An
+abbreviation written inside Chinese — a Han character beside it, a run of
+whitespace aside — is not read there: whether that names a deck (GN卡组, GN
+卡组) or not (GN很强) is in no table, and the source says what its lock says.
+It is a word of its own only where no Han character stands on either side
+that way: GN，孽鬼也强 names the card, 孽鬼和 GN，都很强 does not. The shorter card, the one the source is said to name, has to be one
+the source writes by name — as the card table spells it, in its regular
+plural or possessive, or by a known alias or abbreviation (`_names_its_card`);
+a misspelt name the lock guessed at is no ground for "the source says".
+
+A card whose name is the game's own is locked from a lowercase mention too
+(owner's ruling, 2026-12-27: 小写也要认): the 15 look-alike cards of
+`_shared.LOWERCASE_CARD_NAMES` — melitele, nekker, sihil, ciri, ard feainn,
+the witcher-school cards — and every card and deck named with one of them,
+masterful sihil, nekker warrior, melitele deck (`TermAuthority.get_all_for_text`
+and `lookup_names`). Nothing else are they the names of, which is what sets
+them apart from the other 29 look-alike cards, ordinary words (scout, siege,
+congregation). They are locked as the table's spelling of them is: in the
+lock table of the pack, their official Chinese required, a look-alike card
+reported. A name inside a longer name is not locked on its own, as for any
+card (`_drop_subsumed`): melitele deck is the deck, nekker warrior that card.
+
+A name glued into an address, a handle, a tag or an identifier is not a
+mention of the card, whatever its case: the lock builder blanks those before
+it reads the text (`_without_glued_names`, positions kept) — u/melitele_fan,
+#Nekker, sihil2026, …/melitele-guide. A translation copies them as they are.
+Nekker/Melitele is two names. An underscore glues the name into an
+identifier only with a letter or a digit beyond it — before the name, with a
+tag's # or a mention's @ as well: _Nekker_ is Markdown emphasis, and the name
+is a word of its own; #_Nekker_ is a tag.
 
 A deck name that holds a card's name does not make the source name that card:
 GN deck is 黄金孽鬼像卡组, but a translation that then writes 黄金孽鬼像 as a
@@ -345,15 +371,18 @@ ordinary phrase, not the card — offering to the sea, amphibious assault,
 siege towers — which is the table's own rule for a lowercase name, on the one
 part that cannot be an ordinary phrase.
 
-Three limits are known. A source that writes the shorter card in lowercase
-(melitele) locks nothing, so no wrong card is reported for it. A misspelt
-name in the source is not locked either. And where the source names one
-version of the longer card, a translation that writes the base for the
-shorter card elsewhere (「梅里泰莉和梅里泰莉神庙」 for Melitele and Temple of
-Melitele: Congregation) gets the ambiguous-name advice, not a wrong card: the
-source does name the longer card. A look-alike card whose shorter card's words the English text does not
-spell as the table has them (The Temple of melitele, Golden nekker, TEMPLE OF
-MELITELE) is not reported, by the rule above.
+Limits are known. A card name in lowercase locks nothing but where its name
+is the game's own, as above: scout, siege tower and congregation decks are
+the words, and nothing is locked, listed or reported for them; so is a deck
+name that holds none of the 15 names (temple deck locks nothing, Temple deck
+does). A misspelt name in the source is not locked either. And where the
+source names one version of the longer card, a translation that writes the
+base for the shorter card elsewhere (「梅里泰莉和梅里泰莉神庙」 for Melitele and
+Temple of Melitele: Congregation) gets the ambiguous-name advice, not a wrong
+card: the source does name the longer card. A look-alike card whose shorter
+card's words the English text does not spell as the table has them (The
+Temple of melitele, Golden nekker, TEMPLE OF MELITELE) is not reported, by
+the rule above.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json

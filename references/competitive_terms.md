@@ -243,7 +243,8 @@
 | Eist Warriors | 埃斯特征战 | lerio2 article |
 | Selfwound Armor Nekker | 孽鬼自残 | lerio2 article |
 | Inspired Zeal Viraxas (Homelander deck) | 大金北 | lerio2 article |
-| Melitele / Temple decks | 神庙北 | lerio2 article |
+| Melitele deck | 女神北 | 以单位「梅里泰莉」为核心的北方卡组，也叫「女神北方」；和 Temple deck 不是一套（用户裁决，2026-12-27） |
+| Temple deck | 神庙北 | 以神器「梅里泰莉神庙」为核心的北方卡组；和 Melitele deck 不是一套（用户裁决，2026-12-27） |
 | Tactical Decision Constructs | 帝国构造体（战术决策领袖） | lerio2 article |
 | Enslave 6 Assimilate | 抓6 | lerio2 article |
 | Aristocrats | 状态帝国 | lerio2 article |

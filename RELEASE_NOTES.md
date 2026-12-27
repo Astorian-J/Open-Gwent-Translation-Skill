@@ -5,6 +5,46 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.7 — 2026-12-28
+
+这一版做两件事，都是仓库主人 2026-12-27 定的：**`Melitele deck` 和 `Temple deck` 是两套不同的卡组**；**易混卡名在原文里写成小写也认**。
+
+**女神北和神庙北是两套卡组**
+
+- `Melitele deck` 是「女神北」（也叫「女神北方」），以单位「梅里泰莉」为核心的北方卡组。`Temple deck` 是「神庙北」，以神器「梅里泰莉神庙」为核心。
+- 上一版的黑话表把它们并成了一行（`Melitele / Temple decks`，都译「神庙北」）。后果是：原文 `Temple decks are still strong.` 什么都不锁；原文 `Melitele decks are still strong.` 被当成单位 `Melitele`，正确译文「女神北还是很强。」反被拦下，要求写「梅里泰莉」；中→英原文「神庙北」也不能写成 `Temple deck is still strong.`。
+- 现在两行各锁各的：写对能过，把一套写成另一套会被拦，中→英、英→中都查。lite 和 flash 的速查表里都加了这两行。
+
+**易混卡名写成小写也认**
+
+- 上一版的规则是「卡名写成小写就是普通短语，不当卡名」，对 `melitele`、`nekker`、`sihil` 这类游戏专名是错的：原文 `melitele is so strong.` 什么都不锁，译文写成「梅里泰莉神庙：众祷很强」能直接通过，写成「梅莉泰莉」（字是错的）也能通过。
+- 现在 15 个游戏专名小写也锁：`melitele`、`nekker`、`sihil`、`ciri`、`fisstech`、`foglet`、`ard feainn`、`svalblod`、`baccalà`、`melusine`、`dimun pirate` 和熊、猫、狮鹫、毒蛇四个学派的猎魔人。用它们起名的卡和卡组也一样（`masterful sihil`、`nekker warrior`、`melitele deck`）。锁了以后和大写卡名一样：翻译包的锁表里有，官方中文名必须写对，写成名字更像的另一张卡报 `wrong card`。
+- 普通英语词的卡名（`scout`、`siege`、`congregation`）不变：小写时就是那个词。
+- 贴在用户名、话题标签、链接和标识符里的卡名不算提到卡（`u/melitele_fan`、`#nekker`、`sihil2026`），译文照抄不会被拦。大写卡名也一并照此处理：以前 `u/Melitele_fan` 会要求译文里有「梅里泰莉」。
+
+**更新后要注意**
+
+- 门禁比 `v1.0.6` 多拦两类：把一套卡组写成另一套；小写的易混卡名没写官方中文名，或写成了另一张卡。
+- 17 篇真实译文里，判定的通过与否都不变。提示只多 1 条，在 6 月评论帖的一篇译文里：原文写了 `Temple decks`，译文里没有「神庙北」。另一篇把两套卡组并写成了「神庙北 (Melitele / Temple decks)」，按现在的词表这是并错了，提示数没变。
+- 两个已知的地方没动：两个卡组名同时出现在原文里时，译文把它们对调着写，门禁查不出来（术语只查有没有，不查位置，所有术语都这样）；`temple deck` 全小写时不锁（`temple` 是普通词），`melitele deck` 小写则锁。
+- 中→英原文里缩写挨着汉字写卡名时（如「GN很强」），门禁仍会把正确的译文报成写错卡。这是 `v1.0.6` 就有的，这一版没修；缩写后面是标点的（「GN，孽鬼也强。」）现在不报了。
+- 上一版留给仓库主人的三件里，两件由这一版解决（`Melitele` 一律当单位，不以卡组为例外；小写的短名卡）。剩下的一件是 `v1.0.5` 的两处（原文出现 `Sabbath` 或字面的 `cost/fee` 时没有能过的写法），还在。
+
+### English summary
+
+- v1.0.7 does two things, both decided by the repository owner on 2026-12-27: Melitele deck and Temple deck are two different decks, and a look-alike card is recognized when the source writes it in lowercase.
+- Melitele deck is 女神北 (also 女神北方), the Northern Realms deck built on the unit 梅里泰莉; Temple deck is 神庙北, the one built on the artifact 梅里泰莉神庙. The slang table had the two as one row (神庙北 for both): Melitele decks were locked as the card Melitele, so the correct 女神北 was blocked, and Temple deck was not known at all. Each deck is locked on its own now, in both directions; the lite and flash quick tables list both.
+- A look-alike card whose name is the game's own is locked from a lowercase mention too: 15 names (melitele, nekker, sihil, ciri and eleven more) and every card and deck named with one of them (masterful sihil, nekker warrior, melitele deck). They are locked as the table's spelling of them is: in the lock table of the pack, the official Chinese required, the other card written for it reported as a wrong card. Before, "melitele is so strong." locked nothing, and 梅里泰莉神庙 — or a misspelt 梅莉泰莉 — passed for it. The 29 look-alike cards that are ordinary English words (scout, siege, congregation) keep the old rule: in lowercase they are the words.
+- A card name glued into a handle, a tag, a link or an identifier is not a mention of the card (u/melitele_fan, #nekker, sihil2026): a translation that copies it is not blocked. This holds for the table's spelling of a name too: before, u/Melitele_fan made the gate demand 梅里泰莉.
+- After updating: the gate blocks two more things — one deck written for the other, and a lowercase look-alike card without its official Chinese or written as the other card. On the owner's 17 real translations the verdicts are unchanged and there is one new report, on a June review translation that leaves Temple decks without their deck name.
+- Not changed: with both decks in one source, a translation that swaps the two names passes, as for any two locked terms; temple deck in lowercase locks nothing (temple is an ordinary word), melitele deck does.
+- Not fixed, there since v1.0.6: a Chinese source that names a card by its abbreviation (GN很强) still gets a correct translation reported as a wrong card.
+- Still waiting for the owner: the two dead ends left by v1.0.5 (Sabbath, a literal cost/fee).
+
+### 怎么更新到这一版
+
+先更新 pro（`git pull`，或重跑 `install.sh`），再把 `lite/` 和 `flash/` 里的 Markdown 文件拷到 lite、flash 的安装目录：lite 的两份文档和 flash 的速查表改了。更新后 `git describe --tags` 输出正好是 `v1.0.7` 就是这一版。
+
 ## v1.0.6 — 2026-12-27
 
 这一版把两张容易搞混的卡分开：**`Melitele` 是单位「梅里泰莉」，`Temple of Melitele` 是神器「梅里泰莉神庙」，是两张不同的卡**。同一类的情况也一起处理了：一张卡的名字整段含在另一张卡的英文名里。

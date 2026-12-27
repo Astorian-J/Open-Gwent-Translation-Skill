@@ -102,9 +102,10 @@ article — read it before translating; you do not need to open the file. It con
   English names — take any of the listed ones; no lookup needed.
 - **Look-alike card names [COPY]** — different cards whose names share words: `Melitele` is the
   unit 梅里泰莉, `Temple of Melitele` the artifact 梅里泰莉神庙：众祷 / 朝圣; `Knight-Errant` is
-  游侠骑士, `Toussaintois Knight-Errant` another card. When the source names the shorter one,
-  the section says which card that is, with its type, and which longer-named card the source
-  did **not** name: do not write that one. `finish` blocks it as `wrong card`.
+  游侠骑士, `Toussaintois Knight-Errant` another card. When the source names the shorter one —
+  in lowercase too (`melitele`) — the section says which card that is, with its type, and
+  which longer-named card the source did **not** name: do not write that one. `finish` blocks
+  it as `wrong card`.
 - **Pending terms [JUDGE]** — not in the reference database (it was searched); translate by judgment (`finish` records new terms itself).
 - **Official card effect text [COPY]** — copy verbatim; do not paraphrase.
 - **Slang hints [JUDGE]** — translate by intended register (e.g. "on steroids" → 加强版), not literally.
