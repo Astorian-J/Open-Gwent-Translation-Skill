@@ -11,7 +11,7 @@
 
 **翻译前就告诉译者这是两张卡**
 
-- pro 和 lite 的翻译包多一节「易混卡名」（Look-alike Card Names）。原文写到名字较短的那张卡时，这一节列出它是什么（「梅里泰莉（单位）」），以及名字更长、原文没提的另一张（「Temple of Melitele → 梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣（神器）」），并写明别写进译文。
+- pro 和 lite 的翻译包多一节「易混卡名」（Look-alike Card Names）。原文写到名字较短的那张卡时，这一节列出它是什么（「梅里泰莉（单位）」），以及名字更长、原文没提的另一张（「Temple of Melitele → 梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣（神器）」），并写明别把它单独写成一张卡。
 - flash 没有翻译包，速查表里加了同样的一节，列了 `Melitele`、`Knight-Errant`、`Nekker`、`Sihil`、`Ard Feainn` 五张。
 - 规则是通用的，从卡库现算：一张官方卡的英文名整词含在另一张官方卡的英文名里，两张就都列出来。现在的卡库里这样的卡名有 44 个、共 77 对。拿仓库主人的 17 篇真实文章量过，12 篇会多出这一节，每篇 1 到 4 行。
 
@@ -39,9 +39,10 @@
 - A deck name that holds a card's name is the deck's: Nekker and GN deck in the source, 孽鬼 and 黄金孽鬼像卡组 in the translation, is not a wrong card.
 - The rule is general and comes from the card table: 44 card names are held by other card names, in 77 pairs. On the owner's 17 real articles, 12 packs gain the section, with 1 to 4 rows each.
 - The gate has a new report, wrong card, in both directions and under finish --lite. EN→CN used to report 梅里泰莉神庙 written for Melitele as an ambiguous name and to send the translator to a version of a card the source never mentions; the report now names both cards and their types. CN→EN used to let it pass: 梅里泰莉神庙 was locked as the unit Melitele.
+- CN→EN reads the English as a translation writes a name: the words that are the shorter card's own as the table spells them, the rest in any case. A phrase with those words in lowercase (offering to the sea, siege towers) is not the card; neither is a name that does not spell them as the table has them (The Temple of melitele, TEMPLE OF MELITELE).
 - After updating: a Chinese source that writes 梅里泰莉神庙 without a version now has to be translated with a full version name in English. On the owner's 17 real translations the verdicts are unchanged and there is one new report, on a real error (Toussaintois Knight-Errant written for Knight-Errant).
 - Measured with 17 sub-agents translating the same eight lines: none wrote the Temple for Melitele with the old pack or with the new one, so the section's effect on wrong cards could not be measured. With the old flash tables three of three wrote the name wrong (梅莉泰莉 with the English kept) and got Sihil and Ard Feainn wrong too; with the new tables three of three got all five cards right.
-- Not solved, for the owner to decide: the community sometimes writes Melitele for the Temple decks; and the two dead ends left by v1.0.5 (Sabbath, a literal cost/fee).
+- Not solved, for the owner to decide: the community sometimes writes Melitele for the Temple decks; a source that writes the shorter card in lowercase (melitele) locks nothing, so no wrong card is reported for it; and the two dead ends left by v1.0.5 (Sabbath, a literal cost/fee).
 
 ### 怎么更新到这一版
 
