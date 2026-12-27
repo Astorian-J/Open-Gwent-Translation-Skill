@@ -183,9 +183,13 @@ Geralt / Regis / Triss / Yennefer / Ciri 这类基础名一张卡有好几个版
 | Yennefer | 叶奈法：咒术师 / 叶奈法：幻术师 / 叶奈法：未卜先知 |
 | Ciri | 希里 / 希里：冲刺 / 希里：新星 |
 | Temple of Melitele | 梅里泰莉神庙：众祷（神器）/ 梅里泰莉神庙：朝圣（神器）——和单位 Melitele「梅里泰莉」是两张卡，见下一节 |
+| Treant Mantis | 树人螳螂：拟态（神器）/ 树人螳螂：出击（单位） |
 | Roche | 弗农·罗契（人名卡，2 战 9 人口不忠间谍，GN 北方核心）/ 罗契：冷酷之心（4 战 12 人口直伤+蓝衣铁卫）——两张都常见，别默认名气大的那张 |
 
 中→英方向反过来：裸基础名写基础名的英文即可（杰洛特 → Geralt、希里 → Ciri），不用选版本。
+例外是上面两个自己不是卡的基础名：`Temple of Melitele`（「梅里泰莉神庙」）和 `Treant Mantis`（「树人螳螂」）
+要写版本的英文全名（`Temple of Melitele: Congregation` 或 `Temple of Melitele: Pilgrimage`；
+`Treant Mantis: Stalk` 或 `Treant Mantis: Strike`），拿不准版本就 lookup 查证。
 
 ### 名字含在别的卡名里的不同卡（别把一张写成另一张）
 

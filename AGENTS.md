@@ -253,6 +253,10 @@ apart — the unit 梅里泰莉 and the artifact 梅里泰莉神庙. The lock ro
 says `Melitele | 梅里泰莉` and nothing about the Temple; the pack puts this
 list in its own section (`translate.py build_pack`). Versions of one ambiguous
 base the source does not name are one entry, under the base's English name.
+Two kinds of card are left out of the list: one the source mentions in a
+spelling the lock does not take (crow messenger, lowercase), and one a deck
+name of the lock holds (`_covered_by_deck_names`: Golden Nekker by GN deck,
+黄金孽鬼像卡组) — the lock has the translator write that name, card and all.
 
 ### `check_translation.py`
 
@@ -303,24 +307,40 @@ file to keep in step. The source says `Melitele` and the translation wrote
 wrong card: 「梅里泰莉神庙」→ 「梅里泰莉」 — 「梅里泰莉神庙」 is Temple of Melitele (神器), which the source does not name. The source says Melitele = 「梅里泰莉」 (单位): a different card
 ```
 
-What the source names is read from its lock (`cards_named_in_lock`), never
-from the spellings of the source: a card it names by a version, by its base or
-by an abbreviation is named, and only a card with nothing of it in the lock is
-reported. The named card itself has to be one the source writes by name — as
-the card table spells it, in its regular plural or possessive, or by a known
-alias or abbreviation (`_names_its_card`); a misspelt name the lock guessed at
-is no ground for "the source says". A look-alike card the source names through
-a deck name of the lock counts as named: GN deck is 黄金孽鬼像卡组, and Golden
-Nekker Movement holds Golden Nekker. Nor is a name the translation shows only
-inside a longer known name the translation naming the card — 黄金孽鬼像 in
-黄金孽鬼像卡组, Golden Nekker in Golden Nekker Movement (`stands_alone`,
-`_first_outside`); the term lock judges those, and a chain of look-alike cards
-is reported once, for the card that stands in the text. EN→CN reads the
-translation without the official ability sentences quoted word for word
-(they name cards). Where the
-text shows an ambiguous base alone (梅里泰莉神庙), the ambiguous-name check
-leaves that base to this one: its advice — pick a version of that card —
-would send the translation further from a source that never names the card.
+What the source names is read from its lock (`cards_named_in_lock`) and, where
+the source is at hand, from the source itself. A card the lock holds by a
+version, by its base or by an abbreviation is named, and so is one the source
+writes in a spelling the lock does not take — crow messenger, lowercase
+(`_not_in_source`; the lock takes a name only as the table spells it). Only a
+card that is in neither is reported. The shorter card, the one the source is
+said to name, has to be one the source writes by name — as the card table
+spells it, in its regular plural or possessive, or by a known alias or
+abbreviation (`_names_its_card`); a misspelt name the lock guessed at is no
+ground for "the source says".
+
+A deck name that holds a card's name does not make the source name that card:
+GN deck is 黄金孽鬼像卡组, but a translation that then writes 黄金孽鬼像 as a
+card of its own has named a card the source never did. Nor is a name the
+translation shows only inside a longer known name the translation naming the
+card — 黄金孽鬼像 in 黄金孽鬼像卡组, Golden Nekker in Golden Nekker Movement
+(`stands_alone`, `_first_outside`); the term lock judges those, and a chain of
+look-alike cards is reported once, for the card that stands in the text.
+
+An ambiguous base written alone (梅里泰莉神庙) is a wrong card only where the
+source names none of that base's versions. Where it names one, the text has a
+version to pick and the ambiguous-name check says so; only in the first case
+does that check leave the base to this one, its advice there — pick a version
+of that card — being what would send the translation further from a source
+that never names the card.
+
+EN→CN reads the translation without the official ability sentences quoted
+word for word (they name cards). CN→EN reads the English as a text may write a
+name: in any case and with a regular plural on any word (`_mentioned`: the
+temple of Melitele, Temples of Melitele), since the lock is satisfied by the
+word Melitele inside each of them and nothing else would report them. Two
+limits are known: a source that writes the shorter card in lowercase
+(melitele) locks nothing, so no wrong card is reported for it, and a misspelt
+name in the source is not locked either.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json
@@ -641,7 +661,8 @@ All translation rules and data live in `references/`:
   source_text=None, lock=None)` reports a wrong card only with `lock`, the
   context lock of the source (`load_lock(lock_path, source_path, direction)`);
   without one the check runs as it did before v1.0.6. `locked_phrases` is
-  `extract_cn_variants(lock)`.
+  `extract_cn_variants(lock)`. Pass `source_text` too: the wrong-card check
+  reads the source for a card it mentions in a spelling the lock does not take.
 - Always pass `--source source.md` to `completeness_guard.py` so that term
   authority enforcement runs.
 - Use the `term_authority.locked_terms` block from `auto_pipeline.py pre` as the
