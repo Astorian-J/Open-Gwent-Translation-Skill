@@ -207,9 +207,11 @@ def check_lookalike_names(ref_dir: Path) -> list[tuple[str, str]]:
     if not (ref_dir / "card_names_4lang.json").exists():
         return [("INFO", "look-alike cards: card_names_4lang.json 未构建，跳过")]
     try:
-        from _shared import card_meta, lookalike_cards
+        from _shared import lookalike_cards
         index = lookalike_cards(ref_dir)
-        meta = card_meta()
+        # The table of the same directory, not the one _shared caches for the
+        # checkout it runs from: the two are one table only when they are.
+        meta = json.loads((ref_dir / "card_meta.json").read_text(encoding="utf-8"))
         untyped = sorted({en for short, longer in index.items() for en in (short, *longer)
                           if not meta.get(en.lower().strip(), {}).get("type")})
     except Exception as exc:  # noqa: BLE001

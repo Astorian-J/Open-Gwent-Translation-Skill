@@ -268,8 +268,9 @@ def pre_translation(source_path: Path, direction: str, verbose_terms: bool = Fal
     # official cards hold (Melitele by Temple of Melitele), and those of them
     # the source does not name, each with its type. The lock row says Melitele
     # is 梅里泰莉 and nothing more; the unit was taken for the artifact
-    # 梅里泰莉神庙 (user's report, 2026-12-27).
-    lookalikes = lookalike_hints(lock)
+    # 梅里泰莉神庙 (user's report, 2026-12-27). The source is handed in beside
+    # its lock: a card the source mentions in lowercase is not called unnamed.
+    lookalikes = lookalike_hints(lock, source_path.read_text(encoding="utf-8"))
 
     card_refs = [{"english": en, "chinese": cn} for en, cn in quick_ref]
     ta_report = term_authority

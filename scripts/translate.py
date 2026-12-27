@@ -569,11 +569,11 @@ def build_pack(source_path: Path, direction: str, pre_data: dict, lock_built: bo
         L.append("")
         if is_encn:
             L.append("原文写的是第一列的卡，译文用第二列（第一列是歧义基础名的，版本按上一节选）。")
-            L.append("第三列是另一张卡，名字更长，原文没有提，别写进译文：")
+            L.append("第三列是别的卡，名字更长，原文没有提，别写进译文：")
             L.append("")
             L.append("| In the source | Translate as | Not this card |")
         else:
-            L.append("原文写的是第一列的卡，译文用第二列。第三列是另一张卡，英文名更长，原文没有提，别写进译文：")
+            L.append("原文写的是第一列的卡，译文用第二列。第三列是别的卡，英文名更长，原文没有提，别写进译文：")
             L.append("")
             L.append("| 原文 | Translate as | Not this card |")
         L.append("|---|---|---|")

@@ -746,8 +746,8 @@ def check_translation(
     # were not translated to English. The EN->CN checks below all assume a
     # Chinese output and would false-positive on English text. The wrong-card
     # check reads English here, so it comes first.
-    wrong_cards = wrong_lookalike_cards(text, lock, direction) if lock else []
     if direction == "cnen":
+        wrong_cards = wrong_lookalike_cards(text, lock, direction, source_text) if lock else []
         return (check_chinese_residue(text)
                 + [_wrong_card_issue(hit, direction) for hit in wrong_cards] + issues, [])
 
@@ -830,12 +830,14 @@ def check_translation(
 
     # 5b. Check look-alike cards: one the source never names (the source says
     #     Melitele, the unit 梅里泰莉) written for one it does (Temple of
-    #     Melitele, 梅里泰莉神庙). Read on the translator's own words: an
-    #     official ability sentence names cards. Where the text shows the
+    #     Melitele, 梅里泰莉神庙). The source is read beside its lock, so a
+    #     card the source mentions in a spelling the lock does not take
+    #     (crow messenger, lowercase) is not called unnamed. Read on the
+    #     translator's own words: an official ability sentence names cards. Where the text shows the
     #     ambiguous base alone, the check below leaves that base to this one:
     #     its advice — pick a version of this card — would send the
     #     translation further from a source that never names that card.
-    wrong_cards = wrong_lookalike_cards(own, lock, direction) if lock else []
+    wrong_cards = wrong_lookalike_cards(own, lock, direction, source_text) if lock else []
     wrong_bases = {hit["base_cn"] for hit in wrong_cards if hit["base_cn"]}
     issues.extend(_wrong_card_issue(hit, direction) for hit in wrong_cards)
 

@@ -2746,6 +2746,24 @@ def get_card_name_corrections(ref_dir: "Path | str | None" = None) -> dict[str, 
 _lookalike_cache: dict[str, dict[str, tuple[str, ...]]] = {}
 
 
+def _whole_words(name: str) -> "re.Pattern[str]":
+    """``name`` as one whole name, in any case: not glued to a letter or an
+    apostrophe, so Crow is not held by Crowmother or by Crow's-eye."""
+    return re.compile(r"(?<![A-Za-z'])" + re.escape(name) + r"(?![A-Za-z'])", re.IGNORECASE)
+
+
+def _mentioned(name: str) -> "re.Pattern[str]":
+    """``name`` as a text may mention it: in any case, with a regular plural on
+    any of its words, a hyphen or any whitespace between the words, and quotes
+    as typed (temples of Melitele, TEMPLE OF MELITELE). For reading a text for
+    a name of the card table, not for locking one: a word of the table written
+    in lowercase is the ordinary phrase when a source is locked."""
+    words = [word for word in re.split(r"[\s\-\u2013\u2014]+", name.translate(_QUOTE_NORM)) if word]
+    return re.compile(r"(?<![A-Za-z])"
+                      + r"[\s\-\u2013\u2014]+".join(re.escape(word) + r"(?:e?s)?" for word in words)
+                      + r"(?![A-Za-z])", re.IGNORECASE)
+
+
 def lookalike_cards(ref_dir: "Path | str | None" = None) -> dict[str, tuple[str, ...]]:
     """Official cards whose English name holds another official card's name as
     whole words, by that shorter card (both as the card table spells them):
@@ -2770,7 +2788,7 @@ def lookalike_cards(ref_dir: "Path | str | None" = None) -> dict[str, tuple[str,
         holders = set.intersection(*(by_token[t] for t in tokens)) if tokens else set()
         if len(holders) < 2:
             continue
-        whole = re.compile(r"(?<![A-Za-z'])" + re.escape(short) + r"(?![A-Za-z'])", re.IGNORECASE)
+        whole = _whole_words(short)
         longer = sorted(
             (en for en in holders
              if en != short and not en.lower().startswith(short.lower() + ":") and whole.search(en)),
@@ -2829,13 +2847,12 @@ def cards_named_in_lock(lock: dict) -> dict[str, tuple[str, dict]]:
     -> (the term as the source writes it, the lock's entry for the card). An
     ambiguous base counts for the base and for each of its versions.
 
-    A look-alike card counts as named through a deck name of the lock too:
-    GN deck is 黄金孽鬼像卡组, and Golden Nekker Movement holds Golden Nekker.
-    The translation then writes that deck name as the lock says, and the
-    card's Chinese in it is the deck's, not the translation naming the card.
+    Cards only. A deck name that holds a card's name does not make the source
+    name that card: GN deck is 黄金孽鬼像卡组, and Golden Nekker Movement holds
+    Golden Nekker, but a translation that then writes 黄金孽鬼像 as a card of
+    its own has named a card the source never did.
     """
     named: dict[str, tuple[str, dict]] = {}
-    decks: list[tuple[str, str]] = []
     for term, info in ((lock or {}).get("terms", {}) or {}).items():
         canonical = str(info.get("canonical_en") or "").strip()
         status = info.get("status", "pending")
@@ -2844,25 +2861,49 @@ def cards_named_in_lock(lock: dict) -> dict[str, tuple[str, dict]]:
         elif status in ("confirmed", "auto_locked") and info.get("type") == "card":
             ens = [canonical]
         else:
-            if status in ("confirmed", "auto_locked"):
-                decks.append((canonical, str(info.get("cn") or "")))
             continue
         for en in ens:
             if en:
                 named.setdefault(en.lower(), (term, info))
-    if decks:
-        cards = get_card_names_index()
-        for longer in lookalike_cards().values():
-            for en in longer:
-                if en.lower() in named:
-                    continue
-                cn = cards[en.lower()][1]
-                whole = re.compile(r"(?<![A-Za-z'])" + re.escape(en) + r"(?![A-Za-z'])", re.IGNORECASE)
-                hit = next((info for deck_en, deck_cn in decks
-                            if (cn != deck_cn and cn in deck_cn) or whole.search(deck_en)), None)
-                if hit is not None:
-                    named[en.lower()] = (en, hit)
     return named
+
+
+def _not_in_source(others: tuple[str, ...], source_text: str | None) -> tuple[str, ...]:
+    """The cards of ``others`` that the source does not mention in any spelling
+    (crow messenger, lowercase). The lock takes a card only as the card table
+    spells it, and a source may write a name in lowercase; the pack and the
+    gate read the source for them, so that neither calls unnamed a card that
+    is there."""
+    if not source_text:
+        return others
+    source = source_text.translate(_QUOTE_NORM)
+    return tuple(en for en in others if not _mentioned(en).search(source))
+
+
+def _covered_by_deck_names(lock: dict, cards: dict[str, tuple[str, str]]) -> set[str]:
+    """Look-alike cards that a deck name or a term of the lock holds, English
+    lowercased: Golden Nekker by GN deck (黄金孽鬼像卡组) and by Golden Nekker
+    Movement — also where that is one of the English names a Chinese deck
+    name takes (孽鬼跳松: GN Movement, Golden Nekker Movement). The pack
+    leaves them out: the lock has the translator write that name, card and
+    all. The card's name has to stand as whole words in the term, not glued
+    to other letters."""
+    terms: list[tuple[str, str]] = []
+    for info in ((lock or {}).get("terms", {}) or {}).values():
+        if info.get("status") not in ("confirmed", "auto_locked", "ambiguous") or info.get("type") == "card":
+            continue
+        names = [str(info.get("canonical_en") or "")] + [str(v.get("en") or "") for v in info.get("variants", [])]
+        terms += [(en, str(info.get("cn") or "")) for en in names if en]
+    if not terms:
+        return set()
+    covered: set[str] = set()
+    for longer in lookalike_cards().values():
+        for en in longer:
+            cn = cards[en.lower()][1]
+            whole = _whole_words(en)
+            if any(cn != deck_cn and cn in deck_cn or whole.search(deck_en) for deck_en, deck_cn in terms):
+                covered.add(en.lower())
+    return covered
 
 
 def _names_its_card(term: str, info: dict, ta: "TermAuthority") -> bool:
@@ -2932,22 +2973,31 @@ def unnamed_lookalikes(lock: dict) -> list[dict]:
     return rows
 
 
-def lookalike_hints(lock: dict) -> list[dict]:
+def lookalike_hints(lock: dict, source_text: str | None = None) -> list[dict]:
     """What the pack lists of a source's look-alike cards, one row per named
     card: {english, chinese, type, others}, an entry of `others` being
     {english, chinese, type}. Where the source names none of the versions of
     an ambiguous base, they are one entry under the base's English name, with
     every version's Chinese (Temple of Melitele, 梅里泰莉神庙：众祷 /
     梅里泰莉神庙：朝圣); `type` is a card_type() name.
+
+    ``source_text`` is the source, when the caller has it. Two kinds of card
+    are left out of `others`: one the source mentions in a spelling the lock
+    does not take (_not_in_source), and one a deck name of the lock holds
+    (_covered_by_deck_names) — the lock has the translator write that name.
     """
     ta = get_term_authority()
     index = get_card_names_index()
+    covered = _covered_by_deck_names(lock, index)
     rows: list[dict] = []
     for row in unnamed_lookalikes(lock):
+        others_en = [en for en in _not_in_source(row["others"], source_text) if en.lower() not in covered]
+        if not others_en:
+            continue
+        unnamed = {en.lower() for en in others_en}
         others: list[dict] = []
         shown_bases: set[str] = set()
-        unnamed = {en.lower() for en in row["others"]}
-        for en in row["others"]:
+        for en in others_en:
             cn = index[en.lower()][1]
             kind = card_type(en)
             base = en.lower().partition(":")[0].strip()
@@ -2978,49 +3028,59 @@ def _first_outside(text: str, pattern: "re.Pattern[str]", longer: list["re.Patte
     return None
 
 
-def wrong_lookalike_cards(text: str, lock: dict | None, direction: str) -> list[dict]:
+def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
+                          source_text: str | None = None) -> list[dict]:
     """Look-alike cards the translation names that the source never names.
 
     The source says Melitele and the translation writes 梅里泰莉神庙, or the
     other way round 「梅里泰莉」 and Temple of Melitele: a different card. What
-    the source names in any form the lock knows is never reported (see
-    unnamed_lookalikes), so this reads the lock, not the spellings of the
-    source. ``text`` is the translation in its target language; for EN->CN
+    the source names is never reported: a card in its lock in any form the
+    lock knows (see unnamed_lookalikes), and — where ``source_text`` is given
+    — a card it mentions in a spelling the lock does not take, lowercase
+    (crow messenger). So this reads the lock and the source, not the lock
+    alone. ``text`` is the translation in its target language; for EN->CN
     without the official ability sentences it quotes word for word, which
     name cards. A name the translation shows only inside a longer known name
     is not it naming the card: 黄金孽鬼像 in the deck name 黄金孽鬼像卡组,
     Golden Nekker in Golden Nekker Movement. The term lock judges those.
 
+    An ambiguous base written alone (梅里泰莉神庙) is reported only where the
+    source names none of that base's versions. Where it names one, the text
+    has a version to pick, and the ambiguous-name check says so.
+
     Each hit: term (the card the source names, English), expected_cn (its
-    Chinese; "" for an ambiguous base), type and written_type (card_type()
-    names), written (what the translation shows), written_en and written_cn
-    (the card that is), and base_cn (the ambiguous base a Chinese text wrote
-    alone, 梅里泰莉神庙; "" when it did not) — the cue for the ambiguous-name
-    check to leave that base to this one.
+    Chinese, the base's Chinese for an ambiguous base), type and written_type
+    (card_type() names), written (what the translation shows), written_en and
+    written_cn (the card that is), and base_cn (the ambiguous base a Chinese
+    text wrote alone, 梅里泰莉神庙; "" when it did not) — the cue for the
+    ambiguous-name check to leave that base to this one.
     """
     validate_direction(direction)
     if not lock:
         return []
     index = get_card_names_index()
     ta = get_term_authority()
+    text = text.translate(_QUOTE_NORM)
     known_cn = [cn for cn in ta.cn_entries if "/" not in cn]
     deck_names = sorted({name for entry in ta._entries.values() if entry.get("type") != "card"
                          for name in (entry["canonical_en"], *entry.get("aliases", [])) if name})
     hits: list[dict] = []
     for row in unnamed_lookalikes(lock):
+        others = _not_in_source(row["others"], source_text)
+        if not others:
+            continue
         shown: set[str] = set()
         done_bases: set[str] = set()
-        for other in row["others"]:
+        for other in others:
             base_lower = other.lower().partition(":")[0].strip()
             versions = ta._ambiguous.get(base_lower, []) if ":" in other else []
             if versions and base_lower in done_bases:
                 continue
             done_bases.add(base_lower)
             # A card, or the versions of an ambiguous base the source does not
-            # name, taken together: the base is what the text shows only when
-            # it shows none of them.
+            # name, taken together.
             group = ([other] if not versions else
-                     [en for en in row["others"] if en.lower().partition(":")[0].strip() == base_lower])
+                     [en for en in others if en.lower().partition(":")[0].strip() == base_lower])
             base_en = ta._ambiguous_display[base_lower] if versions else ""
             base_cn = ta._ambiguous_cn.get(base_lower, "") if versions else ""
             found: list[tuple[str, str, str, bool, str]] = []
@@ -3033,21 +3093,24 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str) -> list[
                     # The longer names that may hold this one: other cards
                     # (lookalike_cards lists them by the shorter name) and the
                     # deck names and terms of the tables.
-                    whole = re.compile(r"(?<![A-Za-z'])" + re.escape(en) + r"(?![A-Za-z'])", re.IGNORECASE)
-                    longer = [_name_pattern(name) for name in
+                    whole = _whole_words(en)
+                    longer = [_mentioned(name) for name in
                               (*lookalike_cards().get(en, ()), *(n for n in deck_names if whole.search(n)))]
-                    full = _first_outside(text, _name_pattern(en), longer)
+                    full = _first_outside(text, _mentioned(en), longer)
                     if full:
                         found.append((full.group(0), en, cn, False, card_type(en)))
-            if not found and versions:
+            # The base written alone is a card the source does not name only
+            # where the source names none of its versions.
+            base_unnamed = bool(versions) and {v["en"].lower() for v in versions} <= {en.lower() for en in others}
+            if not found and base_unnamed:
                 # The base has a type through its versions.
                 base_type = card_type(versions[0]["en"])
                 if direction == "encn":
                     if base_cn and stands_alone(text, base_cn, known_cn):
                         found.append((base_cn, base_en, base_cn, True, base_type))
                 else:
-                    longer = [_name_pattern(v["en"]) for v in ta._ambiguous[base_lower]]
-                    base = _first_outside(text, _name_pattern(base_en), longer)
+                    longer = [_mentioned(v["en"]) for v in versions]
+                    base = _first_outside(text, _mentioned(base_en), longer)
                     if base:
                         found.append((base.group(0), base_en, base_cn, True, base_type))
             for written, card_en, card_cn, base_written, card_type_name in found:
@@ -3059,4 +3122,3 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str) -> list[
                                  "written_cn": card_cn, "written_type": card_type_name,
                                  "base_cn": base_cn if base_written else ""})
     return hits
-
