@@ -2658,7 +2658,9 @@ def _t_wrong_card_is_blocked() -> tuple[str, str]:
     version of the Temple and the text writes only the base (the ambiguous-name
     check's case, not a wrong card); a base that is a card of its own (达娜梅碧)
     is no look-alike card; and CN→EN reads the English in any case and with a
-    plural on any word (temples of Melitele).
+    plural on any word (temples of Melitele). Two more from the second review:
+    an ordinary phrase is no card (offering to the sea, siege towers), and a
+    name is found with a plural in y, a possessive, or no space after a colon.
 
     The cards are those of the card data of 2026-12-27. A card renamed or
     retyped upstream turns some of these red for that, not for the code.
@@ -2797,16 +2799,46 @@ def _t_wrong_card_is_blocked() -> tuple[str, str]:
             return ("FAIL", f"CN->EN: the Temple written for 「梅里泰莉」: exit {code}, wrong-card lines {wrong}")
         if not all(part in wrong[0] for part in ("(artifact)", "which the source does not name", "= Melitele (unit)")):
             return ("FAIL", f"the CN->EN wrong-card message does not name both cards: {wrong[0]}")
-    # CN->EN reads the English in any case and with a regular plural on any
-    # word: the term lock is satisfied by the word Melitele inside each of
-    # these, and nothing else used to report them.
+    # CN->EN reads the English as a translation writes a name: the words that
+    # are the shorter card's own as the table spells them (Melitele), the
+    # rest in any case, with a regular plural on any word and any spacing
+    # after a colon. The term lock is satisfied by the word Melitele inside
+    # each of these; nothing else used to report them.
     for translation, written in (("The temple of Melitele is strong.", '"temple of Melitele"'),
-                                 ("temple of melitele is strong.", '"temple of melitele"'),
-                                 ("Temples of Melitele are strong.", '"Temples of Melitele"')):
+                                 ("Temples of Melitele are strong.", '"Temples of Melitele"'),
+                                 ("Temple of Melitele:Congregation is strong.", '"Temple of Melitele:Congregation"')):
         code, lines = _guard(cn_source, translation, "cnen")
         wrong = [line for line in lines if f"wrong card: {written} → \"Melitele\"" in line]
         if code == 0 or len(wrong) != 1:
-            return ("FAIL", f"CN->EN, the Temple in another case or number ({translation!r}): exit {code}, {lines}")
+            return ("FAIL", f"CN->EN, the Temple as a name is written ({translation!r}): exit {code}, {lines}")
+    # The shorter card's words in lowercase make an ordinary phrase, not the
+    # name: the table's own rule for a lowercase name, on the one part that
+    # cannot be an ordinary phrase. So none of these is a wrong card — the
+    # price being that a name written entirely in lowercase (the first one)
+    # is not reported either.
+    for source, translation in (("梅里泰莉很强。", "temple of melitele is strong."),
+                                ("贡品很强，渔民向大海献祭是老传统。",
+                                 "Offering is strong; an offering to the sea is an old tradition of the fishermen."),
+                                ("袭击很强。", "Assault is strong; an amphibious assault would not help."),
+                                ("围攻很强。", "Siege is strong; siege towers are structures."),
+                                ("鹰身女妖很强。", "Harpy is strong; harpy eggs are not.")):
+        code, lines = _guard(source, translation, "cnen")
+        if code != 0 or any("wrong card" in line for line in lines):
+            return ("FAIL", f"CN->EN, an ordinary phrase taken for a card ({translation!r}): exit {code}, {lines}")
+    # Written as names, they are wrong cards whatever the case of the words
+    # around the shorter card's: with a plural in y, a possessive, or no
+    # space after a colon.
+    for source, translation, written in (
+            ("围攻很强。", "Siege is strong; Siege Tower is not.", '"Siege Tower"'),
+            ("鹰身女妖很强。", "Harpy is strong; Harpy Egg is not.", '"Harpy Egg"'),
+            ("鹰身女妖很强。", "Harpies' eggs are strong.", "\"Harpies' eggs\""),
+            ("弑王者很强。", "Letho:Kingslayer is strong.", '"Letho:Kingslayer"'),
+            ("弑王者很强。", "Letho: Kingslayer is strong.", '"Letho: Kingslayer"'),
+            ("日轮之师很强。", "Ard Feainn Heavy Cavalries are strong too.", '"Ard Feainn Heavy Cavalries"')):
+        code, lines = _guard(source, translation, "cnen")
+        wrong = [line for line in lines if f"wrong card: {written} → " in line]
+        if code == 0 or len(wrong) != 1:
+            return ("FAIL", f"CN->EN, a look-alike card written as a name ({translation!r}): exit {code}, {lines}")
     code, lines = _guard(cn_source, "Melitele is still one of the top high ladder picks.", "cnen")
     if code != 0 or any("wrong card" in line for line in lines):
         return ("FAIL", f"CN->EN: a correct text is reported: exit {code}, {lines}")

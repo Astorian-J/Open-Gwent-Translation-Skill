@@ -2752,16 +2752,62 @@ def _whole_words(name: str) -> "re.Pattern[str]":
     return re.compile(r"(?<![A-Za-z'])" + re.escape(name) + r"(?![A-Za-z'])", re.IGNORECASE)
 
 
+def _words_of(name: str) -> list[str]:
+    """The words of a card name: apart as the table spells them, quotes as typed."""
+    return [word for word in re.split(r"[\s\-\u2013\u2014]+", name.translate(_QUOTE_NORM)) if word]
+
+
+def _spelt(words: list[str], strict_from: int | None = None, strict_to: int | None = None) -> "re.Pattern[str]":
+    """``words`` as a text may write them: in any case, each with its regular
+    plural and an optional possessive, apart as whitespace, a hyphen or a dash,
+    and with any spacing after a colon (Letho:Kingslayer). The words from
+    ``strict_from`` up to ``strict_to`` are taken as the table spells them, case
+    included; nothing is when ``strict_from`` is None."""
+    body = ""
+    last = len(words) - 1
+    for i, word in enumerate(words):
+        colon = word.endswith(":")
+        bare = word[:-1] if colon else word
+        core = re.escape(bare)
+        if bare[-1].isalpha():
+            core = f"(?:{core}|{re.escape(_regular_plural(bare))})"
+        piece = core + r"(?:'s?)?" + (r"\s*:\s*" if colon else "")
+        if strict_from is None or not strict_from <= i < (strict_to or 0):
+            piece = f"(?i:{piece})"
+        body += piece
+        if i < last and not colon:
+            body += r"[\s\-\u2013\u2014]+"
+    return re.compile(r"(?<![A-Za-z])" + body + r"(?![A-Za-z])")
+
+
 def _mentioned(name: str) -> "re.Pattern[str]":
-    """``name`` as a text may mention it: in any case, with a regular plural on
-    any of its words, a hyphen or any whitespace between the words, and quotes
-    as typed (temples of Melitele, TEMPLE OF MELITELE). For reading a text for
-    a name of the card table, not for locking one: a word of the table written
-    in lowercase is the ordinary phrase when a source is locked."""
-    words = [word for word in re.split(r"[\s\-\u2013\u2014]+", name.translate(_QUOTE_NORM)) if word]
-    return re.compile(r"(?<![A-Za-z])"
-                      + r"[\s\-\u2013\u2014]+".join(re.escape(word) + r"(?:e?s)?" for word in words)
-                      + r"(?![A-Za-z])", re.IGNORECASE)
+    """``name`` as a text may mention it, in any spelling (crow messenger,
+    temples of Melitele). For reading a source: a card it mentions in a
+    spelling the lock does not take is not unnamed."""
+    return _spelt(_words_of(name))
+
+
+def _card_written(name: str, short: str) -> "re.Pattern[str]":
+    """``name``, a look-alike card of ``short``, as an English translation
+    writes the card (Temple of Melitele, the temple of Melitele, Temples of
+    Melitele): the words that are the shorter card's own — Melitele, Nekker —
+    as the table spells them, case included; the other words as `_spelt` takes
+    them.
+
+    Those words are what a translation writes as a name, and the table's rule
+    for a lowercase name holds on them: a phrase with them in lowercase is the
+    ordinary phrase (offering to the sea, amphibious assault, siege towers),
+    not the card. The term lock is satisfied by Melitele inside temple of
+    Melitele, so this is what tells the two apart. Where ``short``'s words are
+    not in ``name`` whole, every word is read as `_spelt` reads them."""
+    words = _words_of(name)
+    bare = [word[:-1] if word.endswith(":") else word for word in words]
+    short_words = _words_of(short)
+    at = next((i for i in range(len(bare) - len(short_words) + 1)
+               if bare[i:i + len(short_words)] == short_words), None)
+    if at is None:
+        return _spelt(words)
+    return _spelt(words, at, at + len(short_words))
 
 
 def lookalike_cards(ref_dir: "Path | str | None" = None) -> dict[str, tuple[str, ...]]:
@@ -3048,6 +3094,13 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
     source names none of that base's versions. Where it names one, the text
     has a version to pick, and the ambiguous-name check says so.
 
+    EN->CN reads the Chinese as it is. CN->EN reads the English as a
+    translation writes a name (`_card_written`): the words that are the
+    shorter card's own as the table spells them, the other words in any case,
+    each with its regular plural and a possessive, any spacing after a colon.
+    A phrase with the shorter card's words in lowercase (offering to the sea,
+    siege towers, temple of melitele) is the ordinary phrase, not the card.
+
     Each hit: term (the card the source names, English), expected_cn (its
     Chinese, the base's Chinese for an ambiguous base), type and written_type
     (card_type() names), written (what the translation shows), written_en and
@@ -3096,7 +3149,7 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
                     whole = _whole_words(en)
                     longer = [_mentioned(name) for name in
                               (*lookalike_cards().get(en, ()), *(n for n in deck_names if whole.search(n)))]
-                    full = _first_outside(text, _mentioned(en), longer)
+                    full = _first_outside(text, _card_written(en, row["english"]), longer)
                     if full:
                         found.append((full.group(0), en, cn, False, card_type(en)))
             # The base written alone is a card the source does not name only
@@ -3110,7 +3163,7 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
                         found.append((base_cn, base_en, base_cn, True, base_type))
                 else:
                     longer = [_mentioned(v["en"]) for v in versions]
-                    base = _first_outside(text, _mentioned(base_en), longer)
+                    base = _first_outside(text, _card_written(base_en, row["english"]), longer)
                     if base:
                         found.append((base.group(0), base_en, base_cn, True, base_type))
             for written, card_en, card_cn, base_written, card_type_name in found:
