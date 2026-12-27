@@ -80,6 +80,7 @@ python3 "$SK/scripts/translate.py" prepare /tmp/gwent-lite-src.md --direction en
 
 - **[COPY] MANDATORY Term Lock Table** — 锁定术语，必须照抄这些译名；表里有的词不用再查库
 - **[COPY] Ambiguous Names** — 英→中：按语境线索选版本，用全名；中→英：一个中文名对应几个英文名，任选其一，不用再查库
+- **[COPY] Look-alike Card Names** — 名字含在别的卡名里的不同卡（`Melitele` 是单位「梅里泰莉」，`Temple of Melitele` 是神器「梅里泰莉神庙」）：原文写的是第一列那张，就译第二列；第三列的卡原文没提，别写
 - **专有名词铁律**（pack 顶部）— 锁表没锁但疑似卡名的词，先查再翻：pack 顶部印着一条
   带完整路径的查库命令（`lookup.py`），照抄执行
 

@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.5** (2026-12-26). What changed since v1.0.4: two wordings of the term tables are no longer ones the gate blocks — thin is now 抽滤 / 压缩 (was 滤牌 / 压缩), in the pro table and in the lite and flash quick tables, and cost/fee (SY Tribute) is now 献金 (was 费用/献金). The gate also reports less, and nothing new: official ability text copied word for word is no longer reported, and 抽滤牌组 is no longer taken for 滤牌. Copy the lite and flash files after updating pro. v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
+Current version: **v1.0.6** (2026-12-27). What changed since v1.0.5: cards whose names share words are kept apart. Melitele is the unit 梅里泰莉 and Temple of Melitele is the artifact 梅里泰莉神庙 — two different cards. The pack (pro and lite) has a new section, Look-alike Card Names, and the quick reference of flash has one too. The gate has a new report, wrong card, in both directions: the source says Melitele and the translation wrote 梅里泰莉神庙 (CN→EN used to let that pass). One more thing is required after updating: a Chinese source that writes 梅里泰莉神庙 without a version has to be translated with a full version name in English. Copy the lite and flash files after updating pro. v1.0.5 made two wordings of the term tables ones the gate passes (thin is 抽滤 / 压缩, cost/fee (SY Tribute) is 献金) and made the gate report less (official ability text copied word for word; 抽滤牌组). v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
@@ -116,7 +116,7 @@ Current version: **v1.0.5** (2026-12-26). What changed since v1.0.4: two wording
 - Removed the `--date` / `--type` options and some unused scripts — old commands that use them now fail; all commands use `python3`.
 
 Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
-To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.5` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
+To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.6` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
 
 ## Usage
 
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (120 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (69 tests)
+│   ├── health_check.py          # Integrity check (126 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (74 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow

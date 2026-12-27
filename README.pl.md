@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.5** (2026-12-26). Co się zmieniło od v1.0.4: tabele terminów podają teraz dwa zapisy, których bramka już nie zgłasza: thin to 抽滤 / 压缩 (było 滤牌 / 压缩), w tabeli pro i w skróconych tabelach lite i flash, a cost/fee (SY Tribute) to 献金 (było 费用/献金). Bramka zgłasza też mniej i niczego nowego: oficjalny tekst zdolności kopiowany dosłownie nie jest już zgłaszany, a 抽滤牌组 nie jest już brane za 滤牌. Po aktualizacji pro skopiuj pliki lite i flash. W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.6** (2026-12-27). Co się zmieniło od v1.0.5: karty, których nazwy zawierają te same słowa, nie są już mylone. Melitele to jednostka 梅里泰莉, a Temple of Melitele to artefakt 梅里泰莉神庙 — dwie różne karty. Paczka tłumaczeniowa (pro i lite) ma nową sekcję Look-alike Card Names, a tabela skrócona we flash ma taką samą. Bramka ma nowe zgłoszenie wrong card w obu kierunkach: w źródle jest Melitele, a w tłumaczeniu 梅里泰莉神庙 (kierunek CN→EN wcześniej to przepuszczał). Po aktualizacji jest jedno nowe wymaganie: gdy chińskie źródło podaje 梅里泰莉神庙 bez wersji, po angielsku trzeba napisać pełną nazwę wersji. Po aktualizacji pro skopiuj pliki lite i flash. W v1.0.5 tabele terminów podają dwa zapisy, które bramka przyjmuje (thin to 抽滤 / 压缩, cost/fee (SY Tribute) to 献金), a bramka zgłasza mniej (dosłownie kopiowany oficjalny tekst zdolności; 抽滤牌组). W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
@@ -120,7 +120,7 @@ Aktualna wersja: **v1.0.5** (2026-12-26). Co się zmieniło od v1.0.4: tabele te
 - Usunięto opcje `--date` / `--type` i część nieużywanych skryptów — stare polecenia z tymi opcjami teraz kończą się błędem; wszystkie polecenia używają `python3`.
 
 Notatki o każdej wersji: [RELEASE_NOTES.md](RELEASE_NOTES.md) i strona [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Szczegóły każdej zmiany są w [references/changelog.md](references/changelog.md) (po chińsku).
-Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.5` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
+Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.6` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
 
 ## Użycie
 
@@ -192,8 +192,8 @@ gwent-translation-pro/
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (120 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (69 tests)
+    ├── health_check.py          # Integrity check (126 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (74 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 

@@ -205,6 +205,16 @@ JSON data:
     {"english": "on steroids", "intended_cn": "加强版/打了鸡血版", "literal_forbidden": "类固醇", "note": "hyperbole"}
   ],
   "slang_hints_total": 1,
+  "lookalikes": [
+    {
+      "english": "Melitele",
+      "chinese": "梅里泰莉",
+      "type": "Unit",
+      "others": [
+        {"english": "Temple of Melitele", "chinese": "梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣", "type": "Artifact"}
+      ]
+    }
+  ],
   "term_authority": {
     "locked_count": 45,
     "ambiguous_count": 3,
@@ -235,14 +245,24 @@ The `term_authority` block is the **mandatory translation reference** for this
 article. Agents must use the provided `chinese` values for all `locked_terms`
 and must disambiguate all `ambiguous_terms` with a full subtitle variant.
 
+`lookalikes` are the look-alike cards of the article (see
+`_shared.lookalike_hints`): one row per card the source names whose English
+name other official cards hold as whole words, and those of them the source
+does not name. They are different cards, and the type is what tells them
+apart — the unit 梅里泰莉 and the artifact 梅里泰莉神庙. The lock row alone
+says `Melitele | 梅里泰莉` and nothing about the Temple; the pack puts this
+list in its own section (`translate.py build_pack`). Versions of one ambiguous
+base the source does not name are one entry, under the base's English name.
+
 ### `check_translation.py`
 
 Detailed terminology checker. Direction-aware: for EN->CN output it runs the
 full terminology check set and reports English residue; for CN->EN output it
 reports Chinese residue instead. The direction is the task's own, passed with
 the required `--direction`. A source file (or pre-built lock) supplies the
-locked phrases for the ambiguous-name check and enables the source-aware
-structure checks. Term authority is not checked here: the gate
+lock (`load_lock`): its Chinese phrases for the ambiguous-name check, its
+cards for the wrong-card check, and it enables the source-aware structure
+checks. Term authority is not checked here: the gate
 (`completeness_guard.py`) runs `term_enforcer.py` once, in its `term_authority`
 check, for both directions. Old names (outdated card names and typos, from
 `card_overrides.md` and `cn_fuzzy_fixes.md`) are reported only where they stand
@@ -267,6 +287,40 @@ sentence is judged again. The colon rule (`english_colon`) reports a
 half-width colon after Chinese characters when a space, the end of the
 line, a non-ASCII character or an ASCII double quote follows it. CN→EN output has no colon rule
 here: that one is the Phase C rule `cnen-05`, which `finish --lite` skips.
+
+With the lock of the source the checker reports a **wrong card**, in either
+direction and under `finish --lite` too (`_shared.wrong_lookalike_cards`).
+Look-alike cards are different official cards whose English name holds another
+card's name as whole words: Melitele (the unit 梅里泰莉) inside Temple of
+Melitele: Congregation (the artifact 梅里泰莉神庙：众祷), Nekker inside Golden
+Nekker, Knight-Errant inside Toussaintois Knight-Errant. A `Base: subtitle`
+form of a card is not one — that is an ambiguous name. The relation is derived
+from the card table when first used (`_shared.lookalike_cards`); there is no
+file to keep in step. The source says `Melitele` and the translation wrote
+梅里泰莉神庙：
+
+```
+wrong card: 「梅里泰莉神庙」→ 「梅里泰莉」 — 「梅里泰莉神庙」 is Temple of Melitele (神器), which the source does not name. The source says Melitele = 「梅里泰莉」 (单位): a different card
+```
+
+What the source names is read from its lock (`cards_named_in_lock`), never
+from the spellings of the source: a card it names by a version, by its base or
+by an abbreviation is named, and only a card with nothing of it in the lock is
+reported. The named card itself has to be one the source writes by name — as
+the card table spells it, in its regular plural or possessive, or by a known
+alias or abbreviation (`_names_its_card`); a misspelt name the lock guessed at
+is no ground for "the source says". A look-alike card the source names through
+a deck name of the lock counts as named: GN deck is 黄金孽鬼像卡组, and Golden
+Nekker Movement holds Golden Nekker. Nor is a name the translation shows only
+inside a longer known name the translation naming the card — 黄金孽鬼像 in
+黄金孽鬼像卡组, Golden Nekker in Golden Nekker Movement (`stands_alone`,
+`_first_outside`); the term lock judges those, and a chain of look-alike cards
+is reported once, for the card that stands in the text. EN→CN reads the
+translation without the official ability sentences quoted word for word
+(they name cards). Where the
+text shows an ambiguous base alone (梅里泰莉神庙), the ambiguous-name check
+leaves that base to this one: its advice — pick a version of that card —
+would send the translation further from a source that never names the card.
 
 ```bash
 python3 scripts/check_translation.py translated.txt --direction encn --json
@@ -301,7 +355,7 @@ JSON data:
 ```
 
 Issue categories include: `provision_mix`, `identical_numbers`,
-`forbidden_term`, `outdated_card_name`, `ambiguous_name`,
+`forbidden_term`, `outdated_card_name`, `wrong_card`, `ambiguous_name`,
 `chinese_numerals`, `passive_voice`, `english_parentheses`, `english_colon`,
 `abbreviation`, `typo`, `homophone`, `deck_abbreviation`, `english_residue`,
 `chinese_residue`, `untranslated`.
@@ -547,6 +601,16 @@ All translation rules and data live in `references/`:
   below the `crimes` row. A slashed cell lists several writings of one term:
   the string as a whole is no name and is not part of the absorb set, so a
   translation may copy the cell as written.
+- `ambiguous_names.md` — One base name, several cards (the headings give the
+  Chinese and the English of each base; `_shared.TermAuthority` reads both). A
+  Chinese source that writes a base alone locks it ambiguous where the base is
+  no card of its own and a shorter known name sits inside it: 「梅里泰莉神庙」
+  holds the unit 梅里泰莉 and 「树人螳螂」 the keyword 树人, and longest-first
+  matching used to lock those — the unit Melitele for the artifact Temple of
+  Melitele. The base is a key of its own now and holds its versions, so either
+  English version passes and the shorter card is blocked. Other bare bases
+  lock as before: one that is a card of its own (雷吉斯) locks to that card,
+  one with no shorter name inside (篡位者) locks nothing.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes. Chinese -> English takes a
@@ -573,6 +637,11 @@ All translation rules and data live in `references/`:
   `context_lock.build_lock(source_file, lock_file, direction)` and
   `_shared.build_lock_from_source(source, direction)` require it positionally.
   A value other than `encn` / `cnen` raises `ValueError`.
+- `check_translation.check_translation(text, locked_phrases, *, direction,
+  source_text=None, lock=None)` reports a wrong card only with `lock`, the
+  context lock of the source (`load_lock(lock_path, source_path, direction)`);
+  without one the check runs as it did before v1.0.6. `locked_phrases` is
+  `extract_cn_variants(lock)`.
 - Always pass `--source source.md` to `completeness_guard.py` so that term
   authority enforcement runs.
 - Use the `term_authority.locked_terms` block from `auto_pipeline.py pre` as the
