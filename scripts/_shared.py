@@ -3045,15 +3045,24 @@ def _card_forms(english: str, ta: "TermAuthority") -> list[str]:
 _HAN = re.compile(r"[一-鿿]")
 
 
+def _beside_chinese(text: str, start: int, end: int) -> bool:
+    """A Han character next to ``text[start:end]``, a run of whitespace aside:
+    the space set between the two scripts does not part them (GN 卡组 is
+    GN卡组). Punctuation does (GN，孽鬼也强)."""
+    left, right = text[:start].rstrip(), text[end:].lstrip()
+    return bool(left and _HAN.match(left[-1]) or right and _HAN.match(right[0]))
+
+
 def _mentioned_in_source(english: str, source: str) -> bool:
     """Whether ``source`` (quotes normalized) writes the card ``english`` in a
     spelling the lock does not take: its name in lowercase (crow messenger —
     the lock takes a multi-word name only as the table spells it); or its
     abbreviation (GN for Golden Nekker) where that stands as a word of its
     own outside a deck name: gn is still strong names the card, gn deck is
-    the deck. In a Chinese text an abbreviation is glued to the words after
-    it, and whether those name a deck (GN卡组) or not (GN很强) is not in the
-    tables: there it does not count."""
+    the deck. Written inside Chinese — a Han character beside it, a run of
+    whitespace aside — it does not count: whether what follows names a deck
+    (GN卡组, GN 卡组) or not (GN很强) is in no table. Punctuation after it
+    parts them (GN，孽鬼也强): there it stands as a word of its own."""
     if _mentioned(english).search(source):
         return True
     ta = get_term_authority()
@@ -3065,7 +3074,7 @@ def _mentioned_in_source(english: str, source: str) -> bool:
         for m in abbrev.finditer(source):
             if any(p <= m.start() and m.end() <= q for p, q in taken):
                 continue
-            if not _HAN.search(source[m.start() - 1:m.start()] + source[m.end():m.end() + 1]):
+            if not _beside_chinese(source, m.start(), m.end()):
                 return True
     return False
 
@@ -3086,14 +3095,19 @@ def _on_its_own(text: str, start: int, end: int, addresses: list[tuple[int, int]
     (#nekker) or an identifier (melitele_fan, sihil2026, melitele.example.com).
     A translation copies those as they are, which is not the translator
     naming the card. Nekker/Melitele is two names: a slash after a word is a
-    separator, after a handle's u or r it is the handle's."""
+    separator, after a handle's u or r it is the handle's. An underscore is
+    part of an identifier only with a letter or a digit beyond it: _Nekker_
+    and __Melitele__ are Markdown emphasis, and the name is a word of its own.
+    """
     if any(p <= start and end <= q for p, q in addresses):
         return False
     before, after = text[start - 1:start], text[end:end + 2]
     handle = (before == "/" and text[start - 2:start - 1] in ("u", "r")
               and not text[start - 3:start - 2].isalnum())
-    glued = (handle or before in ("_", "#", "@") or before.isdigit()
-             or after[:1] in ("_", "#", "@") or after[:1].isdigit()
+    glued = (handle or before in ("#", "@") or before.isdigit()
+             or (before == "_" and text[start - 2:start - 1].isalnum())
+             or after[:1] in ("#", "@") or after[:1].isdigit()
+             or (after[:1] == "_" and after[1:2].isalnum())
              or (after[:1] == "." and after[1:2].isalnum()))
     return not glued
 

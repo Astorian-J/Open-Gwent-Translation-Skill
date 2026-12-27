@@ -3052,7 +3052,9 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
     or melitele deck is that card or that deck, and melitele inside a handle,
     a tag, an identifier or an address (u/melitele_fan, #nekker, sihil2026,
     …/melitele-guide) is part of that — a translation copies those as they
-    are. The lock builder blanks such names before it reads the text, so the
+    are. An underscore with a letter or a digit beyond it only: _nekker_ and
+    __Melitele__ are Markdown emphasis, and the name is a word of its own.
+    The lock builder blanks such names before it reads the text, so the
     table's spelling of a name is not locked from a handle either (v1.0.6
     locked u/Melitele_fan), and a glued name does not keep locked the card
     whose every other mention sits inside a longer name. A lowercase name is
@@ -3061,9 +3063,11 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
 
     A lowercase abbreviation is read where it stands as a word of its own
     (gn is still strong): the card, unless a deck name of the tables holds
-    it (gn deck). In a Chinese source it is glued to the words after it,
-    and whether those name a deck is not in the tables: there it is not
-    read, as in v1.0.6.
+    it (gn deck). Written inside Chinese — a Han character beside it, a run
+    of whitespace aside — it is not read, and a card the translation writes
+    on its own is reported, as in v1.0.6: whether what follows names a deck
+    or not is in no table. Punctuation after it parts them (GN，孽鬼也强 is
+    the card), which v1.0.6 got wrong.
 
     The cards are those of the card data of 2026-12-27. A card renamed or
     retyped upstream turns some of these red for that, not for the code.
@@ -3123,7 +3127,11 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
             # card inside Temple of Melitele: Congregation is not locked.
             ("Temple of Melitele: Congregation is strong, says u/melitele_fan.",
              {"Temple of Melitele: Congregation": "Temple of Melitele: Congregation"}),
-            ("temple of melitele is strong, and nekker_tv agrees.", {"Temple of Melitele": "Temple of Melitele"})):
+            ("temple of melitele is strong, and nekker_tv agrees.", {"Temple of Melitele": "Temple of Melitele"}),
+            # Markdown emphasis is not an identifier: the name is a word of its own.
+            ("the _nekker_ is strong.", {"nekker": "Nekker"}),
+            ("the _Nekker_ is strong.", {"Nekker": "Nekker"}),
+            ("__melitele__ is strong.", {"melitele": "Melitele"})):
         terms = {term: info.get("canonical_en") for term, info in _lock_from(source, "encn")["terms"].items()}
         if terms != locked:
             return ("FAIL", f"{source!r} locks {terms}, not {locked}")
@@ -3198,7 +3206,8 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
             ("post it with #nekker.", "带上 #nekker 发出来。"),
             ("see https://example.com/melitele-guide for the list.", "清单见 https://example.com/melitele-guide 。"),
             ("Temple of Melitele: Congregation is strong, says u/melitele_fan.",
-             "梅里泰莉神庙：众祷很强，u/melitele_fan 说的。")):
+             "梅里泰莉神庙：众祷很强，u/melitele_fan 说的。"),
+            ("the _nekker_ is strong.", "孽鬼很强。")):
         code, lines = _guard(source, translation, "encn")
         if code != 0 or any("wrong card" in line for line in lines):
             return ("FAIL", f"a text wrongly reported ({source!r} with {translation!r}): exit {code}, {lines}")
@@ -3207,17 +3216,22 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
     code, lines = _guard("melitel is so strong.", "梅里泰莉神庙很强。", "encn")
     if code == 0 or not any("ambiguous name:" in line for line in lines) or any("wrong card" in line for line in lines):
         return ("FAIL", f"a misspelt name: exit {code}, {lines}")
-    # CN->EN: an abbreviation glued to the Chinese after it does not make the
-    # source name the card, as in v1.0.6 — GN卡组 and GN跳松 are decks, and
-    # the card Golden Nekker written on its own is one the source does not
-    # name. What follows the abbreviation decides (GN很强 is the card), and
-    # that is not in the tables: the abbreviation is read only where it stands
-    # as a word of its own (gn is still strong, in the cases above).
-    for source in ("GN卡组还是很强，孽鬼也是。", "gn跳松还是很强，孽鬼也是。", "孽鬼和GN赏金卡组都很强。"):
+    # CN->EN: an abbreviation beside Chinese, a run of whitespace aside, does
+    # not make the source name the card, as in v1.0.6 — GN卡组 and GN 卡组 are
+    # decks, and the card Golden Nekker written on its own is one the source
+    # does not name. What follows the abbreviation decides (GN很强 is the
+    # card), and that is not in the tables.
+    for source in ("GN卡组还是很强，孽鬼也是。", "gn跳松还是很强，孽鬼也是。",
+                   "孽鬼和GN赏金卡组都很强。", "孽鬼和 GN 卡组都很强。"):
         code, lines = _guard(source, "The GN deck is still strong, and so is Nekker. Golden Nekker is the core card.", "cnen")
         wrong = [line for line in lines if 'wrong card: "Golden Nekker" → "Nekker"' in line]
         if code == 0 or len(wrong) != 1:
             return ("FAIL", f"CN->EN: an abbreviation before a deck's words names the card ({source!r}): exit {code}, {lines}")
+    # Punctuation after the abbreviation parts it from the Chinese: there it
+    # stands as a word of its own and is the card.
+    code, lines = _guard("GN，孽鬼也强。", "Golden Nekker is strong, and so is Nekker.", "cnen")
+    if code != 0 or any("wrong card" in line for line in lines):
+        return ("FAIL", f"CN->EN: an abbreviation of its own before punctuation is not read as the card: exit {code}, {lines}")
     # CN->EN with an English lowercase name in the Chinese source: the card the
     # lock names in Chinese (黄金孽鬼像) is not one the source leaves unnamed.
     code, lines = _guard("孽鬼（nekker）和黄金孽鬼像都很强。", "Nekker and Golden Nekker are strong.", "cnen")

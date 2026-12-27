@@ -314,9 +314,10 @@ writes in a spelling the lock does not take — crow messenger, lowercase; gn,
 a lowercase abbreviation that stands as a word of its own (`_not_in_source`;
 the lock takes a name only as the table spells it, save where it is the
 game's own, below). Only a card that is in neither is reported. An
-abbreviation glued to the Chinese after it is not read there: whether that
-names a deck (GN卡组) or not (GN很强) is in no table, so a Chinese source
-says what its lock says. The shorter card, the one the source is said to name, has to be one
+abbreviation written inside Chinese — a Han character beside it, a run of
+whitespace aside — is not read there: whether that names a deck (GN卡组, GN
+卡组) or not (GN很强) is in no table, and the source says what its lock says.
+Punctuation after it parts them: GN，孽鬼也强 names the card. The shorter card, the one the source is said to name, has to be one
 the source writes by name — as the card table spells it, in its regular
 plural or possessive, or by a known alias or abbreviation (`_names_its_card`);
 a misspelt name the lock guessed at is no ground for "the source says".
@@ -337,7 +338,9 @@ A name glued into an address, a handle, a tag or an identifier is not a
 mention of the card, whatever its case: the lock builder blanks those before
 it reads the text (`_without_glued_names`, positions kept) — u/melitele_fan,
 #Nekker, sihil2026, …/melitele-guide. A translation copies them as they are.
-Nekker/Melitele is two names.
+Nekker/Melitele is two names. An underscore is part of an identifier only
+with a letter or a digit beyond it: _Nekker_ is Markdown emphasis, and the
+name is a word of its own.
 
 A deck name that holds a card's name does not make the source name that card:
 GN deck is 黄金孽鬼像卡组, but a translation that then writes 黄金孽鬼像 as a
