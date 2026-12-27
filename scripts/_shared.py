@@ -935,7 +935,9 @@ def _name_pattern(name: str) -> "re.Pattern[str]":
     Words may be separated by any whitespace, a hard-wrapped line break
     included; a hyphen may be any dash; a colon may be followed by any
     spacing; "deck" and "decks" are one word. The case is the table's: a card
-    name written in lowercase English is the ordinary phrase, not the card.
+    name written in lowercase English is the ordinary phrase, not the card —
+    save where lookup_names takes the name in any case, a name that holds one
+    of the game's own (Masterful Sihil, Melitele deck).
 
     Two spellings of the same name are accepted. An apostrophe, and the 's
     after one, may be left out ("Crow's-eye Rhizome" is also written
@@ -2012,6 +2014,10 @@ class TermAuthority:
         as this text writes it. A name may be yielded more than once (several
         occurrences, or an alias next to its canonical name); callers collect
         the results.
+        A name that holds one of the game's own look-alike names (see
+        LOWERCASE_CARD_NAMES) is looked up in any case: Masterful Sihil,
+        Nekker Warrior and Melitele deck are the same written in lowercase,
+        and no ordinary phrase reads like them.
         The other terms of the table (keywords, community phrases) are not
         names: they are found by the direct scans in get_all_for_text.
 
@@ -2029,8 +2035,10 @@ class TermAuthority:
                     if " " not in name:
                         continue
                     first = re.match(r"\w+", name).group().lower()
-                    index.setdefault(first, []).append(
-                        (_name_pattern(name), entry["canonical_en"]))
+                    pattern = _name_pattern(name)
+                    if any(_whole_words(short).search(name) for short in LOWERCASE_CARD_NAMES):
+                        pattern = re.compile(pattern.pattern, pattern.flags | re.IGNORECASE)
+                    index.setdefault(first, []).append((pattern, entry["canonical_en"]))
         for word in re.finditer(r"\w+", text):
             # The index is keyed by the name's first word as the table spells
             # it; the text may write that word in the plural ("Crows-eye").
@@ -2312,6 +2320,18 @@ class TermAuthority:
                 continue
             seen.add(seen_key)
             results.append({"term": variant, **resolved})
+
+        # A look-alike card written as none of the scans above take a name: in
+        # lowercase, in the plural, with a possessive (melitele is so strong,
+        # nekkers got a buff). Only where its name is the game's own (see
+        # _named_in_source): then it is the card as much as the table's
+        # spelling of it is, and a name inside a longer one is dropped below
+        # with every other.
+        named = {str(r.get("canonical_en") or "").lower() for r in results}
+        for surface, short in _named_in_source(text, named):
+            resolved = self.resolve(short)
+            if resolved:
+                results.append({"term": surface, **resolved})
 
         # A one-word card locked through its plural may be named by the longer
         # card whose name ends with that plural (Volunteer / Mahakam Volunteers).
@@ -2853,6 +2873,24 @@ def lookalike_cards(ref_dir: "Path | str | None" = None) -> dict[str, tuple[str,
     return out
 
 
+# Look-alike cards the lock takes in lowercase too (melitele is so strong):
+# the names that are the game's own. A card name written in lowercase English
+# is the ordinary phrase, not the card (_name_pattern) — right for the other
+# 29 look-alike cards, which are ordinary words or phrases (siege engines, a
+# scout, congregation decks), and wrong for these: nothing else are they the
+# names of. So are the cards and decks named with them (Masterful Sihil,
+# Nekker Warrior, Melitele deck), which lookup_names takes in any case.
+# The owner's ruling, 2026-12-27: 小写也要认. /usr/share/dict/words (web2) has
+# no word of 18 of the 44; wyvern, infiltrator and kingslayer are English
+# words all the same, and are left out. The test suite holds every name here
+# to a look-alike card of the card table, so a name cannot outlive its card.
+LOWERCASE_CARD_NAMES: frozenset[str] = frozenset({
+    "ard feainn", "baccalà", "bear witcher", "cat witcher", "ciri",
+    "dimun pirate", "fisstech", "foglet", "griffin witcher", "melitele",
+    "melusine", "nekker", "sihil", "svalblod", "viper witcher",
+})
+
+
 _card_meta_cache: dict[Path, dict] = {}
 
 
@@ -2922,16 +2960,23 @@ def cards_named_in_lock(lock: dict) -> dict[str, tuple[str, dict]]:
     return named
 
 
+def _non_card_names(ta: "TermAuthority") -> list[str]:
+    """The English names of the tables that are not a card: deck names and
+    competitive terms, aliases included, sorted."""
+    return sorted({name for entry in ta._entries.values() if entry.get("type") != "card"
+                   for name in (entry["canonical_en"], *entry.get("aliases", [])) if name})
+
+
 def _not_in_source(others: tuple[str, ...], source_text: str | None) -> tuple[str, ...]:
     """The cards of ``others`` that the source does not mention in any spelling
-    (crow messenger, lowercase). The lock takes a card only as the card table
-    spells it, and a source may write a name in lowercase; the pack and the
-    gate read the source for them, so that neither calls unnamed a card that
-    is there."""
+    the lock does not take (see _mentioned_in_source). The lock takes a
+    multi-word card only as the card table spells it, and a source may write
+    the name in lowercase or by its abbreviation; the pack and the gate read
+    the source for them, so that neither calls unnamed a card that is there."""
     if not source_text:
         return others
     source = source_text.translate(_QUOTE_NORM)
-    return tuple(en for en in others if not _mentioned(en).search(source))
+    return tuple(en for en in others if not _mentioned_in_source(en, source))
 
 
 def _covered_by_deck_names(lock: dict, cards: dict[str, tuple[str, str]]) -> set[str]:
@@ -2998,6 +3043,48 @@ def _card_forms(english: str, ta: "TermAuthority") -> list[str]:
     return forms
 
 
+def _mentioned_in_source(english: str, source: str) -> bool:
+    """Whether ``source`` (quotes normalized) writes the card ``english`` in a
+    spelling the lock does not take: its name in lowercase (crow messenger —
+    the lock takes a multi-word name only as the table spells it), or its
+    abbreviation (GN for Golden Nekker) where that stands outside a deck name
+    — GN deck is the deck, and does not make the source name the card."""
+    if _mentioned(english).search(source):
+        return True
+    ta = get_term_authority()
+    abbrevs = [_mentioned(str(a).strip()) for a in (ta.resolve(english) or {}).get("abbrevs", [])
+               if str(a).strip()]
+    decks = [_mentioned(name) for name in _non_card_names(ta) if any(a.search(name) for a in abbrevs)]
+    return any(_first_outside(source, abbrev, decks) for abbrev in abbrevs)
+
+
+def _unnamed(index: dict, short: str, named: dict, ta: "TermAuthority") -> tuple[str, ...]:
+    """The look-alike cards of ``short`` that nothing in ``named`` (the cards
+    of a lock, see cards_named_in_lock) names: a card, its base, its versions."""
+    return tuple(en for en in index[short]
+                 if not any(form in named for form in _card_forms(en, ta)))
+
+
+def _named_in_source(source: str, named: set[str]) -> list[tuple[str, str]]:
+    """The look-alike cards ``source`` (quotes normalized) writes in a spelling
+    the lock does not take — lowercase, a plural, a possessive (melitele is so
+    strong) — and ``named`` does not hold (the cards found so far,
+    lowercased): (the name as the source writes it at its first mention, the
+    card as the table spells it).
+
+    Only a name that is the game's own counts (LOWERCASE_CARD_NAMES). A name
+    that sits inside a longer name of the source — golden nekker, melitele
+    deck — is dropped again by _drop_subsumed with every other name that does.
+    """
+    found: list[tuple[str, str]] = []
+    for short in sorted(lookalike_cards(), key=str.lower):
+        if short.lower() in LOWERCASE_CARD_NAMES and short.lower() not in named:
+            m = _mentioned(short).search(source)
+            if m:
+                found.append((m.group(0), short))
+    return found
+
+
 def unnamed_lookalikes(lock: dict) -> list[dict]:
     """For every card a source names whose English name other official cards
     hold: those of them the source does not name. One row per named card, in
@@ -3019,8 +3106,7 @@ def unnamed_lookalikes(lock: dict) -> list[dict]:
         short = next((en for en in index if en.lower() == lower), None)
         if short is None or not _names_its_card(term, info, ta):
             continue
-        others = tuple(en for en in index[short]
-                       if not any(form in named for form in _card_forms(en, ta)))
+        others = _unnamed(index, short, named, ta)
         if others:
             cn = str(info.get("cn") or "").split("/")[0].strip() or ta._ambiguous_cn.get(lower, "")
             rows.append({"english": short, "chinese": cn, "others": others})
@@ -3091,8 +3177,11 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
     the source names is never reported: a card in its lock in any form the
     lock knows (see unnamed_lookalikes), and — where ``source_text`` is given
     — a card it mentions in a spelling the lock does not take, lowercase
-    (crow messenger). So this reads the lock and the source, not the lock
-    alone. ``text`` is the translation in its target language; for EN->CN
+    (crow messenger) or by a lowercase abbreviation (gn). So this reads the
+    lock and the source, not the lock alone. The shorter card is in the lock
+    however the source writes it: a look-alike card whose name is the game's
+    own is locked from a lowercase mention too (melitele is so strong).
+    ``text`` is the translation in its target language; for EN->CN
     without the official ability sentences it quotes word for word, which
     name cards. A name the translation shows only inside a longer known name
     is not it naming the card: 黄金孽鬼像 in the deck name 黄金孽鬼像卡组,
@@ -3124,8 +3213,7 @@ def wrong_lookalike_cards(text: str, lock: dict | None, direction: str,
     ta = get_term_authority()
     text = text.translate(_QUOTE_NORM)
     known_cn = [cn for cn in ta.cn_entries if "/" not in cn]
-    deck_names = sorted({name for entry in ta._entries.values() if entry.get("type") != "card"
-                         for name in (entry["canonical_en"], *entry.get("aliases", [])) if name})
+    deck_names = _non_card_names(ta)
     hits: list[dict] = []
     for row in unnamed_lookalikes(lock):
         others = _not_in_source(row["others"], source_text)

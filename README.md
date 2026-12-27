@@ -12,7 +12,7 @@ Machine translation of Gwent content breaks in predictable ways: official card n
 
 - **Bidirectional & direction-aware** — EN→CN with a Bilibili-player community tone (short punchy sentences, active voice); CN→EN into natural English that keeps community terms and never flags the English card names in its own output as residue. The direction is a required argument of every pipeline command (`--direction encn` / `cnen`) and drives the pack, the term lock and the gate; it is never inferred from the text.
 - **1381 cards, locked verbatim** — Every card's official EN/CN name, category, attributes (rarity / faction), and ability text is loaded from CDPR's official data and enforced verbatim. Card info is never re-translated freely. Card data is fetched at install time (run `install.sh` or `scripts/build_effect_reference.py --fetch`); it is not committed to the repo — see NOTICE.
-- **56 community deck names + 197 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
+- **57 community deck names + 197 competitive terms** — The nicknames Chinese players actually use (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), not literal translations.
 - **Untranslated output is blocked** — `finish` refuses an output that is not a translation: Chinese left in a CN→EN result, an EN→CN result that is still mostly English (judged by proportion — see the known gaps in [AGENTS.md](AGENTS.md)), or a verbatim copy of the source. The full and the lite gate both enforce it.
 - **Slang & jargon injection** — English slang (op, brick, tutor, mulligan, on steroids, sweet spot...) is detected in the source and pre-injected with the intended translation, so it stops coming out as gibberish.
 - **Rhetoric & tone preservation** — Metaphor, hyperbole, and sarcasm are translated by *intent*, not word-by-word. "Loud design" won't become "too loud". The pack also tells the translator to read the whole text before writing, keep every reference clear, and write for the target-language reader.
@@ -108,7 +108,7 @@ If the fast-forward fails — or the directory is not a git clone — `install.s
 
 ## What's new
 
-Current version: **v1.0.6** (2026-12-27). What changed since v1.0.5: cards whose names share words are kept apart. Melitele is the unit 梅里泰莉 and Temple of Melitele is the artifact 梅里泰莉神庙 — two different cards. The pack (pro and lite) has a new section, Look-alike Card Names, and the quick reference of flash has one too. The gate has a new report, wrong card, in both directions: the source says Melitele and the translation wrote 梅里泰莉神庙 (CN→EN used to let that pass). One more thing is required after updating: a Chinese source that writes 梅里泰莉神庙 without a version has to be translated with a full version name in English. Copy the lite and flash files after updating pro. v1.0.5 made two wordings of the term tables ones the gate passes (thin is 抽滤 / 压缩, cost/fee (SY Tribute) is 献金) and made the gate report less (official ability text copied word for word; 抽滤牌组). v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
+Current version: **v1.0.7** (2026-12-28). What changed since v1.0.6: Melitele deck and Temple deck are two different decks. Melitele deck is 女神北, the deck built on the unit 梅里泰莉; Temple deck is 神庙北, the one built on the artifact 梅里泰莉神庙. The slang table had the two as one row (神庙北 for both), so the gate blocked the correct 女神北 for Melitele decks and did not know Temple deck. A look-alike card is locked from a lowercase mention too (melitele is so strong), as the table's spelling of it is: its official Chinese is required, and the other card written for it is reported as a wrong card (both used to pass). This holds for the 15 such names that are the game's own and for the cards and decks named with them; an ordinary word in lowercase (scout, siege) is still the word. Copy the lite and flash files after updating pro. v1.0.6 kept apart cards whose names share words: Melitele is the unit 梅里泰莉 and Temple of Melitele is the artifact 梅里泰莉神庙, two different cards; the pack (pro and lite) has a section, Look-alike Card Names, and the quick reference of flash has one too; the gate reports a wrong card in both directions; and a Chinese source that writes 梅里泰莉神庙 without a version has to be translated with a full version name in English. v1.0.5 made two wordings of the term tables ones the gate passes (thin is 抽滤 / 压缩, cost/fee (SY Tribute) is 献金) and made the gate report less (official ability text copied word for word; 抽滤牌组). v1.0.4 made the gate report a half-width colon right after Chinese characters and a full-width colon in English output (the second in the full gate only); v1.0.3 stopped the gate reporting 力量 inside the official card name 巨人力量腰带; v1.0.2 gave the dash and colon rule its exceptions; v1.0.1 fixed a syntax error that stopped the regression suite on Python 3.10 and 3.11. Highlights of v1.0.0, the first tagged release:
 
 - `prepare` prints the translation pack, and the pack has a new "Context & Expression" section: read the whole text first and keep one name per thing.
 - Gate false blocks fixed in both directions (plural card names, `no-unit`, deck expressions, faction abbreviations inside deck names, CN→EN deck nicknames).
@@ -116,7 +116,7 @@ Current version: **v1.0.6** (2026-12-27). What changed since v1.0.5: cards whose
 - Removed the `--date` / `--type` options and some unused scripts — old commands that use them now fail; all commands use `python3`.
 
 Notes for every version: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the [Releases page](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). The details of each change are in [references/changelog.md](references/changelog.md) (Chinese).
-To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.6` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
+To see which version is installed: `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. The output is exactly `v1.0.7` on this version; a suffix such as `-3-g1a2b3c4` means the clone has commits on top of it.
 
 ## Usage
 
@@ -153,7 +153,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 56 deck names + 197 competitive terms / slang
+│   ├── competitive_terms.md     # 57 deck names + 197 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched by build_effect_reference.py; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -183,8 +183,8 @@ gwent-translation-pro/
 │   ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
 │   ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
 │   ├── learn.py                 # Learn new terms
-│   ├── health_check.py          # Integrity check (126 PASS)
-│   ├── test_rebuild.py          # Behavior regression suite (74 tests)
+│   ├── health_check.py          # Integrity check (128 PASS)
+│   ├── test_rebuild.py          # Behavior regression suite (76 tests)
 │   └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ├── lite/                    # Lite skill — chat translation (3-step)
 │   ├── SKILL.md                  # Lite skill workflow

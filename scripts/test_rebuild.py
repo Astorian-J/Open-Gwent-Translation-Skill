@@ -2569,6 +2569,26 @@ def _t_lookalike_cards() -> tuple[str, str]:
                     "Melitele -> the two Temples in the card data, told apart by Unit and Artifact")
 
 
+def _lookalike_section(repo: Path, env: dict, name: str, text: str, direction: str, lite: bool = False) -> str:
+    """The look-alike section of the pack `prepare` builds for `text` (written
+    to `name` in the throwaway repo): the text from the heading up to the next
+    section; "" where the pack has none."""
+    src = repo / name
+    src.write_text(text + "\n", encoding="utf-8")
+    r = _run(repo, ["prepare", str(src), "--direction", direction] + (["--lite"] if lite else []), env)
+    if r.returncode != 0:
+        raise AssertionError(f"prepare exit {r.returncode}: {r.stdout[-200:]}")
+    pack = (repo / f"{name[:-3]}.pack.md").read_text(encoding="utf-8")
+    return pack.split("## [COPY] Look-alike Card Names", 1)[1].split("\n## ", 1)[0] \
+        if "## [COPY] Look-alike Card Names" in pack else ""
+
+
+def _pack_rows(section: str) -> list[str]:
+    """The card rows of a look-alike section of a pack, in its order."""
+    return [line for line in section.split("\n")
+            if line.startswith("| ") and not line.startswith("| In the source") and not line.startswith("|---")]
+
+
 def _t_lookalike_pack() -> tuple[str, str]:
     """The pack names the look-alike cards of a source: for a card the source
     names whose English name other official cards hold, those of them the
@@ -2590,14 +2610,7 @@ def _t_lookalike_pack() -> tuple[str, str]:
         repo, env = _fresh_repo(td)
 
         def section(name: str, text: str, direction: str, lite: bool = False) -> str:
-            src = repo / name
-            src.write_text(text + "\n", encoding="utf-8")
-            r = _run(repo, ["prepare", str(src), "--direction", direction] + (["--lite"] if lite else []), env)
-            if r.returncode != 0:
-                raise AssertionError(f"prepare exit {r.returncode}: {r.stdout[-200:]}")
-            pack = (repo / f"{name[:-3]}.pack.md").read_text(encoding="utf-8")
-            return pack.split("## [COPY] Look-alike Card Names", 1)[1].split("\n## ", 1)[0] \
-                if "## [COPY] Look-alike Card Names" in pack else ""
+            return _lookalike_section(repo, env, name, text, direction, lite)
 
         for lite in (False, True):
             got = section(f"unit{int(lite)}.md", "Melitele is still one of the top high ladder picks.", "encn", lite)
@@ -2935,6 +2948,270 @@ def _t_lookalike_health_check() -> tuple[str, str]:
             return ("FAIL", f"the type put back: {results}")
     return ("PASS", "look-alike integrity check: PASS as it is, FAIL naming a card that lost its type, "
                     "INFO without a card table; it reads the tables of the directory it is given")
+
+
+def _t_deck_names_melitele_and_temple() -> tuple[str, str]:
+    """Melitele deck and Temple deck are two decks, and the gate keeps them
+    apart (owner's ruling, 2026-12-27). Melitele deck is 女神北, also written
+    女神北方: the Northern Realms deck built on the unit Melitele, 梅里泰莉.
+    Temple deck is 神庙北: the one built on the artifact Temple of Melitele,
+    梅里泰莉神庙.
+
+    The slang table had the two as one row, Melitele / Temple decks → 神庙北,
+    which no source ever matched. "Temple decks are still strong." locked
+    nothing, so 神庙卡组 and 女神北 passed for it. "Melitele decks are still
+    strong." locked the card Melitele on its own: the correct 女神北还是很强
+    was blocked, 梅里泰莉 was demanded, and a translation that wrote the other
+    deck, 神庙北, was blocked for lacking the card rather than for the deck.
+    CN->EN, 「神庙北还是很强。」 did not pass with Temple deck is still strong:
+    the gate demanded the row as written, Melitele / Temple decks.
+
+    The gate judges that each locked name is present, not where: with both
+    decks in one source a translation that swaps the two names passes, as it
+    does for any two locked terms.
+    """
+    from _shared import TermAuthority
+    authority = TermAuthority()
+    rows = {name: authority.resolve(name) or {} for name in ("Melitele deck", "Temple deck", "Melitele / Temple decks")}
+    if (rows["Melitele deck"].get("cn"), rows["Melitele deck"].get("type")) != ("女神北", "deck_name"):
+        return ("FAIL", f"Melitele deck resolves to {rows['Melitele deck']}")
+    if (rows["Temple deck"].get("cn"), rows["Temple deck"].get("type")) != ("神庙北", "deck_name"):
+        return ("FAIL", f"Temple deck resolves to {rows['Temple deck']}")
+    if rows["Melitele / Temple decks"]:
+        return ("FAIL", f"the row that made the two decks one is still a term: {rows['Melitele / Temple decks']}")
+    # A plural of deck is the deck name; the card Melitele inside Melitele
+    # decks is not locked on its own.
+    for source, locked in (("Temple decks are still strong.", {"Temple deck": "神庙北"}),
+                           ("Melitele decks are still strong.", {"Melitele deck": "女神北"}),
+                           ("Melitele deck and Temple deck are not the same deck.",
+                            {"Melitele deck": "女神北", "Temple deck": "神庙北"})):
+        terms = {term: info.get("cn") for term, info in _lock_from(source, "encn")["terms"].items()}
+        if terms != locked:
+            return ("FAIL", f"{source!r} locks {terms}, not {locked}")
+    terms = {term: info.get("canonical_en") for term, info in _lock_from("女神北和神庙北不是一套卡组。", "cnen")["terms"].items()}
+    if terms != {"女神北": "Melitele deck", "神庙北": "Temple deck"}:
+        return ("FAIL", f"the two decks in a Chinese source lock {terms}")
+
+    for d, cases in (
+        ("encn", (("Temple decks are still strong.", "神庙北还是很强。", ""),
+                  ("Temple decks are still strong.", "神庙卡组还是很强。", "Temple deck -> 神庙北"),
+                  ("Temple decks are still strong.", "女神北还是很强。", "Temple deck -> 神庙北"),
+                  ("Melitele decks are still strong.", "女神北还是很强。", ""),
+                  ("Melitele decks are still strong.", "女神北方还是很强。", ""),
+                  ("Melitele decks are still strong.", "神庙北还是很强。", "Melitele deck -> 女神北"),
+                  ("Melitele decks are still strong.", "梅里泰莉还是很强。", "Melitele deck -> 女神北"),
+                  ("Melitele deck and Temple deck are not the same deck.", "女神北和神庙北不是一套卡组。", ""))),
+        ("cnen", (("神庙北还是很强。", "Temple deck is still strong.", ""),
+                  ("神庙北还是很强。", "Temple decks are still strong.", ""),
+                  ("神庙北还是很强。", "Melitele deck is still strong.", "神庙北 -> Temple deck"),
+                  ("神庙北还是很强。", "Temple archetype is still strong.", "神庙北 -> Temple deck"),
+                  ("女神北还是很强。", "Melitele deck is still strong.", ""),
+                  ("女神北方还是很强。", "Melitele decks are still strong.", ""),
+                  ("女神北还是很强。", "Temple deck is still strong.", "女神北 -> Melitele deck"),
+                  ("女神北和神庙北不是一套卡组。", "Temple deck and Melitele deck are not the same deck.", "")))):
+        for source, translation, expected in cases:
+            violations = _gate(source, translation, d)
+            if expected:
+                if not any(expected in violation for violation in violations):
+                    return ("FAIL", f"{d}: {source!r} with {translation!r} is not blocked for the deck: {violations}")
+            elif violations:
+                return ("FAIL", f"{d}: a correct deck name is blocked ({translation!r}): {violations}")
+
+    # The quick tables of the lite and flash packs carry both decks, spelled
+    # as the slang table has them.
+    for doc in ("lite/SKILL.md", "lite/AGENTS.md", "flash/SKILL.md"):
+        text = (SCRIPT_DIR.parent / doc).read_text(encoding="utf-8")
+        for line in ("| Melitele deck | 女神北", "| Temple deck | 神庙北"):
+            if line not in text:
+                return ("FAIL", f"{doc} lacks the row {line!r}")
+        if "Melitele / Temple decks" in text:
+            return ("FAIL", f"{doc} still has the row that made the two decks one")
+    return ("PASS", "Melitele deck is 女神北 (女神北方) and Temple deck is 神庙北: two rows, locked and "
+                    "told apart by the gate in both directions, both in the lite and flash quick tables")
+
+
+def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
+    """A look-alike card is locked from a lowercase mention too (owner's
+    ruling, 2026-12-27: 小写也要认) — where its name is the game's own:
+    melitele, nekker, sihil and twelve more, _shared.LOWERCASE_CARD_NAMES —
+    and so is every card and deck named with one of them: masterful sihil,
+    nekker warrior, melitele deck.
+
+    The lock takes a card name only as the card table spells it
+    (_name_pattern: a name in lowercase English is the ordinary phrase). So
+    "melitele is so strong." locked nothing: the pack had neither the lock
+    row nor a look-alike row, and the gate let 梅里泰莉神庙：众祷很强 pass —
+    the unit taken for the Temple, the confusion the look-alike check exists
+    for — while 梅里泰莉神庙很强 got "pick one of the two versions", advice
+    that points at a card the source never names. The 29 look-alike cards
+    that are ordinary English words (scout, siege, congregation) and the
+    cards named with them (Siege Tower) keep that rule: in lowercase they
+    are the words, and nothing is locked, listed or reported for them.
+
+    A name counts where it stands on its own: melitele inside golden nekker
+    or melitele deck is that card or that deck. A lowercase name is locked
+    like the table's spelling of it, so its official Chinese is required
+    too (梅莉泰莉 is blocked for melitele).
+
+    The cards are those of the card data of 2026-12-27. A card renamed or
+    retyped upstream turns some of these red for that, not for the code.
+    """
+    from _shared import LOWERCASE_CARD_NAMES, lookalike_cards
+    cards = {short.lower() for short in lookalike_cards()}
+    if not LOWERCASE_CARD_NAMES <= cards:
+        return ("FAIL", f"names that are no look-alike card of the card table: {sorted(LOWERCASE_CARD_NAMES - cards)}")
+    if not {"melitele", "nekker", "sihil"} <= LOWERCASE_CARD_NAMES or {"scout", "siege", "congregation"} & LOWERCASE_CARD_NAMES:
+        return ("FAIL", f"the names that count in lowercase: {sorted(LOWERCASE_CARD_NAMES)}")
+
+    # What the lock holds: term -> canonical name.
+    for source, locked in (
+            ("melitele is so strong.", {"melitele": "Melitele"}),
+            ("nekkers got a buff.", {"nekkers": "Nekker"}),
+            ("nekker's poisons are strong.", {"nekker's": "Nekker"}),
+            ("ard feainn crossbowman is strong.", {"Ard Feainn Crossbowman": "Ard Feainn Crossbowman"}),
+            ("masterful sihil is so strong.", {"Masterful Sihil": "Masterful Sihil"}),
+            ("nekker warrior is strong.", {"Nekker Warrior": "Nekker Warrior"}),
+            ("temple of melitele: congregation is strong.", {"Temple of Melitele: Congregation": "Temple of Melitele: Congregation"}),
+            ("false ciri is strong.", {"False Ciri": "False Ciri"}),
+            ("melitele deck is strong.", {"Melitele deck": "Melitele deck"}),
+            ("golden nekker movement is strong.", {"Golden Nekker Movement": "Golden Nekker Movement"}),
+            ("melitele is strong, melitele decks too.", {"melitele": "Melitele", "Melitele deck": "Melitele deck"}),
+            # A deck name is the deck, through a plural of the card's name too;
+            # the cards inside it are not locked on their own.
+            ("golden nekker with griffin witchers and coodcoodak is the best deck.", {}),
+            # The base alone is the ambiguous base; with the card on its own
+            # beside it, the card is locked too.
+            ("temple of melitele is so strong.", {"Temple of Melitele": "Temple of Melitele"}),
+            ("temple of melitele is strong, and melitele too.", {"Temple of Melitele": "Temple of Melitele", "melitele": "Melitele"}),
+            # One lock for a card named in both spellings, whichever comes first.
+            ("Melitele is strong, melitele is too.", {"Melitele": "Melitele"}),
+            ("melitele is strong, Melitele is too.", {"Melitele": "Melitele"}),
+            # Ordinary words, and the cards named with them, keep the rule.
+            ("scout is strong.", {}),
+            ("siege tower is strong.", {}),
+            # A misspelt name is not the card.
+            ("melitel is so strong.", {})):
+        terms = {term: info.get("canonical_en") for term, info in _lock_from(source, "encn")["terms"].items()}
+        if terms != locked:
+            return ("FAIL", f"{source!r} locks {terms}, not {locked}")
+
+    temple = "wrong card: 「梅里泰莉神庙」→ 「梅里泰莉」 — 「梅里泰莉神庙」 is Temple of Melitele (神器)"
+    # (source, translation, what the gate must say, lite)
+    blocked = (
+        ("melitele is so strong.", "梅里泰莉神庙：众祷很强。",
+         "wrong card: 「梅里泰莉神庙：众祷」→ 「梅里泰莉」 — 「梅里泰莉神庙：众祷」 is Temple of Melitele: Congregation (神器)", False),
+        ("melitele is so strong.", "梅里泰莉神庙很强。", temple, False),
+        ("melitele is so strong.", "梅里泰莉神庙很强。", temple, True),
+        ("nekker got a buff.", "黄金孽鬼像吃到了增强。", "wrong card: 「黄金孽鬼像」→ 「孽鬼」 — 「黄金孽鬼像」 is Golden Nekker", False),
+        ("gn is still strong, nekker got a buff.", "黄金孽鬼像还是强，孽鬼战士吃到了增强。",
+         "wrong card: 「孽鬼战士」→ 「孽鬼」", False),
+        ("two nekkers in one deck is a strong start.", "一套牌里两张黄金孽鬼像是很强的开局。", "wrong card:", False),
+        ("sihil is still good.", "大师级矮人符文剑还是不错。", "wrong card: 「大师级矮人符文剑」→ 「矮人符文剑」", False),
+        ("griffin witcher is still good.", "狮鹫学派猎魔人学徒还是不错。", "wrong card: 「狮鹫学派猎魔人学徒」", False),
+        ("ard feainn is still strong.", "日轮之师十字弩手还是很强。", "wrong card: 「日轮之师十字弩手」", False),
+        ("Melitele is strong, and nekker got a buff.", "梅里泰莉很强，黄金孽鬼像吃到了增强。",
+         "wrong card: 「黄金孽鬼像」→ 「孽鬼」", False),
+        ("ciri is still strong.", "冒牌希里还是很强。", "wrong card: 「冒牌希里」→ 「希里」", False),
+        # The abbreviation of the longer card inside a deck name is the deck:
+        # the card Golden Nekker, written on its own, is one the source does
+        # not name.
+        ("nekker got a buff and gn deck is the best.", "孽鬼吃到了增强，黄金孽鬼像卡组是最强的体系，黄金孽鬼像这张卡尤其强。",
+         "wrong card: 「黄金孽鬼像」→ 「孽鬼」", False),
+        # The longer card, named in lowercase, written for the shorter one:
+        # the term lock, as for the table's spelling of the name.
+        ("masterful sihil is so strong.", "矮人符文剑很强。", "Masterful Sihil -> 大师级矮人符文剑", False),
+        # A lowercase name is locked like the table's spelling of it.
+        ("melitele is so strong.", "梅莉泰莉很强。", "melitele -> 梅里泰莉", False),
+        ("melitele is so strong.", "这位女神很强。", "melitele -> 梅里泰莉", False),
+        # Two decks, lowercase alike.
+        ("melitele deck is strong.", "神庙北很强。", "Melitele deck -> 女神北", False),
+        ("melitele deck is not the same as temple deck.", "神庙北和神庙北不是一套卡组。", "Melitele deck -> 女神北", False),
+    )
+    for source, translation, said, lite in blocked:
+        code, lines = _guard(source, translation, "encn", lite)
+        if code == 0 or not any(said in line for line in lines):
+            return ("FAIL", f"a lowercase name ({source!r} with {translation!r}): exit {code}, {lines}")
+        if "wrong card" in said:
+            wrong = [line for line in lines if "wrong card" in line]
+            if len(wrong) != 1:
+                return ("FAIL", f"{len(wrong)} wrong-card lines for {source!r}: {lines}")
+            if any("ambiguous name" in line for line in lines):
+                return ("FAIL", f"the ambiguous-name advice is still given for a card the source does not name ({source!r}): {lines}")
+    for source, translation in (
+            ("melitele is so strong.", "梅里泰莉很强。"),
+            # The longer card in lowercase is the source naming it.
+            ("temple of melitele is so strong.", "梅里泰莉神庙：众祷很强。"),
+            ("masterful sihil is so strong.", "大师级矮人符文剑很强。"),
+            ("golden nekker is still strong.", "黄金孽鬼像还是很强。"),
+            ("gn is still strong, nekker got a buff.", "黄金孽鬼像还是强，孽鬼吃到了增强。"),
+            # A lowercase name inside a longer card name or a deck name is that
+            # card or that deck.
+            ("nekker warrior is strong.", "孽鬼战士很强，黄金孽鬼像也是。"),
+            ("golden nekker movement is strong.", "孽鬼跳松很强。"),
+            ("melitele deck is strong.", "女神北很强。"),
+            ("golden nekker with griffin witchers and coodcoodak is the best deck.",
+             "带黄金孽鬼像、狮鹫学派猎魔人和咯咯哒的孽鬼北是最强的卡组，狮鹫学派猎魔人学徒另说。"),
+            ("two nekkers in one deck is a strong start.", "一套牌里两张孽鬼是很强的开局。"),
+            ("sihil is still good.", "矮人符文剑还是不错。"),
+            ("griffin witcher is still good.", "狮鹫学派猎魔人还是不错。"),
+            ("Melitele is strong, and nekker got a buff.", "梅里泰莉很强，孽鬼吃到了增强。"),
+            # Ordinary words in lowercase are the words.
+            ("scout is strong.", "蓝衣铁卫斥候很强。"),
+            ("siege support is strong.", "攻城后援很强。"),
+            ("congregation decks are still strong.", "集会布道卡组还是很强。")):
+        code, lines = _guard(source, translation, "encn")
+        if code != 0 or any("wrong card" in line for line in lines):
+            return ("FAIL", f"a text wrongly reported ({source!r} with {translation!r}): exit {code}, {lines}")
+    # A misspelt name is not the card: the bare 梅里泰莉神庙 gets the
+    # ambiguous-name message, as for any text, and no wrong card.
+    code, lines = _guard("melitel is so strong.", "梅里泰莉神庙很强。", "encn")
+    if code == 0 or not any("ambiguous name:" in line for line in lines) or any("wrong card" in line for line in lines):
+        return ("FAIL", f"a misspelt name: exit {code}, {lines}")
+    # CN->EN with an English lowercase name in the Chinese source: the card the
+    # lock names in Chinese (黄金孽鬼像) is not one the source leaves unnamed.
+    code, lines = _guard("孽鬼（nekker）和黄金孽鬼像都很强。", "Nekker and Golden Nekker are strong.", "cnen")
+    if code != 0 or any("wrong card" in line for line in lines):
+        return ("FAIL", f"CN->EN: a card the Chinese source names is reported: exit {code}, {lines}")
+
+    melitele_row = "| Melitele | 梅里泰莉（单位） | Temple of Melitele → 梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣（神器） |"
+    nekker_row = "| Nekker | 孽鬼（单位） | Golden Nekker → 黄金孽鬼像（特殊牌）；Nekker Warrior → 孽鬼战士（单位） |"
+    with tempfile.TemporaryDirectory() as td:
+        repo, env = _fresh_repo(td)
+        for lite in (False, True):
+            got = _lookalike_section(repo, env, f"unit{int(lite)}.md", "melitele is so strong.", "encn", lite)
+            if _pack_rows(got) != [melitele_row]:
+                return ("FAIL", f"{'lite' if lite else 'full'} pack for a lowercase name: {got!r}")
+            if "| Melitele | 梅里泰莉 |" not in (repo / f"unit{int(lite)}.pack.md").read_text(encoding="utf-8"):
+                return ("FAIL", f"{'lite' if lite else 'full'} pack: a lowercase name is not in the lock table")
+        # The cards the lock names come first, in the order of the source.
+        got = _lookalike_section(repo, env, "order.md", "nekker is strong, melitele is too.", "encn")
+        if _pack_rows(got) != [nekker_row, melitele_row]:
+            return ("FAIL", f"two lowercase names: {got!r}")
+        # A lowercase plural is the card.
+        got = _lookalike_section(repo, env, "plural.md", "griffin witchers and coodcoodak make a fine deck.", "encn")
+        if not _pack_rows(got) or not _pack_rows(got)[0].startswith("| Griffin Witcher | 狮鹫学派猎魔人（单位） | Griffin Witcher Adept → "):
+            return ("FAIL", f"a lowercase plural of a name: {got!r}")
+        # The longer card named in lowercase, on its own: no look-alike row,
+        # its own lock row.
+        for name, text, lock_row in (
+                ("long.md", "masterful sihil is so strong.", "| Masterful Sihil | 大师级矮人符文剑 |"),
+                ("deck.md", "melitele deck is strong.", "| Melitele deck | 女神北 |"),
+                ("movement.md", "golden nekker movement is strong.", "| Golden Nekker Movement | 孽鬼跳松 |"),
+                ("inside.md", "nekker warrior is strong.", "| Nekker Warrior | 孽鬼战士 |"),
+                ("word.md", "scout is strong.", ""),
+                ("typo.md", "melitel is so strong.", ""),
+                ("cn.md", "梅里泰莉神庙很强。", "")):
+            got = _lookalike_section(repo, env, name, text, "cnen" if name == "cn.md" else "encn")
+            if got:
+                return ("FAIL", f"a source that names no shorter look-alike card of its own ({text!r}) gets the section: {got!r}")
+            if lock_row and lock_row not in (repo / f"{name[:-3]}.pack.md").read_text(encoding="utf-8"):
+                return ("FAIL", f"the pack lacks the lock row {lock_row!r} for {text!r}")
+            if not lock_row and "| scout |" in (repo / f"{name[:-3]}.pack.md").read_text(encoding="utf-8"):
+                return ("FAIL", "an ordinary word in lowercase is in the lock table")
+    return ("PASS", "a look-alike card the source writes in lowercase (15 names of the game's own) is locked like the "
+                    "table's spelling of it, and so is every card and deck named with one of them: in the lock table of "
+                    "both packs, in the look-alike rows, and the other card written for it is blocked without the "
+                    "ambiguous-name advice; ordinary words in lowercase and a misspelling are not")
 
 
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
@@ -4791,6 +5068,8 @@ _TESTS = [
     _t_wrong_card_is_blocked,
     _t_bare_ambiguous_base_in_chinese_source,
     _t_lookalike_health_check,
+    _t_deck_names_melitele_and_temple,
+    _t_lowercase_lookalike_is_named,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,

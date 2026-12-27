@@ -163,6 +163,8 @@ agent_created: true
 | Golden Nekker / GN | 黄金孽鬼像（中立特殊卡，GN=Golden Nekker，别和 NG=Nilfgaard 搞混！） |
 | GN deck | 黄金孽鬼像卡组 / 孽鬼卡组 |
 | GN Movement / Golden Nekker Movement | 孽鬼跳松 |
+| Melitele deck | 女神北（也叫女神北方）：以单位「梅里泰莉」为核心的卡组 |
+| Temple deck | 神庙北：以神器「梅里泰莉神庙」为核心的卡组，和女神北不是一套 |
 | Selfwound Armor Nekker | 孽鬼自残 |
 | GN Armor Selfwound | 孽鬼护甲自残 |
 | SK Movement GN | 孽鬼位移岛 |
@@ -195,10 +197,11 @@ Geralt / Regis / Triss / Yennefer / Ciri 这类基础名一张卡有好几个版
 
 有的卡名整段含在另一张卡的英文名里，是两张**不同**的卡。原文写的是左边这张，就译左边，
 别写成名字更长的另一张；中→英方向同理，原文写「梅里泰莉」就写 Melitele，不写 Temple of Melitele。
+原文把卡名写成小写（`melitele is so strong`）也是这张卡。
 
 | 英文 | 中文 | 这张卡是 |
 |------|------|----------|
-| Melitele | 梅里泰莉 | 单位。不是 Temple of Melitele（梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣，神器） |
+| Melitele | 梅里泰莉 | 单位。不是 Temple of Melitele（梅里泰莉神庙：众祷 / 梅里泰莉神庙：朝圣，神器）。卡组名是另一回事：Melitele deck 是女神北，Temple deck 是神庙北，两套卡组（见黑话表） |
 | Knight-Errant | 游侠骑士 | 单位。不是 Toussaintois Knight-Errant（陶森特游侠骑士） |
 | Nekker | 孽鬼 | 单位。不是 Golden Nekker（黄金孽鬼像），也不是 Nekker Warrior（孽鬼战士） |
 | Sihil | 矮人符文剑 | 特殊牌。不是 Masterful Sihil（大师级矮人符文剑） |

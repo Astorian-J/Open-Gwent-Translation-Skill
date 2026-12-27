@@ -14,7 +14,7 @@ Tłumaczenie maszynowe treści o Gwincie zawodzi w przewidywalny sposób: oficja
 
 - **Dwukierunkowe i świadome kierunku** — EN→CN z tonem społeczności graczy Bilibili (krótkie, dosadne zdania, strona czynna); CN→EN w naturalny angielski zachowujący terminy społeczności i nie oflagujący angielskich nazw kart we własnym wyniku jako resztek. Kierunek to wymagany argument każdej komendy potoku (`--direction encn` / `cnen`); od niego zależą pakiet tłumaczenia, blokada terminów i bramka. Skrypty nie zgadują kierunku po tekście.
 - **1381 kart zablokowanych dosłownie** — Oficjalna nazwa EN/CN każdej karty, kategoria, atrybuty (rzadkość / frakcja) i tekst zdolności są ładowane z oficjalnych danych CDPR i egzekwowane dosłownie. Dane kart nigdy nie są ponownie tłumaczone. Dane kart są pobierane w czasie instalacji (uruchom `install.sh` lub `scripts/build_effect_reference.py --fetch`); nie są commitowane do repozytorium — patrz NOTICE.
-- **56 nazw talii społeczności + 197 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
+- **57 nazw talii społeczności + 197 terminów turniejowych** — Przydomki, których faktycznie używają chińscy gracze (大金北, 孽鬼跳松, 赤诚骑士北, 状态帝国...), nie tłumaczenia dosłowne.
 - **Nieprzetłumaczone wyniki są blokowane** — `finish` odrzuca wynik, który nie jest tłumaczeniem: chiński tekst zostawiony w tłumaczeniu CN→EN, wynik EN→CN, który w większości pozostaje angielski (oceniane proporcjonalnie; znane luki patrz [AGENTS.md](AGENTS.md)), albo dosłowna kopia źródła. Sprawdzają to pełna bramka i bramka lite.
 - **Wstrzykiwanie slangu i żargonu** — Angielski slang (op, brick, tutor, mulligan, on steroids, sweet spot...) jest wykrywany w źródle i wstępnie wstrzykiwany z docelowym tłumaczeniem, więc przestaje być bełkotem.
 - **Zachowanie retoryki i tonu** — Metafory, hiperbola i sarkazm są tłumaczone przez *intencję*, nie słowo w słowo. "Loud design" nie stanie się "zbyt głośnym". Pakiet każe też tłumaczowi przeczytać cały tekst, zanim zacznie pisać, wyjaśnić, do czego odnosi się każda wzmianka, i pisać dla czytelnika w języku docelowym.
@@ -112,7 +112,7 @@ Jeśli fast-forward się nie powiedzie (albo katalog nie jest klonem gita), `ins
 
 ## Co nowego
 
-Aktualna wersja: **v1.0.6** (2026-12-27). Co się zmieniło od v1.0.5: karty, których nazwy zawierają te same słowa, nie są już mylone. Melitele to jednostka 梅里泰莉, a Temple of Melitele to artefakt 梅里泰莉神庙 — dwie różne karty. Paczka tłumaczeniowa (pro i lite) ma nową sekcję Look-alike Card Names, a tabela skrócona we flash ma taką samą. Bramka ma nowe zgłoszenie wrong card w obu kierunkach: w źródle jest Melitele, a w tłumaczeniu 梅里泰莉神庙 (kierunek CN→EN wcześniej to przepuszczał). Po aktualizacji jest jedno nowe wymaganie: gdy chińskie źródło podaje 梅里泰莉神庙 bez wersji, po angielsku trzeba napisać pełną nazwę wersji. Po aktualizacji pro skopiuj pliki lite i flash. W v1.0.5 tabele terminów podają dwa zapisy, które bramka przyjmuje (thin to 抽滤 / 压缩, cost/fee (SY Tribute) to 献金), a bramka zgłasza mniej (dosłownie kopiowany oficjalny tekst zdolności; 抽滤牌组). W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
+Aktualna wersja: **v1.0.7** (2026-12-28). Co się zmieniło od v1.0.6: Melitele deck i Temple deck to dwie różne talie. Melitele deck to 女神北, talia zbudowana na jednostce 梅里泰莉; Temple deck to 神庙北, talia zbudowana na artefakcie 梅里泰莉神庙. W tabeli slangu obie były jednym wierszem (神庙北 dla obu), więc bramka blokowała poprawne 女神北 dla talii Melitele i w ogóle nie znała Temple deck. Karta o podobnej nazwie jest blokowana też wtedy, gdy źródło pisze ją małymi literami (melitele is so strong), tak samo jak przy zapisie z tabeli: wymagana jest oficjalna nazwa chińska, a napisanie drugiej karty jest zgłaszane jako wrong card (wcześniej obie sytuacje przechodziły). Dotyczy to 15 nazw własnych gry oraz kart i talii nazwanych od nich; zwykłe słowo małymi literami (scout, siege) nadal jest słowem. Po aktualizacji pro skopiuj pliki lite i flash. W v1.0.6 karty o nazwach zawierających te same słowa przestały być mylone: Melitele to jednostka 梅里泰莉, a Temple of Melitele to artefakt 梅里泰莉神庙, dwie różne karty; paczka tłumaczeniowa (pro i lite) ma sekcję Look-alike Card Names, a tabela skrócona we flash ma taką samą; bramka zgłasza wrong card w obu kierunkach; gdy chińskie źródło podaje 梅里泰莉神庙 bez wersji, po angielsku trzeba napisać pełną nazwę wersji. W v1.0.5 tabele terminów podają dwa zapisy, które bramka przyjmuje (thin to 抽滤 / 压缩, cost/fee (SY Tribute) to 献金), a bramka zgłasza mniej (dosłownie kopiowany oficjalny tekst zdolności; 抽滤牌组). W v1.0.4 bramka zaczęła zgłaszać dwukropek ASCII zaraz po znakach chińskich oraz dwukropek o pełnej szerokości w tłumaczeniu na angielski (ten drugi tylko w pełnej bramce); w v1.0.3 bramka przestała zgłaszać 力量 w oficjalnej nazwie karty 巨人力量腰带 jako zabroniony termin; w v1.0.2 reguła o myślnikach i dwukropkach dostała wyjątki; w v1.0.1 naprawiono błąd składni, przez który testy regresyjne nie uruchamiały się w Pythonie 3.10 i 3.11. Najważniejsze zmiany w v1.0.0 (pierwsza wersja z numerem):
 
 - `prepare` od razu wyświetla pakiet tłumaczenia; pakiet ma nową sekcję „Context & Expression”: najpierw przeczytaj cały tekst i używaj tych samych nazw.
 - Naprawiona grupa fałszywych blokad bramki w obu kierunkach (liczba mnoga nazw kart, `no-unit`, wyrażenia będące nazwami talii, skróty frakcji w nazwach talii, chińskie pseudonimy talii przy tłumaczeniu na angielski).
@@ -120,7 +120,7 @@ Aktualna wersja: **v1.0.6** (2026-12-27). Co się zmieniło od v1.0.5: karty, kt
 - Usunięto opcje `--date` / `--type` i część nieużywanych skryptów — stare polecenia z tymi opcjami teraz kończą się błędem; wszystkie polecenia używają `python3`.
 
 Notatki o każdej wersji: [RELEASE_NOTES.md](RELEASE_NOTES.md) i strona [Releases](https://github.com/Astorian-J/Open-Gwent-Translation-Skill/releases). Szczegóły każdej zmiany są w [references/changelog.md](references/changelog.md) (po chińsku).
-Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.6` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
+Zainstalowaną wersję sprawdzisz poleceniem `git -C ~/.claude/skills/gwent-translation-pro describe --tags`. Wynik dokładnie `v1.0.7` oznacza tę wersję; przyrostek taki jak `-3-g1a2b3c4` oznacza, że w klonie są nowsze commity.
 
 ## Użycie
 
@@ -157,7 +157,7 @@ gwent-translation-pro/
 │   ├── keywords_map.md          # Keyword translations
 │   ├── category_map.md          # Card categories (relict, construct...)
 │   ├── card_attributes_map.md   # Rarity + faction names / aliases
-│   ├── competitive_terms.md     # 56 deck names + 197 competitive terms / slang
+│   ├── competitive_terms.md     # 57 deck names + 197 competitive terms / slang
 │   ├── slang_map.md             # Slang / jargon hints (op, brick, tutor...)
 │   ├── effect_text.json         # official ability text (build-time, fetched; see NOTICE)
 │   ├── cn_fuzzy_fixes.md        # Chinese typo / abbreviation fixes
@@ -192,8 +192,8 @@ gwent-translation-pro/
     ├── build_card_meta.py       # Build card_meta.json (reproducible, byte-identical)
     ├── lookup.py                # Term + card lookup (md tables + full 1381-card corpus)
     ├── learn.py                 # Learn new terms
-    ├── health_check.py          # Integrity check (126 PASS)
-    ├── test_rebuild.py          # Behavior regression suite (74 tests)
+    ├── health_check.py          # Integrity check (128 PASS)
+    ├── test_rebuild.py          # Behavior regression suite (76 tests)
     └── _shared.py               # Shared logic (TermAuthority, run_utf8)
 ```
 

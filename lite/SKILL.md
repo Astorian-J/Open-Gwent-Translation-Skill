@@ -187,5 +187,7 @@ finish 会从源文现算术语锁兜底，翻错的名词照样被拦（违规�
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
 | Enemy Boost (NG) | 帝国毒奶 |
+| Melitele deck | 女神北（也叫女神北方）：以单位「梅里泰莉」为核心的卡组 |
+| Temple deck | 神庙北：以神器「梅里泰莉神庙」为核心的卡组，和女神北不是一套 |
 
 > 表里没有的具体卡名 / 冷门术语，调 `lookup.py` 查（第 1 步 prepare 的锁表通常已覆盖）。

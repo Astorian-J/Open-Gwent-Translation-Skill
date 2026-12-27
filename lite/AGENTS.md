@@ -229,6 +229,8 @@ High-frequency items the agent can use without lookup:
 | Devotion Knights (NR) | 赤诚骑士北 |
 | Armor abuse (SK) | 互口岛 |
 | Enemy Boost (NG) | 帝国毒奶 |
+| Melitele deck | 女神北（也叫女神北方）：以单位「梅里泰莉」为核心的卡组 |
+| Temple deck | 神庙北：以神器「梅里泰莉神庙」为核心的卡组，和女神北不是一套 |
 
 For anything not listed, run `lookup.py`.
 
