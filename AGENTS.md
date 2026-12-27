@@ -673,6 +673,18 @@ All translation rules and data live in `references/`:
   English version passes and the shorter card is blocked. Other bare bases
   lock as before: one that is a card of its own (雷吉斯) locks to that card,
   one with no shorter name inside (篡位者) locks nothing.
+- The Chinese -> English lock (`_shared.TermAuthority.get_all_for_text_cn`)
+  matches a name on its own only where it does not lie inside a longer name
+  it matched, at any occurrence of that name: 松鼠 inside 松鼠党, the second
+  time the text has 松鼠党 as well as the first. A name inside an old
+  spelling that `cn_fuzzy_fixes.md` corrects is part of that too (雷吉斯 and
+  鸣镝动怒 inside 雷吉斯的鸣镝动怒, the old name of Regis: Bloodlust). The
+  fuzzy pass reads no window with an edge inside a matched name: 鹫学派猎魔人
+  is not a misspelt 猫学派猎魔人. A misspelt name is still found where it
+  holds a shorter matched name inside it or begins with one (黄金孽鬼象,
+  女海妖之累). Two keys that overlap only in part (金卡 and 赏金 in
+  大赏金卡组) keep the rule they always had: the one the tables list first
+  is matched, the other only where it does not overlap its first occurrence.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes. Chinese -> English takes a

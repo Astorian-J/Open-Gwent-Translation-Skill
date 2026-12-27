@@ -5,6 +5,39 @@
 
 下面说的「门禁」指 `finish` 跑的那套检查；「锁」指原文里出现过的术语，译文里必须按词表来写。
 
+## v1.0.8 — 2026-12-28
+
+这一版修一处中→英的毛病：**中文原文里，一个名字只出现在更长的名字里面时，不再被当成单独提到了**。以前这样会多锁一张卡或一个关键词，正确的英文译文反而被拦。
+
+**改前会出的问题**
+
+- **写错卡的来源**：原文「狮鹫学派猎魔人很强。」，除了这张卡，还多锁了一张「猫学派猎魔人」。译文写成正确的 `Griffin Witcher is strong.` 会被拦，提示缺 `猫学派猎魔人`。卡库里 5 到 7 个字的卡名有 9 个会这样。
+- **同一个名字出现两次**：原文「松鼠党很强，松鼠党也贵。」会多锁一条「松鼠」（`Squirrel`）；译文里没有单独的 Squirrel 就被拦。
+- **旧卡名**：原文用雷吉斯：血欲化身的旧名「雷吉斯的鸣镝动怒」，会多锁里面的「鸣镝动怒」——那是另一张卡 Patricidal Fury。译文写成正确的 `Regis: Bloodlust is strong.` 会被拦。
+
+**现在**
+
+- 一个名字只出现在更长的已匹配名字里面，就不单独锁——不管那个更长的名字出现几次，也不管它是正式卡名还是词表纠正的旧写法。
+- 真正写错一个字的卡名照旧能找到（「梅里泰利」会按 Melitele 锁）。
+
+**更新后要注意**
+
+- 门禁在中→英方向只会少拦，不会多拦。拿 17 篇真实文章的中文译文当原文、英文原文当译文量过：术语锁的提示从 417 条降到 387 条，少 30 条，没有新增。
+- 英→中方向没有任何变化（17 篇的判定、锁和提示逐条相同）。
+- 17 篇真实文章都是英→中，中→英方向只有自己造的例子和上面这个倒过来的量法。
+
+### English summary
+
+- v1.0.8 fixes the CN→EN lock: a name that only sits inside a longer matched name is no longer locked on its own.
+- Before: 「狮鹫学派猎魔人很强。」 also locked the Cat Witcher (the fuzzy pass took 鹫学派猎魔人 for a misspelt 猫学派猎魔人), so the correct "Griffin Witcher is strong." was blocked; nine card names of five to seven characters were affected. A longer name repeated in the text locked its parts at the second occurrence (松鼠党 twice locked 松鼠). The old name of Regis: Bloodlust, 雷吉斯的鸣镝动怒, locked 鸣镝动怒 — Patricidal Fury is another card —, so "Regis: Bloodlust is strong." was blocked.
+- Now each of them locks only the card the source names. A misspelt name is still found (梅里泰利 is Melitele).
+- After updating: in CN→EN the gate only blocks less. On the owner's 17 real articles, read the other way round (Chinese translation as the source, English original as the translation), term-lock violations go from 417 to 387, with nothing added. EN→CN is unchanged.
+- The 17 real articles are all EN→CN; CN→EN was measured on made-up cases and on that reversed reading only.
+
+### 怎么更新到这一版
+
+更新 pro（`git pull`，或重跑 `install.sh`）即可，lite 和 flash 的文件这一版没改。更新后 `git describe --tags` 输出正好是 `v1.0.8` 就是这一版。
+
 ## v1.0.7 — 2026-12-28
 
 这一版做两件事，都是仓库主人 2026-12-27 定的：**`Melitele deck` 和 `Temple deck` 是两套不同的卡组**；**易混卡名在原文里写成小写也认**。

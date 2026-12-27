@@ -2472,6 +2472,17 @@ class TermAuthority:
              the old name stands on its own, and
           3. a bounded edit-distance fuzzy pass for single-char typos.
 
+        A name that lies inside a longer name matched, at any of that name's
+        occurrences, is not matched on its own: it is part of that name —
+        松鼠 inside 松鼠党, the second time the text has 松鼠党 as well as the
+        first, and 雷吉斯 and 鸣镝动怒 inside the old name 雷吉斯的鸣镝动怒 of
+        Regis: Bloodlust, which step 2 corrects. Nor is a fuzzy window that
+        runs into a matched name:
+        狮鹫学派猎魔人 is the Griffin Witcher, and 鹫学派猎魔人 is not a
+        misspelt Cat Witcher. A window that holds a shorter matched name inside
+        it is still read: that may be a longer name misspelt (黄金孽鬼象 holds
+        孽鬼).
+
         Each hit resolves to its official English; a CN name shared by several
         cards (迪门家族水手 -> Dimun Pirate AND Dimun Corsair) is reported as a
         collision carrying every candidate. The terms come back in the order
@@ -2487,10 +2498,26 @@ class TermAuthority:
 
         # 1. Exact dictionary-substring lookup, longest CN keys first so a
         #    longer card name is matched before a shorter one it contains.
-        #    Consume matched text spans so a short key that is a substring of an
-        #    already-matched longer term (e.g. 松鼠 inside 松鼠党 -> Squirrel) is
-        #    NOT separately matched to a different card.
+        #    A short key is matched only outside every occurrence of a longer
+        #    name matched already (松鼠 inside 松鼠党 -> Squirrel is not another
+        #    card): the spans of those occurrences are what is taken. A key
+        #    that overlaps a name matched before it only in part (金卡 and
+        #    赏金 in 大赏金卡组) is left out where that name first matched, as it
+        #    always was: which of the two the text means is in no table.
+        taken: list[tuple[int, int]] = []
         consumed: list[tuple[int, int]] = []
+
+        def take(name: str) -> None:
+            """Every occurrence of a matched name is taken."""
+            pos = 0
+            while (idx := text.find(name, pos)) != -1:
+                taken.append((idx, idx + len(name)))
+                pos = idx + 1
+
+        def free(start: int, end: int) -> bool:
+            """Whether no longer name taken holds ``text[start:end]``."""
+            return not any(s <= start and end <= e and e - s > end - start for s, e in taken)
+
         for cn in sorted(cn_to_entries, key=len, reverse=True):
             if len(cn) < 2 or cn in matched:
                 continue
@@ -2505,14 +2532,15 @@ class TermAuthority:
                 if idx == -1:
                     break
                 end = idx + len(cn)
-                if all(end <= s or idx >= e for s, e in consumed):
+                if free(idx, end) and all(end <= s or idx >= e for s, e in consumed):
                     occ_start = idx
                     break
                 pos = end
             if occ_start == -1:
                 continue
-            consumed.append((occ_start, occ_start + len(cn)))
+            consumed.append((occ_start, end))
             matched.add(cn)
+            take(cn)
             self._emit_cn_result(cn, cn_to_entries[cn], "cn_exact",
                                  cn, results, seen_terms)
 
@@ -2522,6 +2550,7 @@ class TermAuthority:
         #    its own. One that only sits inside a longer known name is part of
         #    that name: 迪迦 in 大奖迪迦, 火誓者迪迦, ... is not the faction
         #    nickname on its own (user's ruling, 2026-12-21).
+        corrected: list[str] = []
         for wrong, correct in self._cn_corrections.items():
             if len(wrong) < 2 or wrong in matched or correct in matched:
                 continue
@@ -2529,8 +2558,21 @@ class TermAuthority:
                 entries = cn_to_entries.get(correct)
                 if entries:
                     matched.add(wrong)
+                    corrected.append(wrong)
+                    take(wrong)
                     self._emit_cn_result(wrong, entries, "cn_correction",
                                          correct, results, seen_terms)
+        # A name step 1 matched that lies, at each of its occurrences, inside
+        # an old spelling corrected here is part of that name: 鸣镝动怒 inside
+        # 雷吉斯的鸣镝动怒 is not Patricidal Fury on its own. Step 1 could not
+        # know: the old spelling is no key. One that also stands on its own
+        # in the text stays.
+        for wrong in corrected:
+            spans = [(m.start(), m.end()) for m in re.finditer(re.escape(wrong), text)]
+            for key in [k for k in matched if 2 <= len(k) < len(wrong) and k in wrong]:
+                if all(any(s <= m.start() and m.end() <= e for s, e in spans)
+                       for m in re.finditer(re.escape(key), text)):
+                    results[:] = [r for r in results if r["term"] != key]
 
         # 3. Bounded fuzzy: overlapping all-hanzi windows of length 4..6 not
         #    matched exactly, within edit distance 1 of a known CN key of the
@@ -2550,9 +2592,17 @@ class TermAuthority:
                 continue
             # In the order the text has them, once each. A set made the order
             # of these hits (and, past the cap, which hits) depend on the
-            # process's hash seed.
+            # process's hash seed. A window is left out where an edge of it
+            # lies strictly inside a name taken: the window runs into that
+            # name or is part of it. A window whose edges fall outside every
+            # name taken is still read, even where it holds a shorter name:
+            # that may be a longer name misspelt (黄金孽鬼象 holds 孽鬼).
+            inside = bytearray(len(text) + 1)
+            for s, e in taken:
+                inside[s + 1:e] = b"\x01" * (e - s - 1)
             windows = dict.fromkeys(
-                m.group(1) for m in re.finditer(rf"(?=([一-鿿]{{{L}}}))", text))
+                m.group(1) for m in re.finditer(rf"(?=([一-鿿]{{{L}}}))", text)
+                if not inside[m.start()] and not inside[m.start() + L])
             for w in windows:
                 if w in matched or w in seen_terms:
                     continue

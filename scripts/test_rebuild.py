@@ -3286,6 +3286,100 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
                     "ambiguous-name advice; ordinary words in lowercase and a misspelling are not")
 
 
+def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
+    """CN->EN lock: a name that lies inside a longer name the lock matched
+    is not locked on its own — at every occurrence of the longer name, inside
+    an old spelling the tables correct, and not through the fuzzy pass
+    (owner, 2026-12-27: the old bug is to be fixed).
+
+    「狮鹫学派猎魔人很强。」 is the Griffin Witcher, seven characters. The
+    exact lookup matched the whole name, and the fuzzy pass then took the six
+    characters after the first, 鹫学派猎魔人, for a misspelt 猫学派猎魔人 and
+    locked the Cat Witcher as well: the correct "Griffin Witcher is strong."
+    was blocked for lacking it. The exact lookup kept a shorter name out at
+    the first occurrence of the longer one only: 松鼠党 twice locked 松鼠,
+    and 狮鹫学派猎魔人 twice 狮鹫 and the keyword 猎魔人. The old name
+    雷吉斯的鸣镝动怒 of Regis: Bloodlust, which the tables correct, locked
+    雷吉斯 and 鸣镝动怒 — Patricidal Fury is another card — so that "Regis:
+    Bloodlust is strong." was blocked. In the card data of 2026-12-28 nine
+    card names of five to seven characters were locked with a second card or
+    keyword through the fuzzy pass.
+
+    A misspelt name is still found where no matched name lies inside it
+    (梅里泰利), where it only holds a shorter matched name (黄金孽鬼象 holds
+    孽鬼), and where it begins with one (女海妖之累). A shorter name that also
+    stands on its own in the text stays. Two keys that overlap only in part
+    (金卡 and 赏金 in 大赏金卡组) keep the rule they always had: the one the
+    tables list first is matched, the other only where it does not overlap
+    its first occurrence. Every card name of five to seven characters locks
+    itself and nothing else.
+
+    The names are those of the card data of 2026-12-28. A card renamed or
+    removed upstream turns some of these red for that, not for the code.
+    """
+    for source, locked in (
+            ("狮鹫学派猎魔人很强。", {"狮鹫学派猎魔人": "Griffin Witcher"}),
+            ("毒蛇学派猎魔人很强。", {"毒蛇学派猎魔人": "Viper Witcher"}),
+            ("尖啸女海妖很强。", {"尖啸女海妖": "Deafening Siren"}),
+            ("入侵者奥贝伦很强。", {"入侵者奥贝伦": "Auberon: Invader"}),
+            ("橡树之地护卫很强。", {"橡树之地护卫": "Duén Canell Guardian"}),
+            ("狮鹫学派猎魔人很强，狮鹫学派猎魔人也贵。", {"狮鹫学派猎魔人": "Griffin Witcher"}),
+            ("松鼠党很强，松鼠党也贵。", {"松鼠党": "Scoia'tael"}),
+            ("松鼠党很强，松鼠党也贵，松鼠是另一张卡。", {"松鼠": "Squirrel", "松鼠党": "Scoia'tael"}),
+            ("孽鬼很强，孽鬼跳松也是。", {"孽鬼": "Nekker", "孽鬼跳松": "孽鬼跳松"}),
+            ("雷吉斯的鸣镝动怒很强。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯的鸣镝动怒很强，雷吉斯的鸣镝动怒也贵。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯的鸣镝动怒和鸣镝动怒都很强。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust", "鸣镝动怒": "Patricidal Fury"}),
+            ("雷吉斯的鸣镝动怒和雷吉斯都很强。", {"雷吉斯": "Regis", "雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯：血欲化身很强。", {"雷吉斯：血欲化身": "Regis: Bloodlust"}),
+            ("梅里泰利很强。", {"梅里泰利": "Melitele"}),
+            ("孽鬼很强，黄金孽鬼象也强。", {"孽鬼": "Nekker", "黄金孽鬼象": "Golden Nekker"}),
+            # What the fix keeps. Two keys that overlap only in part are left
+            # to the order they always had (金卡 comes first; 赏金 is matched
+            # only where it does not overlap the first 金卡). A misspelt longer
+            # name that begins with a matched shorter one is still found.
+            ("金卡很贵，大赏金卡组现在很弱。", {"金卡": "gold", "赏金": "bounty"}),
+            ("女海妖之累很强。", {"女海妖": "Siren", "女海妖之累": "Tears of Siren"})):
+        terms = {term: info.get("canonical_en") for term, info in _lock_from(source, "cnen")["terms"].items()}
+        if terms != locked:
+            return ("FAIL", f"{source!r} locks {terms}, not {locked}")
+    # A corrected name is a matched name too: no fuzzy window runs into it
+    # and no keyword inside it is locked on its own (checked on a made-up
+    # correction, since no corrected name of the tables holds one today).
+    authority = TermAuthority()
+    authority._cn_corrections["大鹫学派猎魔人"] = "狮鹫学派猎魔人"
+    got = {r["term"]: r["canonical_en"] for r in authority.get_all_for_text_cn("大鹫学派猎魔人很强。")}
+    if got != {"大鹫学派猎魔人": "Griffin Witcher"}:
+        return ("FAIL", f"a corrected name with names inside it locks {got}")
+
+    for source, translation, expected in (
+            ("狮鹫学派猎魔人很强。", "Griffin Witcher is strong.", []),
+            ("雷吉斯的鸣镝动怒很强。", "Regis: Bloodlust is strong.", []),
+            ("松鼠党很强，松鼠党也贵。", "Scoia'tael is strong, and expensive too.", []),
+            ("梅里泰利很强。", "Melitele is strong.", []),
+            ("雷吉斯的鸣镝动怒和鸣镝动怒都很强。", "Regis: Bloodlust and Patricidal Fury are both strong.", []),
+            ("狮鹫学派猎魔人很强。", "Cat Witcher is strong.", ["狮鹫学派猎魔人 -> Griffin Witcher"]),
+            ("雷吉斯的鸣镝动怒很强。", "Regis is strong.", ["雷吉斯的鸣镝动怒 -> Regis: Bloodlust"])):
+        violations = _gate(source, translation, "cnen")
+        missing = [part for part in expected if not any(part in violation for violation in violations)]
+        if missing or (not expected and violations):
+            return ("FAIL", f"{source!r} with {translation!r}: missing {missing}, violations {violations}")
+
+    # Every proper-noun card name of five to seven characters: the fuzzy
+    # pass reads windows of four to six, so these are the names a window can
+    # run into.
+    index = authority._cn_to_ens_index()
+    names = sorted(cn for cn, entries in index.items()
+                   if 5 <= len(cn) <= 7 and all(e.get("type") == "card" for e in entries))
+    for name in names:
+        got = {r["term"] for r in authority.get_all_for_text_cn(name + "很强。")}
+        if got != {name}:
+            return ("FAIL", f"{name}很强。 locks {sorted(got)}")
+    return ("PASS", f"CN->EN lock: a name inside a longer matched name is not locked on its own — at any occurrence, "
+                    f"inside an old spelling the tables correct, and not through the fuzzy pass; each of the {len(names)} "
+                    "card names of five to seven characters locks itself alone; a misspelt name is still found")
+
+
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     """EN->CN style rules no longer block correct translations: the adverb 一点
     (有一点强, 多一点增益), a Markdown link kept from the source, 免费, and as
@@ -5142,6 +5236,7 @@ _TESTS = [
     _t_lookalike_health_check,
     _t_deck_names_melitele_and_temple,
     _t_lowercase_lookalike_is_named,
+    _t_cn_lock_leaves_names_inside_names_alone,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,
