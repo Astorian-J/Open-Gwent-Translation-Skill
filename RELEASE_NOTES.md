@@ -7,31 +7,39 @@
 
 ## v1.0.8 — 2026-12-28
 
-这一版修一处中→英的毛病：**中文原文里，一个名字只出现在更长的名字里面时，不再被当成单独提到了**。以前这样会多锁一张卡或一个关键词，正确的英文译文反而被拦。
+这一版修中→英建锁的一类毛病：**中文原文里，一个名字只出现在更长的一段名字里面时，不再被当成单独提到了**。以前这样会多锁一张卡或一个关键词，正确的英文译文反而被拦。
 
 **改前会出的问题**
 
-- **写错卡的来源**：原文「狮鹫学派猎魔人很强。」，除了这张卡，还多锁了一张「猫学派猎魔人」。译文写成正确的 `Griffin Witcher is strong.` 会被拦，提示缺 `猫学派猎魔人`。卡库里 5 到 7 个字的卡名有 9 个会这样。
-- **同一个名字出现两次**：原文「松鼠党很强，松鼠党也贵。」会多锁一条「松鼠」（`Squirrel`）；译文里没有单独的 Squirrel 就被拦。
+- **卡名里面的窗口被当成另一张卡的错字**：原文「狮鹫学派猎魔人很强。」，除了这张卡，还多锁一张「猫学派猎魔人」。译文写成正确的 `Griffin Witcher is strong.` 会被拦，提示缺 `猫学派猎魔人`。卡库里这样的卡名有 24 个。
+- **同一个长名出现两次**：原文「松鼠党很强，松鼠党也贵。」会多锁一条「松鼠」（`Squirrel`）；译文里没有单独的 Squirrel 就被拦。
 - **旧卡名**：原文用雷吉斯：血欲化身的旧名「雷吉斯的鸣镝动怒」，会多锁里面的「鸣镝动怒」——那是另一张卡 Patricidal Fury。译文写成正确的 `Regis: Bloodlust is strong.` 会被拦。
+- **卡名写错一个字**：原文「尖瞟女海妖很强。」，除了找到这张卡，还多锁里面的「小女海妖」和「女海妖」，正确的译文被拦。7 个字以上的卡名写错一个字根本找不到，只锁它剩下的一截。
 
 **现在**
 
-- 一个名字只出现在更长的已匹配名字里面，就不单独锁——不管那个更长的名字出现几次，也不管它是正式卡名还是词表纠正的旧写法。
-- 真正写错一个字的卡名照旧能找到（「梅里泰利」会按 Melitele 锁）。
+- 一个名字的每一次出现都落在更长的名字里面，就不单独锁。更长的名字是正式卡名、词表纠正的旧写法，还是模糊匹配找到的错字卡名，都一样；在原文别处还单独出现的照锁。
+- 写错一个字的卡名照旧能找到（「梅里泰利」会按 Melitele 锁）；全是汉字的 7 个字以上的卡名现在也找得到（「囧森格林的劝告」按 Isengrim's Council 锁）。
+- 建锁快了很多：最长的一篇中文（一万字）建锁从 4 秒多降到 0.04 秒，17 篇全量从约 39 秒降到 0.36 秒（Python 3.14，5 次取最好）。
 
 **更新后要注意**
 
-- 门禁在中→英方向只会少拦，不会多拦。拿 17 篇真实文章的中文译文当原文、英文原文当译文量过：术语锁的提示从 417 条降到 387 条，少 30 条，没有新增。
+- 拿 17 篇真实文章的中文译文当原文、英文原文当译文量过：这 17 篇上门禁只少不多——术语锁的提示从 417 条降到 387 条，少 30 条，没有新增。
+- 写错一个字的卡名，逐个位置量了 6055 种：正确译文被拦的从 562 种降到 100 种。剩下被拦的分三类：
+  - 写错的窗口和两张以上的卡名都只差一个字（20 种，例如「囧学派猎魔人」可以是熊、猫、毒蛇、狮鹫学派的）：按词表里排在前面的那张锁；
+  - 带「·」「：」、引号或空格的卡名，段里写错一个字还找不到（77 种，例如「“恐怖海狼”持斧者」），锁的是它里面的一截；
+  - 卡名的首字或尾字写错、去掉它正好是另一张卡名（3 种，例如「囧女海妖」）。
+  遇到这几种，把原文里写错的卡名改对，再跑一次门禁。
+- 一个拼写正确的卡名后面紧跟两个字、合起来和另一张卡的名字只差一个字时（「松鼠党佣兵」对「松鼠党新兵」），整段会被当成那张卡写错了。原文里用标点或空格隔开就不会。
 - 英→中方向没有任何变化（17 篇的判定、锁和提示逐条相同）。
 - 17 篇真实文章都是英→中，中→英方向只有自己造的例子和上面这个倒过来的量法。
 
 ### English summary
 
-- v1.0.8 fixes the CN→EN lock: a name that only sits inside a longer matched name is no longer locked on its own.
-- Before: 「狮鹫学派猎魔人很强。」 also locked the Cat Witcher (the fuzzy pass took 鹫学派猎魔人 for a misspelt 猫学派猎魔人), so the correct "Griffin Witcher is strong." was blocked; nine card names of five to seven characters were affected. A longer name repeated in the text locked its parts at the second occurrence (松鼠党 twice locked 松鼠). The old name of Regis: Bloodlust, 雷吉斯的鸣镝动怒, locked 鸣镝动怒 — Patricidal Fury is another card —, so "Regis: Bloodlust is strong." was blocked.
-- Now each of them locks only the card the source names. A misspelt name is still found (梅里泰利 is Melitele).
-- After updating: in CN→EN the gate only blocks less. On the owner's 17 real articles, read the other way round (Chinese translation as the source, English original as the translation), term-lock violations go from 417 to 387, with nothing added. EN→CN is unchanged.
+- v1.0.8 fixes the CN→EN lock: a name whose every occurrence lies inside a longer name is no longer locked on its own. The longer name may be a card name the lock matched, an old spelling that the tables correct, or a misspelt name that the fuzzy pass found.
+- Before: 「狮鹫学派猎魔人很强。」 also locked the Cat Witcher (the fuzzy pass took 鹫学派猎魔人 for a misspelt 猫学派猎魔人), so the correct "Griffin Witcher is strong." was blocked; 24 card names were affected. A longer name repeated in the text locked its parts at the second occurrence (松鼠党 twice locked 松鼠). The old name of Regis: Bloodlust, 雷吉斯的鸣镝动怒, locked 鸣镝动怒 — Patricidal Fury is another card. A misspelt name locked the names inside it (尖瞟女海妖 locked Little Havfrue and the Siren), and a misspelt name of seven characters or more was not found at all.
+- Now each of them locks only the card the source names. A misspelt name is still found (梅里泰利 is Melitele), and a misspelt name of seven Han characters or more is found too (囧森格林的劝告 is Isengrim's Council). Building the lock is much faster: on the longest Chinese article (about ten thousand characters) it goes from about 4 seconds to 0.04, and on all 17 together from about 39 seconds to 0.36 (Python 3.14, best of 5).
+- After updating: on the owner's 17 real articles, read the other way round (Chinese translation as the source, English original as the translation), the gate blocks less and never more: term-lock violations go from 417 to 387, with nothing added. Misspelt card names were measured at every position (6055 cases): the correct translation is blocked in 100 of them, down from 562. What remains: a window one character away from two or more card names (the card listed first in the tables is locked, 20 cases), a name with a separator (·, ：, quotes, a space) misspelt inside one of its parts (not found, 77 cases), and a first or last character misspelt where the rest of the name is another card name (3 cases). In these, correct the misspelt name in the source and run the gate again. A correctly spelled card name directly followed by two characters that make it one character away from another card name (松鼠党佣兵 against 松鼠党新兵) is taken for that card misspelt; a punctuation mark or a space in between avoids it. EN→CN is unchanged.
 - The 17 real articles are all EN→CN; CN→EN was measured on made-up cases and on that reversed reading only.
 
 ### 怎么更新到这一版

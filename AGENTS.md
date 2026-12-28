@@ -675,16 +675,23 @@ All translation rules and data live in `references/`:
   one with no shorter name inside (篡位者) locks nothing.
 - The Chinese -> English lock (`_shared.TermAuthority.get_all_for_text_cn`)
   matches a name on its own only where it does not lie inside a longer name
-  it matched, at any occurrence of that name: 松鼠 inside 松鼠党, the second
-  time the text has 松鼠党 as well as the first. A name inside an old
-  spelling that `cn_fuzzy_fixes.md` corrects is part of that too (雷吉斯 and
-  鸣镝动怒 inside 雷吉斯的鸣镝动怒, the old name of Regis: Bloodlust). The
-  fuzzy pass reads no window with an edge inside a matched name: 鹫学派猎魔人
-  is not a misspelt 猫学派猎魔人. A misspelt name is still found where it
-  holds a shorter matched name inside it or begins with one (黄金孽鬼象,
-  女海妖之累). Two keys that overlap only in part (金卡 and 赏金 in
-  大赏金卡组) keep the rule they always had: the one the tables list first
-  is matched, the other only where it does not overlap its first occurrence.
+  it took, at any occurrence of that name: 松鼠 inside 松鼠党, the second
+  time the text has 松鼠党 as well as the first; 雷吉斯 and 鸣镝动怒 inside
+  雷吉斯的鸣镝动怒, the old name of Regis: Bloodlust that
+  `cn_fuzzy_fixes.md` corrects; 女海妖 inside 尖瞟女海妖, which the fuzzy
+  pass finds. A key that overlaps a longer name taken only in part is part
+  of it too (士兵 at the end of a second 陶森特游侠骑士). The fuzzy pass for
+  card names misspelt in one character reads every all-hanzi window that is
+  one character away from a card name of the same length, the window that
+  explains the most characters first (a matched name's characters do not
+  count); a window with an edge inside any name taken is not read
+  (鹫学派猎魔人 is not a misspelt 猫学派猎魔人), nor is one that is a known
+  name with one character more before or after it (和女海妖, 吸血鬼很). Each
+  misspelt name found is a name taken. Where two card names are one
+  character away from the same window, the one the tables list first is the
+  card. Two keys that overlap only in part (金卡 and 赏金 in 大赏金卡组)
+  keep the rule they always had: the one the tables list first is matched,
+  the other only where it does not overlap its first occurrence.
 - `correction_guide.md` — Mandatory terminology swaps.
 - `common_pitfalls.md` — Common error patterns.
 - `cn_fuzzy_fixes.md` — Chinese typo/abbreviation fixes. Chinese -> English takes a
