@@ -3286,6 +3286,220 @@ def _t_lowercase_lookalike_is_named() -> tuple[str, str]:
                     "ambiguous-name advice; ordinary words in lowercase and a misspelling are not")
 
 
+def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
+    """CN->EN lock: a name that lies inside a longer name the lock matched
+    is not locked on its own — at every occurrence of the longer name, inside
+    an old spelling the tables correct, inside a misspelt name the fuzzy pass
+    found, and not through the fuzzy pass itself; at every occurrence of the
+    misspelt name too. The fuzzy pass reads a window of every length a card
+    name has, the one that explains the most characters first (a matched
+    name's characters do not count), and finds a card's key by lookup: once
+    a misspelt name is found it is a name taken like any other (owner,
+    2026-12-27: the old bug is to be fixed).
+
+    「狮鹫学派猎魔人很强。」 is the Griffin Witcher, seven characters. The
+    exact lookup matched the whole name, and the fuzzy pass then took the six
+    characters after the first, 鹫学派猎魔人, for a misspelt 猫学派猎魔人 and
+    locked the Cat Witcher as well: the correct "Griffin Witcher is strong."
+    was blocked for lacking it. The exact lookup kept a shorter name out at
+    the first occurrence of the longer one only: 松鼠党 twice locked 松鼠,
+    and 狮鹫学派猎魔人 twice 狮鹫 and the keyword 猎魔人; 游侠骑士, held by
+    陶森特游侠骑士, was locked again where a second one ran into 士兵. The
+    old name 雷吉斯的鸣镝动怒 of Regis: Bloodlust, which the tables correct,
+    locked 雷吉斯 and 鸣镝动怒 — Patricidal Fury is another card — so that
+    "Regis: Bloodlust is strong." was blocked; with the new name in the text
+    too, the old one was not even looked at. A misspelt name brought other
+    cards with it: 尖瞟女海妖 locked Little Havfrue for its last four
+    characters and the Siren for the three inside it, 女海妖之累 the Siren,
+    黄金孽鬼象 the Nekker. A misspelt name of seven characters or more was
+    never found, since the fuzzy pass read windows of four to six characters
+    only: 囧森格林的劝告 locked 伊森格林 for what its name had lost at the
+    end, and a misspelt name's last characters with the next one were a
+    card of their own (囧侵者奥贝伦很强 locked 奥贝伦很 as Auberon: King). A
+    window made of the last character of a name and the words after it was
+    read too (希里对好友 locked Bloody Good Friends), and one of a function
+    word and a card's name was taken for a misspelt 小女海妖 (和女海妖). In
+    the card data of 2026-12-28, 24 card names were locked with a second
+    card or keyword through the fuzzy pass: nine of five to seven characters
+    and fifteen of eight to fourteen (卓尔坦：矮人战士 locked 矮人战士 as
+    another card).
+
+    A misspelt name is still found where it holds a shorter matched name
+    inside it (黄金孽鬼象 holds 孽鬼) or begins with one (女海妖之累). What
+    lies inside a misspelt name the fuzzy pass found is part of it (女海妖
+    inside 尖瞟女海妖 is not the Siren on its own, 护甲 inside 活体护甲 not
+    the keyword), and the same name a character shorter is no other card
+    (瞟女海妖 is not Little Havfrue). A shorter name that also stands on its
+    own in the text stays. A window that is one character and a known name is
+    that name with something before it, as one that is a known name and one
+    character is that name running on into the text. Two keys that overlap
+    only in part (金卡 and 赏金 in 大赏金卡组) keep the rule they always had:
+    the one the tables list first is matched, the other only where it does
+    not overlap its first occurrence. Every proper-noun card name but the
+    one-character 牛 locks itself and nothing else; each card name of seven
+    Han characters or more misspelt in its first character is found. A part
+    of a name with a separator in it, written as it is in that name, is not
+    another card misspelt (艾思娜:布洛克莱昂之怒 with a half-width colon
+    locks nothing). At most 25 misspelt names are locked in one text.
+
+    The names are those of the card data of 2026-12-28. A card renamed or
+    removed upstream turns some of these red for that, not for the code.
+    """
+    for source, locked in (
+            ("狮鹫学派猎魔人很强。", {"狮鹫学派猎魔人": "Griffin Witcher"}),
+            ("毒蛇学派猎魔人很强。", {"毒蛇学派猎魔人": "Viper Witcher"}),
+            ("尖啸女海妖很强。", {"尖啸女海妖": "Deafening Siren"}),
+            ("入侵者奥贝伦很强。", {"入侵者奥贝伦": "Auberon: Invader"}),
+            ("橡树之地护卫很强。", {"橡树之地护卫": "Duén Canell Guardian"}),
+            ("狮鹫学派猎魔人很强，狮鹫学派猎魔人也贵。", {"狮鹫学派猎魔人": "Griffin Witcher"}),
+            ("松鼠党很强，松鼠党也贵。", {"松鼠党": "Scoia'tael"}),
+            ("松鼠党很强，松鼠党也贵，松鼠是另一张卡。", {"松鼠": "Squirrel", "松鼠党": "Scoia'tael"}),
+            ("孽鬼很强，孽鬼跳松也是。", {"孽鬼": "Nekker", "孽鬼跳松": "孽鬼跳松"}),
+            ("雷吉斯的鸣镝动怒很强。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯的鸣镝动怒很强，雷吉斯的鸣镝动怒也贵。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯的鸣镝动怒和鸣镝动怒都很强。", {"雷吉斯的鸣镝动怒": "Regis: Bloodlust", "鸣镝动怒": "Patricidal Fury"}),
+            ("雷吉斯的鸣镝动怒和雷吉斯都很强。", {"雷吉斯": "Regis", "雷吉斯的鸣镝动怒": "Regis: Bloodlust"}),
+            ("雷吉斯：血欲化身很强。", {"雷吉斯：血欲化身": "Regis: Bloodlust"}),
+            # The old spelling beside the new one: the new one is locked, the
+            # old one is still a name whose parts are not locked on their own.
+            ("雷吉斯的鸣镝动怒和雷吉斯：血欲化身都很强。", {"雷吉斯：血欲化身": "Regis: Bloodlust"}),
+            ("雷吉斯：血欲化身和雷吉斯的鸣镝动怒、雷吉斯都很强。", {"雷吉斯": "Regis", "雷吉斯：血欲化身": "Regis: Bloodlust"}),
+            # A key that overlaps a longer name only in part.
+            ("陶森特游侠骑士 陶森特游侠骑士兵", {"陶森特游侠骑士": "Toussaintois Knight-Errant"}),
+            ("雷吉斯：高阶吸血鬼 雷吉斯：高阶吸血鬼婆", {"雷吉斯：高阶吸血鬼": "Regis: Higher Vampire"}),
+            ("加强型弩炮 加强型弩炮击", {"加强型弩炮": "Reinforced Ballista"}),
+            ("梅里泰利很强。", {"梅里泰利": "Melitele"}),
+            ("孽鬼很强，黄金孽鬼象也强。", {"孽鬼": "Nekker", "黄金孽鬼象": "Golden Nekker"}),
+            # A misspelt name the fuzzy pass found is a name: its parts and
+            # its shorter windows are not locked on their own.
+            ("尖瞟女海妖很强。", {"尖瞟女海妖": "Deafening Siren"}),
+            ("这根本不再是活体护甲了。", {"活体护甲": "Living Armor"}),
+            # A misspelt name longer than six characters is found as itself,
+            # and its parts are not other cards.
+            ("伊森囧林的劝告很强。", {"伊森囧林的劝告": "Isengrim's Council"}),
+            ("女海妖之累很强。", {"女海妖之累": "Tears of Siren"}),
+            # The last characters of a misspelt name with the character after
+            # it are not a card of their own (奥贝伦很 is not 奥贝伦王).
+            ("囧侵者奥贝伦很强。", {"囧侵者奥贝伦": "Auberon: Invader"}),
+            # A matched name with the beginning of the next, misspelt one is
+            # not a misspelt card (松鼠党佣兵 is not 松鼠党新兵). A misspelt
+            # name that holds a matched name at its start is still found.
+            ("松鼠党佣兵囧约很强。", {"松鼠党": "Scoia'tael", "佣兵囧约": "Mercenary Contract"}),
+            ("熊学派猎魔人军需囧很强。", {"熊学派猎魔人军需囧": "Bear Witcher Quartermaster"}),
+            # A function word before a card's name is not a misspelt first
+            # character of a longer one.
+            ("和女海妖都很强。", {"女海妖": "Siren"}),
+            # A misspelt name written twice: the name inside it is part of it
+            # the second time as well.
+            ("尖瞟女海妖很强，尖瞟女海妖也贵。", {"尖瞟女海妖": "Deafening Siren"}),
+            ("小局开始时和女海妖冰巨魔。", {"小局开始时": "at the start of the round", "女海妖": "Siren", "冰巨魔": "Ice Troll"}),
+            # The last character of a matched name with the words after it is
+            # not a window: 里对好友 is not a misspelt card.
+            ("希里对好友很强。", {"希里": "Ciri"}),
+            # A part of a name with a separator in it, written as it is in
+            # that name, is not another card misspelt. With the separator
+            # written otherwise, the whole name is not matched: 布洛克莱昂之怒
+            # is then not the card 布洛克莱昂之水, nor 海上恶狼 the 海上恶魔.
+            ("艾思娜:布洛克莱昂之怒很强。", {}),
+            ("哈尔玛:海上恶狼很强。", {}),
+            # What the fix keeps. Two keys that overlap only in part are left
+            # to the order they always had (金卡 comes first; 赏金 is matched
+            # only where it does not overlap the first 金卡).
+            ("金卡很贵，大赏金卡组现在很弱。", {"金卡": "gold", "赏金": "bounty"}),
+            ("大赏金卡组现在很弱。", {"金卡": "gold"})):
+        terms = {term: info.get("canonical_en") for term, info in _lock_from(source, "cnen")["terms"].items()}
+        if terms != locked:
+            return ("FAIL", f"{source!r} locks {terms}, not {locked}")
+    # A corrected name is a matched name too: no fuzzy window runs into it
+    # and no keyword inside it is locked on its own (checked on a made-up
+    # correction, since the old spellings of the tables hold cards only).
+    # Beside the new spelling it adds no lock, and the fuzzy pass does not
+    # take it for a misspelt card either, though it is one character away
+    # from the Griffin Witcher.
+    authority = TermAuthority()
+    authority._cn_corrections["大鹫学派猎魔人"] = "狮鹫学派猎魔人"
+    for source, locked in (
+            ("大鹫学派猎魔人很强。", {"大鹫学派猎魔人": "Griffin Witcher"}),
+            ("大鹫学派猎魔人和狮鹫学派猎魔人都很强。", {"狮鹫学派猎魔人": "Griffin Witcher"})):
+        got = {r["term"]: r["canonical_en"] for r in authority.get_all_for_text_cn(source)}
+        if got != locked:
+            return ("FAIL", f"{source!r} (made-up correction) locks {got}, not {locked}")
+
+    for source, translation, expected in (
+            ("狮鹫学派猎魔人很强。", "Griffin Witcher is strong.", []),
+            ("雷吉斯的鸣镝动怒很强。", "Regis: Bloodlust is strong.", []),
+            ("松鼠党很强，松鼠党也贵。", "Scoia'tael is strong, and expensive too.", []),
+            ("梅里泰利很强。", "Melitele is strong.", []),
+            ("雷吉斯的鸣镝动怒和鸣镝动怒都很强。", "Regis: Bloodlust and Patricidal Fury are both strong.", []),
+            ("雷吉斯的鸣镝动怒和雷吉斯：血欲化身都很强。", "Regis: Bloodlust is strong in both.", []),
+            ("尖瞟女海妖很强。", "Deafening Siren is strong.", []),
+            ("伊森囧林的劝告很强。", "Isengrim's Council is strong.", []),
+            ("囧侵者奥贝伦很强。", "Auberon: Invader is strong.", []),
+            ("松鼠党佣兵囧约很强。", "Scoia'tael and the Mercenary Contract are strong.", []),
+            ("熊学派猎魔人军需囧很强。", "Bear Witcher Quartermaster is strong.", []),
+            ("小局开始时和女海妖冰巨魔。", "At the start of the round, the Siren and the Ice Troll.", []),
+            ("希里对好友很强。", "Ciri is strong against good friends.", []),
+            ("艾思娜:布洛克莱昂之怒很强。", "Eithné: Wrath of Brokilon is strong.", []),
+            ("尖瞟女海妖很强，尖瞟女海妖也贵。", "Deafening Siren is strong, and expensive too.", []),
+            ("陶森特游侠骑士 陶森特游侠骑士兵", "Toussaintois Knight-Errant, twice over.", []),
+            ("狮鹫学派猎魔人很强。", "Cat Witcher is strong.", ["狮鹫学派猎魔人 -> Griffin Witcher"]),
+            ("雷吉斯的鸣镝动怒很强。", "Regis is strong.", ["雷吉斯的鸣镝动怒 -> Regis: Bloodlust"]),
+            ("这根本不再是活体护甲了。", "This is no longer armor at all.", ["活体护甲 -> Living Armor"])):
+        violations = _gate(source, translation, "cnen")
+        missing = [part for part in expected if not any(part in violation for violation in violations)]
+        if missing or (not expected and violations):
+            return ("FAIL", f"{source!r} with {translation!r}: missing {missing}, violations {violations}")
+
+    # Every proper-noun card name but the one-character 牛 (a fresh
+    # authority, without the made-up correction; the lock reads no key of one
+    # character) locks itself alone: no fuzzy window inside it is read, and
+    # none of the windows that cross into it or out of it is a card.
+    clean = TermAuthority()
+    index = clean._cn_to_ens_index()
+    names = sorted(cn for cn, entries in index.items()
+                   if len(cn) >= 2 and all(e.get("type") == "card" for e in entries))
+    for name in names:
+        got = {r["term"] for r in clean.get_all_for_text_cn(name + "很强。")}
+        if got != {name}:
+            return ("FAIL", f"{name}很强。 locks {sorted(got)}")
+    # Every proper-noun card name of seven Han characters or more, misspelt
+    # in its first character: found through a window of its length — the lock
+    # holds the misspelt window alone, for a card one character away from it.
+    # Where two names are (囧色突变诱发物 is one character from the red, the
+    # green and the blue mutagen), the one the tables list first is the card,
+    # as for any misspelling.
+    long_names = sorted(cn for cn, entries in index.items()
+                        if len(cn) >= 7 and all(e.get("type") == "card" for e in entries) and all("一" <= c <= "鿿" for c in cn))
+    for name in long_names:
+        bad = "囧" + name[1:]
+        got = {r["term"]: r["canonical_en"] for r in clean.get_all_for_text_cn(bad + "很强。")}
+        near = [e["canonical_en"] for k, entries in index.items() if len(k) == len(bad)
+                and sum(1 for a, b in zip(k, bad) if a != b) == 1 for e in entries]
+        if list(got) != [bad] or got[bad] not in near:
+            return ("FAIL", f"{bad}很强。 locks {got}; one character away: {near}")
+    # No more than 25 misspelt names are locked in one text (the cap the
+    # fuzzy pass has always had): 30 in one text lock 25 of them. Two card
+    # names can misspell into the same form (科德温骑士 and 科德温骑兵 both
+    # give 科德温骑囧): it is taken once.
+    misspelt = []
+    for name in names:
+        if len(name) < 4 or not all("一" <= c <= "鿿" for c in name):
+            continue
+        bad = name[:-1] + "囧"
+        if bad not in misspelt and {r["term"]: r["match_type"] for r in clean.get_all_for_text_cn(bad + "很强。")} == {bad: "cn_fuzzy"}:
+            misspelt.append(bad)
+        if len(misspelt) == 30:
+            break
+    fuzzy = [r["term"] for r in clean.get_all_for_text_cn("，".join(misspelt) + "很强。") if r["match_type"] == "cn_fuzzy"]
+    if len(misspelt) < 30 or len(fuzzy) != 25 or not set(fuzzy) <= set(misspelt):
+        return ("FAIL", f"30 misspelt names in one text lock {len(fuzzy)} of them through the fuzzy pass, not 25: {fuzzy}")
+    return ("PASS", f"CN->EN lock: a name inside a longer matched name is not locked on its own — at any occurrence, "
+                    f"inside an old spelling the tables correct or a misspelt name the fuzzy pass found, and not through "
+                    f"the fuzzy pass; each of the {len(names)} proper-noun card names of two characters or more locks "
+                    f"itself alone; each of the {len(long_names)} card names of seven Han characters or more misspelt in "
+                    "its first character is found as a card one character away; 25 misspelt names at most in one text")
+
+
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:
     """EN->CN style rules no longer block correct translations: the adverb 一点
     (有一点强, 多一点增益), a Markdown link kept from the source, 免费, and as
@@ -5142,6 +5356,7 @@ _TESTS = [
     _t_lookalike_health_check,
     _t_deck_names_melitele_and_temple,
     _t_lowercase_lookalike_is_named,
+    _t_cn_lock_leaves_names_inside_names_alone,
     _t_repair_tracking,
     _t_new_format_checks,
     _t_h1_guard_fail_closed,
