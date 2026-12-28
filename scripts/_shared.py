@@ -2487,7 +2487,10 @@ class TermAuthority:
         name taken inside it is still read: that may be a longer name misspelt
         (黄金孽鬼象 holds 孽鬼). A window that is a known name with one
         character more before or after it is that name with something glued
-        to it in the text (和女海妖, 吸血鬼很), not a misspelt card.
+        to it in the text (和女海妖, 吸血鬼很), not a misspelt card; nor is
+        one written as it is in a name with a separator in it
+        (布洛克莱昂之怒 in 艾思娜：布洛克莱昂之怒 is not a misspelt
+        布洛克莱昂之水).
 
         Each hit resolves to its official English; a CN name shared by several
         cards (迪门家族水手 -> Dimun Pirate AND Dimun Corsair) is reported as a
@@ -2611,6 +2614,14 @@ class TermAuthority:
                           if key[i] != window[i]]
             return min(found, key=by_len[len(window)].index) if found else None
 
+        # A run of Han characters, four or more, of a key that has another
+        # character in it too (布洛克莱昂之怒 in 艾思娜：布洛克莱昂之怒).
+        # Written as it is in that key, it is that name's part, with the
+        # separator written otherwise or the other part misspelt: not another
+        # card misspelt (it is one character away from 布洛克莱昂之水).
+        name_parts = {run for cn in cn_to_entries if re.search(r"[^一-鿿]", cn)
+                      for run in re.findall(r"[一-鿿]{4,}", cn)}
+
         # Positions strictly inside a name taken (not at its two ends): a
         # window with an edge there overlaps that name without containing it.
         # The names taken are those the steps above matched and each misspelt
@@ -2673,7 +2684,9 @@ class TermAuthority:
             # 吸血鬼女, 鹰身女妖蛋). A typo anywhere else in a card name is
             # still found (user's ruling, 2026-12-21 for the character
             # after the name; 2026-12-28 for the character before it).
-            if w[:-1] in cn_to_entries or w[1:] in cn_to_entries:
+            # Nor is a window that is written as a part of a name with a
+            # separator in it (name_parts).
+            if w[:-1] in cn_to_entries or w[1:] in cn_to_entries or w in name_parts:
                 continue
             hit = key_one_char_away(w)
             if hit:

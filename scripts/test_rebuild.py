@@ -3337,7 +3337,10 @@ def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
     the one the tables list first is matched, the other only where it does
     not overlap its first occurrence. Every proper-noun card name but the
     one-character 牛 locks itself and nothing else; each card name of seven
-    Han characters misspelt in its first character is found.
+    Han characters or more misspelt in its first character is found. A part
+    of a name with a separator in it, written as it is in that name, is not
+    another card misspelt (艾思娜:布洛克莱昂之怒 with a half-width colon
+    locks nothing). At most 25 misspelt names are locked in one text.
 
     The names are those of the card data of 2026-12-28. A card renamed or
     removed upstream turns some of these red for that, not for the code.
@@ -3393,6 +3396,12 @@ def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
             # The last character of a matched name with the words after it is
             # not a window: 里对好友 is not a misspelt card.
             ("希里对好友很强。", {"希里": "Ciri"}),
+            # A part of a name with a separator in it, written as it is in
+            # that name, is not another card misspelt. With the separator
+            # written otherwise, the whole name is not matched: 布洛克莱昂之怒
+            # is then not the card 布洛克莱昂之水, nor 海上恶狼 the 海上恶魔.
+            ("艾思娜:布洛克莱昂之怒很强。", {}),
+            ("哈尔玛:海上恶狼很强。", {}),
             # What the fix keeps. Two keys that overlap only in part are left
             # to the order they always had (金卡 comes first; 赏金 is matched
             # only where it does not overlap the first 金卡).
@@ -3430,6 +3439,7 @@ def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
             ("熊学派猎魔人军需囧很强。", "Bear Witcher Quartermaster is strong.", []),
             ("小局开始时和女海妖冰巨魔。", "At the start of the round, the Siren and the Ice Troll.", []),
             ("希里对好友很强。", "Ciri is strong against good friends.", []),
+            ("艾思娜:布洛克莱昂之怒很强。", "Eithné: Wrath of Brokilon is strong.", []),
             ("尖瞟女海妖很强，尖瞟女海妖也贵。", "Deafening Siren is strong, and expensive too.", []),
             ("陶森特游侠骑士 陶森特游侠骑士兵", "Toussaintois Knight-Errant, twice over.", []),
             ("狮鹫学派猎魔人很强。", "Cat Witcher is strong.", ["狮鹫学派猎魔人 -> Griffin Witcher"]),
@@ -3452,26 +3462,40 @@ def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
         got = {r["term"] for r in clean.get_all_for_text_cn(name + "很强。")}
         if got != {name}:
             return ("FAIL", f"{name}很强。 locks {sorted(got)}")
-    # Every proper-noun card name of seven Han characters, misspelt in its
-    # first character: found through a window of seven — the lock holds the
-    # misspelt window alone, for a card one character away from it. Where two
-    # names are (囧色突变诱发物 is one character from the red, the green and
-    # the blue mutagen), the one the tables list first is the card, as for
-    # any misspelling.
-    seven = sorted(cn for cn, entries in index.items()
-                   if len(cn) == 7 and all(e.get("type") == "card" for e in entries) and all("一" <= c <= "鿿" for c in cn))
-    for name in seven:
+    # Every proper-noun card name of seven Han characters or more, misspelt
+    # in its first character: found through a window of its length — the lock
+    # holds the misspelt window alone, for a card one character away from it.
+    # Where two names are (囧色突变诱发物 is one character from the red, the
+    # green and the blue mutagen), the one the tables list first is the card,
+    # as for any misspelling.
+    long_names = sorted(cn for cn, entries in index.items()
+                        if len(cn) >= 7 and all(e.get("type") == "card" for e in entries) and all("一" <= c <= "鿿" for c in cn))
+    for name in long_names:
         bad = "囧" + name[1:]
         got = {r["term"]: r["canonical_en"] for r in clean.get_all_for_text_cn(bad + "很强。")}
-        near = [e["canonical_en"] for k, entries in index.items() if len(k) == 7
+        near = [e["canonical_en"] for k, entries in index.items() if len(k) == len(bad)
                 and sum(1 for a, b in zip(k, bad) if a != b) == 1 for e in entries]
         if list(got) != [bad] or got[bad] not in near:
             return ("FAIL", f"{bad}很强。 locks {got}; one character away: {near}")
+    # No more than 25 misspelt names are locked in one text (the cap the
+    # fuzzy pass has always had): 30 in one text lock 25 of them.
+    misspelt = []
+    for name in names:
+        if len(name) < 4 or not all("一" <= c <= "鿿" for c in name):
+            continue
+        bad = name[:-1] + "囧"
+        if {r["term"]: r["match_type"] for r in clean.get_all_for_text_cn(bad + "很强。")} == {bad: "cn_fuzzy"}:
+            misspelt.append(bad)
+        if len(misspelt) == 30:
+            break
+    fuzzy = [r["term"] for r in clean.get_all_for_text_cn("，".join(misspelt) + "很强。") if r["match_type"] == "cn_fuzzy"]
+    if len(misspelt) < 30 or len(fuzzy) != 25 or not set(fuzzy) <= set(misspelt):
+        return ("FAIL", f"30 misspelt names in one text lock {len(fuzzy)} of them through the fuzzy pass, not 25: {fuzzy}")
     return ("PASS", f"CN->EN lock: a name inside a longer matched name is not locked on its own — at any occurrence, "
                     f"inside an old spelling the tables correct or a misspelt name the fuzzy pass found, and not through "
                     f"the fuzzy pass; each of the {len(names)} proper-noun card names of two characters or more locks "
-                    f"itself alone; each of the {len(seven)} card names of seven Han characters misspelt in its first "
-                    "character is found as a card one character away")
+                    f"itself alone; each of the {len(long_names)} card names of seven Han characters or more misspelt in "
+                    "its first character is found as a card one character away; 25 misspelt names at most in one text")
 
 
 def _t_style_rules_spare_correct_text() -> tuple[str, str]:

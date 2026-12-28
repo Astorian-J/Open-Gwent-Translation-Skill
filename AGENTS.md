@@ -686,8 +686,10 @@ All translation rules and data live in `references/`:
   explains the most characters first (a matched name's characters do not
   count); a window with an edge inside any name taken is not read
   (鹫学派猎魔人 is not a misspelt 猫学派猎魔人), nor is one that is a known
-  name with one character more before or after it (和女海妖, 吸血鬼很). Each
-  misspelt name found is a name taken. Where two card names are one
+  name with one character more before or after it (和女海妖, 吸血鬼很), nor
+  one written as it is in a part of a name with a separator in it
+  (布洛克莱昂之怒 in 艾思娜：布洛克莱昂之怒 is not a misspelt
+  布洛克莱昂之水). Each misspelt name found is a name taken. Where two card names are one
   character away from the same window, the one the tables list first is the
   card. Two keys that overlap only in part (金卡 and 赏金 in 大赏金卡组)
   keep the rule they always had: the one the tables list first is matched,
