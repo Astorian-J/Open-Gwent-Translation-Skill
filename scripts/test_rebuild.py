@@ -3478,13 +3478,15 @@ def _t_cn_lock_leaves_names_inside_names_alone() -> tuple[str, str]:
         if list(got) != [bad] or got[bad] not in near:
             return ("FAIL", f"{bad}很强。 locks {got}; one character away: {near}")
     # No more than 25 misspelt names are locked in one text (the cap the
-    # fuzzy pass has always had): 30 in one text lock 25 of them.
+    # fuzzy pass has always had): 30 in one text lock 25 of them. Two card
+    # names can misspell into the same form (科德温骑士 and 科德温骑兵 both
+    # give 科德温骑囧): it is taken once.
     misspelt = []
     for name in names:
         if len(name) < 4 or not all("一" <= c <= "鿿" for c in name):
             continue
         bad = name[:-1] + "囧"
-        if {r["term"]: r["match_type"] for r in clean.get_all_for_text_cn(bad + "很强。")} == {bad: "cn_fuzzy"}:
+        if bad not in misspelt and {r["term"]: r["match_type"] for r in clean.get_all_for_text_cn(bad + "很强。")} == {bad: "cn_fuzzy"}:
             misspelt.append(bad)
         if len(misspelt) == 30:
             break
